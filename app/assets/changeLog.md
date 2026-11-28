@@ -1,6 +1,6 @@
 # Change Log
 
-## 2026.11.28+303
+## 2026.11.28+309
 
 - **Note Edit History**: Preserved the original note creator when editing notes, displayed "Created by" and "Last edited by" attribution, and added a button to view the full log of edits.
 
