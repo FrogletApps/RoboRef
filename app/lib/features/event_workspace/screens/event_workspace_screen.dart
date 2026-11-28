@@ -336,6 +336,9 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
                   ? null
                   : () {
                       ref.read(incidentControllerProvider.notifier).triggerSync();
+                      if (shareState.isShared) {
+                        ref.read(shareControllerProvider.notifier).refreshShareStatus(shareState.sku);
+                      }
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                           content: Text(context.l10n.workspaceSyncingNotes),

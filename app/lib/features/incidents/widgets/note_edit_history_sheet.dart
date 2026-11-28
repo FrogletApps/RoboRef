@@ -1,11 +1,13 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/utils/match_utils.dart';
 import '../../../database/app_database.dart';
 import '../models/note_edit_entry.dart';
+import '../state/referee_name_provider.dart';
 
-class NoteAttributionColumn extends StatelessWidget {
+class NoteAttributionColumn extends ConsumerWidget {
   final IncidentNote note;
   final List<NoteEditEntry> editHistory;
 
@@ -16,15 +18,28 @@ class NoteAttributionColumn extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = Theme.of(context).colorScheme;
+    final refereeNames = ref.watch(refereeNameMapProvider);
     final createdTime = DateFormat('HH:mm:ss').format(
       DateTime.fromMillisecondsSinceEpoch(note.createdAt),
+    );
+    final creatorName = resolveRefereeName(
+      deviceId: note.deviceId,
+      fallbackName: note.refereeName,
+      refereeNames: refereeNames,
     );
     final lastEdit = editHistory.isNotEmpty ? editHistory.last : null;
     final lastEditedTime = lastEdit != null
         ? DateFormat('HH:mm:ss').format(
             DateTime.fromMillisecondsSinceEpoch(lastEdit.editedAt),
+          )
+        : null;
+    final lastEditorName = lastEdit != null
+        ? resolveRefereeName(
+            deviceId: lastEdit.editedByDeviceId,
+            fallbackName: lastEdit.editedBy,
+            refereeNames: refereeNames,
           )
         : null;
 
@@ -33,13 +48,13 @@ class NoteAttributionColumn extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          context.l10n.incidentsCreatedByAt(note.refereeName, createdTime),
+          context.l10n.incidentsCreatedByAt(creatorName, createdTime),
           style: TextStyle(fontSize: 11, color: colorScheme.onSurfaceVariant),
         ),
-        if (lastEdit != null && lastEditedTime != null) ...[
+        if (lastEdit != null && lastEditedTime != null && lastEditorName != null) ...[
           const SizedBox(height: 2),
           Text(
-            context.l10n.incidentsLastEditedByAt(lastEdit.editedBy, lastEditedTime),
+            context.l10n.incidentsLastEditedByAt(lastEditorName, lastEditedTime),
             style: TextStyle(
               fontSize: 11,
               color: colorScheme.onSurfaceVariant,
@@ -52,7 +67,7 @@ class NoteAttributionColumn extends StatelessWidget {
   }
 }
 
-class NoteEditHistorySheet extends StatelessWidget {
+class NoteEditHistorySheet extends ConsumerWidget {
   final IncidentNote note;
 
   const NoteEditHistorySheet({
@@ -102,8 +117,9 @@ class NoteEditHistorySheet extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = Theme.of(context).colorScheme;
+    final refereeNames = ref.watch(refereeNameMapProvider);
     final editHistory = parseNoteEditHistory(note.editHistoryJson);
     final reversedEdits = editHistory.reversed.toList();
 
@@ -203,8 +219,9 @@ class NoteEditHistorySheet extends StatelessWidget {
                       context,
                       entry: reversedEdits[i],
                       editNumber: reversedEdits.length - i,
+                      refereeNames: refereeNames,
                     ),
-                _buildCreatedCard(context),
+                _buildCreatedCard(context, refereeNames: refereeNames),
               ],
             ),
           ),
@@ -217,9 +234,15 @@ class NoteEditHistorySheet extends StatelessWidget {
     BuildContext context, {
     required NoteEditEntry entry,
     required int editNumber,
+    required Map<String, String> refereeNames,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
     final changes = entry.changes;
+    final editorName = resolveRefereeName(
+      deviceId: entry.editedByDeviceId,
+      fallbackName: entry.editedBy,
+      refereeNames: refereeNames,
+    );
 
     return Container(
       key: ValueKey('note_edit_entry_$editNumber'),
@@ -258,7 +281,7 @@ class NoteEditHistorySheet extends StatelessWidget {
               ),
               Text(
                 context.l10n.incidentsEditHistoryEditedByAt(
-                  entry.editedBy,
+                  editorName,
                   _formatTimestamp(context, entry.editedAt),
                 ),
                 style: TextStyle(
@@ -390,8 +413,16 @@ class NoteEditHistorySheet extends StatelessWidget {
     );
   }
 
-  Widget _buildCreatedCard(BuildContext context) {
+  Widget _buildCreatedCard(
+    BuildContext context, {
+    required Map<String, String> refereeNames,
+  }) {
     final colorScheme = Theme.of(context).colorScheme;
+    final creatorName = resolveRefereeName(
+      deviceId: note.deviceId,
+      fallbackName: note.refereeName,
+      refereeNames: refereeNames,
+    );
 
     return Container(
       key: const ValueKey('note_edit_created_entry'),
@@ -426,7 +457,7 @@ class NoteEditHistorySheet extends StatelessWidget {
           ),
           Text(
             context.l10n.incidentsEditHistoryCreatedByAt(
-              note.refereeName,
+              creatorName,
               _formatTimestamp(context, note.createdAt),
             ),
             style: TextStyle(

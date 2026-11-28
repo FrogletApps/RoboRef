@@ -4,6 +4,7 @@ import 'tables/events_table.dart';
 import 'tables/teams_table.dart';
 import 'tables/matches_table.dart';
 import 'tables/incident_notes_table.dart';
+import 'tables/referee_names_table.dart';
 import 'connection/connection.dart' as impl;
 import '../core/utils/sku_utils.dart';
 import '../core/utils/team_utils.dart';
@@ -12,7 +13,14 @@ import '../features/incidents/models/note_edit_entry.dart';
 
 part 'app_database.g.dart';
 
-@DriftDatabase(tables: [Events, Teams, Matches, IncidentNotes])
+typedef RefereeNameObservation = ({
+  String deviceId,
+  String refereeName,
+  int updatedAt,
+  bool isAuthoritative,
+});
+
+@DriftDatabase(tables: [Events, Teams, Matches, IncidentNotes, RefereeNames])
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(impl.connect());
 
@@ -25,7 +33,7 @@ class AppDatabase extends _$AppDatabase {
         );
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   Future<Set<String>> _getTableColumns(String tableName) async {
     final rows = await customSelect('PRAGMA table_info("$tableName")').get();
@@ -76,6 +84,78 @@ class AppDatabase extends _$AppDatabase {
         'UPDATE "${incidentNotes.actualTableName}" SET "edit_history_json" = \'[]\' WHERE "edit_history_json" IS NULL',
       );
     }
+
+    final refereeNameCols = await _getTableColumns(refereeNames.actualTableName);
+    if (refereeNameCols.isEmpty) {
+      await m.createTable(refereeNames);
+      await _backfillRefereeNamesFromExistingData();
+    } else if (!refereeNameCols.contains('is_authoritative')) {
+      await m.addColumn(refereeNames, refereeNames.isAuthoritative);
+      await customStatement(
+        'UPDATE "${refereeNames.actualTableName}" SET "is_authoritative" = 0 WHERE "is_authoritative" IS NULL',
+      );
+    }
+  }
+
+  Future<void> _backfillRefereeNamesFromExistingData() async {
+    final observations = <RefereeNameObservation>[];
+
+    final existingNotes = await customSelect(
+      'SELECT device_id, referee_name, created_at, edit_history_json FROM "${incidentNotes.actualTableName}"',
+    ).get();
+    for (final row in existingNotes) {
+      final deviceId = row.data['device_id']?.toString().trim() ?? '';
+      final name = row.data['referee_name']?.toString().trim() ?? '';
+      final createdAtRaw = row.data['created_at'];
+      final createdAt = createdAtRaw is num
+          ? createdAtRaw.toInt()
+          : int.tryParse(createdAtRaw?.toString() ?? '') ?? 0;
+      if (deviceId.isNotEmpty && name.isNotEmpty) {
+        observations.add((
+          deviceId: deviceId,
+          refereeName: name,
+          updatedAt: createdAt,
+          isAuthoritative: false,
+        ));
+      }
+      final historyRaw = row.data['edit_history_json']?.toString();
+      for (final edit in parseNoteEditHistory(historyRaw)) {
+        final editorId = edit.editedByDeviceId.trim();
+        final editorName = edit.editedBy.trim();
+        if (editorId.isNotEmpty && editorName.isNotEmpty) {
+          observations.add((
+            deviceId: editorId,
+            refereeName: editorName,
+            updatedAt: edit.editedAt,
+            isAuthoritative: false,
+          ));
+        }
+      }
+    }
+
+    final existingEvents = await customSelect(
+      'SELECT admin_device_id, admin_referee_name, updated_at FROM "${events.actualTableName}" WHERE admin_device_id IS NOT NULL AND admin_referee_name IS NOT NULL',
+    ).get();
+    for (final row in existingEvents) {
+      final deviceId = row.data['admin_device_id']?.toString().trim() ?? '';
+      final name = row.data['admin_referee_name']?.toString().trim() ?? '';
+      final updatedAtRaw = row.data['updated_at'];
+      final updatedAt = updatedAtRaw is num
+          ? updatedAtRaw.toInt()
+          : int.tryParse(updatedAtRaw?.toString() ?? '') ?? 0;
+      if (deviceId.isNotEmpty && name.isNotEmpty) {
+        observations.add((
+          deviceId: deviceId,
+          refereeName: name,
+          updatedAt: updatedAt,
+          isAuthoritative: false,
+        ));
+      }
+    }
+
+    if (observations.isNotEmpty) {
+      await _upsertRefereeNamesUnwrapped(observations);
+    }
   }
 
   @override
@@ -84,11 +164,142 @@ class AppDatabase extends _$AppDatabase {
           await m.createAll();
         },
         onUpgrade: (m, from, to) async {
-          if (from < 4) {
+          if (from < 5) {
             await _migrateAndRepairSchema(m);
           }
         },
       );
+
+  // --- Referee Names DAO Methods ---
+
+  Stream<Map<String, String>> watchRefereeNameMap() {
+    return select(refereeNames).watch().map((rows) {
+      final map = <String, String>{};
+      for (final row in rows) {
+        final id = row.deviceId.trim();
+        final name = row.refereeName.trim();
+        if (id.isNotEmpty && name.isNotEmpty) {
+          map[id] = name;
+        }
+      }
+      return map;
+    });
+  }
+
+  Future<Map<String, String>> getRefereeNameMap() async {
+    final rows = await select(refereeNames).get();
+    final map = <String, String>{};
+    for (final row in rows) {
+      final id = row.deviceId.trim();
+      final name = row.refereeName.trim();
+      if (id.isNotEmpty && name.isNotEmpty) {
+        map[id] = name;
+      }
+    }
+    return map;
+  }
+
+  Future<void> upsertRefereeName({
+    required String deviceId,
+    required String refereeName,
+    int? updatedAt,
+    bool isAuthoritative = false,
+  }) async {
+    final cleanId = deviceId.trim();
+    final cleanName = refereeName.trim();
+    if (cleanId.isEmpty || cleanName.isEmpty) return;
+
+    await upsertRefereeNames([
+      (
+        deviceId: cleanId,
+        refereeName: cleanName,
+        updatedAt: updatedAt ?? DateTime.now().millisecondsSinceEpoch,
+        isAuthoritative: isAuthoritative,
+      ),
+    ]);
+  }
+
+  Future<void> upsertRefereeNames(List<RefereeNameObservation> entries) async {
+    if (entries.isEmpty) return;
+    await transaction(() async {
+      await _upsertRefereeNamesUnwrapped(entries);
+    });
+  }
+
+  Future<void> _upsertRefereeNamesUnwrapped(List<RefereeNameObservation> entries) async {
+    final bestByDeviceId = <String, RefereeNameObservation>{};
+    for (final entry in entries) {
+      final cleanId = entry.deviceId.trim();
+      final cleanName = entry.refereeName.trim();
+      if (cleanId.isEmpty || cleanName.isEmpty) continue;
+
+      final normalized = (
+        deviceId: cleanId,
+        refereeName: cleanName,
+        updatedAt: entry.updatedAt,
+        isAuthoritative: entry.isAuthoritative,
+      );
+
+      final prev = bestByDeviceId[cleanId];
+      if (prev == null) {
+        bestByDeviceId[cleanId] = normalized;
+      } else if (normalized.isAuthoritative && !prev.isAuthoritative) {
+        bestByDeviceId[cleanId] = normalized;
+      } else if (normalized.isAuthoritative == prev.isAuthoritative &&
+          normalized.updatedAt >= prev.updatedAt) {
+        bestByDeviceId[cleanId] = normalized;
+      }
+    }
+
+    if (bestByDeviceId.isEmpty) return;
+
+    final ids = bestByDeviceId.keys.toList();
+    final existingRows = await (select(refereeNames)..where((t) => t.deviceId.isIn(ids))).get();
+    final existingById = {for (final row in existingRows) row.deviceId: row};
+
+    for (final entry in bestByDeviceId.values) {
+      final existing = existingById[entry.deviceId];
+      if (existing == null) {
+        await into(refereeNames).insert(
+          RefereeNamesCompanion.insert(
+            deviceId: entry.deviceId,
+            refereeName: entry.refereeName,
+            updatedAt: entry.updatedAt,
+            isAuthoritative: Value(entry.isAuthoritative),
+          ),
+        );
+        continue;
+      }
+
+      if (entry.isAuthoritative) {
+        // Authoritative updates (local settings or live share session) always win over
+        // historical note snapshots; skip write if already identical.
+        if (existing.isAuthoritative && existing.refereeName == entry.refereeName) {
+          continue;
+        }
+        await (update(refereeNames)..where((t) => t.deviceId.equals(entry.deviceId))).write(
+          RefereeNamesCompanion(
+            refereeName: Value(entry.refereeName),
+            updatedAt: Value(entry.updatedAt),
+            isAuthoritative: const Value(true),
+          ),
+        );
+      } else {
+        // Non-authoritative (note/edit history) observations never overwrite authoritative names.
+        if (existing.isAuthoritative) continue;
+        if (entry.updatedAt < existing.updatedAt) continue;
+        if (existing.refereeName == entry.refereeName && existing.updatedAt == entry.updatedAt) {
+          continue;
+        }
+        await (update(refereeNames)..where((t) => t.deviceId.equals(entry.deviceId))).write(
+          RefereeNamesCompanion(
+            refereeName: Value(entry.refereeName),
+            updatedAt: Value(entry.updatedAt),
+          ),
+        );
+      }
+    }
+  }
 
   // Stream of all active (non-deleted) incident notes for a specific tournament SKU
   Stream<List<IncidentNote>> watchNotesForSku(String sku) {
@@ -136,8 +347,49 @@ class AppDatabase extends _$AppDatabase {
           ? const <IncidentNote>[]
           : await (select(incidentNotes)..where((t) => t.id.isIn(ids))).get();
       final existingById = {for (final row in existingRows) row.id: row};
+      final nameObservations = <RefereeNameObservation>[];
+
+      void collectObservations(
+        String? deviceId,
+        String? refereeName,
+        int createdAt,
+        List<NoteEditEntry> history,
+      ) {
+        final cleanId = deviceId?.trim() ?? '';
+        final cleanName = refereeName?.trim() ?? '';
+        if (cleanId.isNotEmpty && cleanName.isNotEmpty) {
+          nameObservations.add((
+            deviceId: cleanId,
+            refereeName: cleanName,
+            updatedAt: createdAt,
+            isAuthoritative: false,
+          ));
+        }
+        for (final edit in history) {
+          final editorId = edit.editedByDeviceId.trim();
+          final editorName = edit.editedBy.trim();
+          if (editorId.isNotEmpty && editorName.isNotEmpty) {
+            nameObservations.add((
+              deviceId: editorId,
+              refereeName: editorName,
+              updatedAt: edit.editedAt,
+              isAuthoritative: false,
+            ));
+          }
+        }
+      }
 
       for (final entry in entries) {
+        final incomingHistory = entry.editHistoryJson.present
+            ? parseNoteEditHistory(entry.editHistoryJson.value)
+            : const <NoteEditEntry>[];
+        collectObservations(
+          entry.deviceId.present ? entry.deviceId.value : null,
+          entry.refereeName.present ? entry.refereeName.value : null,
+          entry.createdAt.present ? entry.createdAt.value : 0,
+          incomingHistory,
+        );
+
         final existing = entry.id.present ? existingById[entry.id.value] : null;
         if (existing == null) {
           await into(incidentNotes).insert(entry);
@@ -152,9 +404,6 @@ class AppDatabase extends _$AppDatabase {
         }
 
         final localHistory = parseNoteEditHistory(existing.editHistoryJson);
-        final incomingHistory = entry.editHistoryJson.present
-            ? parseNoteEditHistory(entry.editHistoryJson.value)
-            : const <NoteEditEntry>[];
         final mergedHistory = mergeNoteEditHistories(localHistory, incomingHistory);
         final mergedEntry = entry.copyWith(
           editHistoryJson: Value(encodeNoteEditHistory(mergedHistory)),
@@ -162,6 +411,10 @@ class AppDatabase extends _$AppDatabase {
 
         await (update(incidentNotes)..where((t) => t.id.equals(existing.id)))
             .write(mergedEntry);
+      }
+
+      if (nameObservations.isNotEmpty) {
+        await _upsertRefereeNamesUnwrapped(nameObservations);
       }
     });
   }

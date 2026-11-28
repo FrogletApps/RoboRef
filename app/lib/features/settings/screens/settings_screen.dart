@@ -11,6 +11,7 @@ import '../../../core/utils/debug_info_formatter.dart';
 import '../../../core/utils/sku_utils.dart';
 import '../state/sync_settings_controller.dart';
 import '../../incidents/state/incident_controller.dart';
+import '../../incidents/state/referee_name_provider.dart';
 import '../../event_data/screens/event_import_sheet.dart';
 import '../../event_selection/state/event_controller.dart';
 import '../../sharing/models/share_models.dart';
@@ -163,9 +164,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           (event != null && event.sku == currentSku && event.shareRole == 'admin') ||
           (shareState.sku == currentSku && shareState.role == ShareRole.admin)
         );
-        final adminName = (event?.adminRefereeName?.isNotEmpty ?? false)
+        final refereeNames = ref.watch(refereeNameMapProvider);
+        final fallbackAdminName = (event?.adminRefereeName?.isNotEmpty ?? false)
             ? event!.adminRefereeName!
             : (shareState.adminRefereeName ?? context.l10n.commonHeadReferee);
+        final adminName = resolveRefereeName(
+          deviceId: event?.adminDeviceId ?? shareState.adminDeviceId,
+          fallbackName: fallbackAdminName,
+          refereeNames: refereeNames,
+        );
 
         final vexEventsUrl = currentSku.isNotEmpty
             ? 'https://events.vex.com/$currentSku.html'

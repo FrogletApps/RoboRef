@@ -92,6 +92,50 @@ class ShareController extends Notifier<EventShareState> {
 
   Timer? _nameDebounceTimer;
   String? _lastCommittedName;
+  bool _hasUnsyncedNameChange = false;
+
+  Future<void> _persistSessionRefereeNames(
+    ShareSessionModel session, {
+    bool skipLocalDevice = false,
+  }) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final localId = _settings.deviceId.trim();
+    final observations = <RefereeNameObservation>[];
+
+    final adminId = session.adminDeviceId.trim();
+    final adminName = session.adminRefereeName.trim();
+    if (adminId.isNotEmpty &&
+        adminName.isNotEmpty &&
+        (!skipLocalDevice || adminId != localId)) {
+      observations.add((
+        deviceId: adminId,
+        refereeName: adminName,
+        updatedAt: now,
+        isAuthoritative: true,
+      ));
+    }
+
+    for (final participant in session.participants) {
+      final pId = participant.deviceId.trim();
+      final pName = participant.refereeName.trim();
+      if (pId.isNotEmpty &&
+          pName.isNotEmpty &&
+          (!skipLocalDevice || pId != localId)) {
+        observations.add((
+          deviceId: pId,
+          refereeName: pName,
+          updatedAt: now,
+          isAuthoritative: true,
+        ));
+      }
+    }
+
+    if (observations.isNotEmpty) {
+      try {
+        await _db.upsertRefereeNames(observations);
+      } catch (_) {}
+    }
+  }
 
   @override
   EventShareState build() {
@@ -139,6 +183,15 @@ class ShareController extends Notifier<EventShareState> {
 
     final deviceId = _settings.deviceId;
 
+    // Persist locally in RefereeNames table immediately (works offline & for unshared events)
+    try {
+      await _db.upsertRefereeName(
+        deviceId: deviceId,
+        refereeName: trimmed,
+        isAuthoritative: true,
+      );
+    } catch (_) {}
+
     // 1. If currently active share, update in local state immediately
     if (state.isShared) {
       final updatedParticipants = state.participants.map((p) {
@@ -171,6 +224,7 @@ class ShareController extends Notifier<EventShareState> {
     }
 
     // 2. Fetch all shared events in local DB and update server & DB
+    var anyRemoteFailed = false;
     try {
       final sharedEvents = await _db.getSharedEvents();
       final visitedShareIds = <String>{};
@@ -181,17 +235,22 @@ class ShareController extends Notifier<EventShareState> {
         }
         if (event.shareId != null) {
           visitedShareIds.add(event.shareId!);
-          final updatedSession = await _client.updateRefereeName(
+          final updatedSession = await _clientForSku(event.sku).updateRefereeName(
             deviceId: deviceId,
             refereeName: trimmed,
             shareId: event.shareId,
             sku: event.sku,
           );
-          if (updatedSession != null && event.sku == state.sku) {
-            state = state.copyWith(
-              participants: updatedSession.participants,
-              adminRefereeName: updatedSession.adminRefereeName,
-            );
+          if (updatedSession != null) {
+            await _persistSessionRefereeNames(updatedSession);
+            if (event.sku == state.sku) {
+              state = state.copyWith(
+                participants: updatedSession.participants,
+                adminRefereeName: updatedSession.adminRefereeName,
+              );
+            }
+          } else {
+            anyRemoteFailed = true;
           }
         }
       }
@@ -205,13 +264,20 @@ class ShareController extends Notifier<EventShareState> {
           sku: state.sku,
         );
         if (updatedSession != null) {
+          await _persistSessionRefereeNames(updatedSession);
           state = state.copyWith(
             participants: updatedSession.participants,
             adminRefereeName: updatedSession.adminRefereeName,
           );
+        } else {
+          anyRemoteFailed = true;
         }
       }
-    } catch (_) {}
+    } catch (_) {
+      anyRemoteFailed = true;
+    }
+
+    _hasUnsyncedNameChange = anyRemoteFailed;
   }
 
   /// Load persistent share state from local database for an event SKU
@@ -279,6 +345,7 @@ class ShareController extends Notifier<EventShareState> {
           adminRefereeName: session.adminRefereeName,
           adminDeviceId: session.adminDeviceId,
         );
+        await _persistSessionRefereeNames(session);
         if (!ref.mounted) return result;
 
         state = EventShareState(
@@ -351,6 +418,7 @@ class ShareController extends Notifier<EventShareState> {
           adminRefereeName: session.adminRefereeName,
           adminDeviceId: session.adminDeviceId,
         );
+        await _persistSessionRefereeNames(session);
         if (!ref.mounted) return false;
 
         state = EventShareState(
@@ -459,6 +527,8 @@ class ShareController extends Notifier<EventShareState> {
       if (!ref.mounted) return false;
 
       if (session != null) {
+        await _persistSessionRefereeNames(session);
+        if (!ref.mounted) return false;
         state = state.copyWith(
           participants: session.participants,
           isLoading: false,
@@ -493,6 +563,12 @@ class ShareController extends Notifier<EventShareState> {
       if (!ref.mounted) return;
 
       if (session != null) {
+        await _persistSessionRefereeNames(
+          session,
+          skipLocalDevice: _hasUnsyncedNameChange,
+        );
+        if (!ref.mounted) return;
+
         final isStillMember = session.participants.any((p) => p.deviceId == _settings.deviceId);
 
         if (!isStillMember) {
@@ -513,11 +589,29 @@ class ShareController extends Notifier<EventShareState> {
             errorMessage: lookupL10n().errorRemovedFromSharedSession,
           );
         } else {
+          if (session.adminRefereeName.trim().isNotEmpty &&
+              session.adminRefereeName != state.adminRefereeName) {
+            await _db.updateAdminRefereeName(sku, session.adminRefereeName);
+            if (!ref.mounted) return;
+          }
+
           state = state.copyWith(
             participants: session.participants,
             adminRefereeName: session.adminRefereeName,
             adminDeviceId: session.adminDeviceId,
           );
+
+          if (_hasUnsyncedNameChange) {
+            final localParticipant = session.participants.firstWhere(
+              (p) => p.deviceId == _settings.deviceId,
+            );
+            final desiredName = _effectiveRefereeName;
+            if (localParticipant.refereeName.trim() != desiredName) {
+              unawaited(updateRefereeName(desiredName));
+            } else {
+              _hasUnsyncedNameChange = false;
+            }
+          }
         }
       }
     } catch (_) {}

@@ -2432,6 +2432,299 @@ class IncidentNotesCompanion extends UpdateCompanion<IncidentNote> {
   }
 }
 
+class $RefereeNamesTable extends RefereeNames
+    with TableInfo<$RefereeNamesTable, RefereeName> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $RefereeNamesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _deviceIdMeta =
+      const VerificationMeta('deviceId');
+  @override
+  late final GeneratedColumn<String> deviceId = GeneratedColumn<String>(
+      'device_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _refereeNameMeta =
+      const VerificationMeta('refereeName');
+  @override
+  late final GeneratedColumn<String> refereeName = GeneratedColumn<String>(
+      'referee_name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _updatedAtMeta =
+      const VerificationMeta('updatedAt');
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+      'updated_at', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _isAuthoritativeMeta =
+      const VerificationMeta('isAuthoritative');
+  @override
+  late final GeneratedColumn<bool> isAuthoritative = GeneratedColumn<bool>(
+      'is_authoritative', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("is_authoritative" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  @override
+  List<GeneratedColumn> get $columns =>
+      [deviceId, refereeName, updatedAt, isAuthoritative];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'referee_names';
+  @override
+  VerificationContext validateIntegrity(Insertable<RefereeName> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('device_id')) {
+      context.handle(_deviceIdMeta,
+          deviceId.isAcceptableOrUnknown(data['device_id']!, _deviceIdMeta));
+    } else if (isInserting) {
+      context.missing(_deviceIdMeta);
+    }
+    if (data.containsKey('referee_name')) {
+      context.handle(
+          _refereeNameMeta,
+          refereeName.isAcceptableOrUnknown(
+              data['referee_name']!, _refereeNameMeta));
+    } else if (isInserting) {
+      context.missing(_refereeNameMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(_updatedAtMeta,
+          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('is_authoritative')) {
+      context.handle(
+          _isAuthoritativeMeta,
+          isAuthoritative.isAcceptableOrUnknown(
+              data['is_authoritative']!, _isAuthoritativeMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {deviceId};
+  @override
+  RefereeName map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return RefereeName(
+      deviceId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}device_id'])!,
+      refereeName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}referee_name'])!,
+      updatedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}updated_at'])!,
+      isAuthoritative: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}is_authoritative'])!,
+    );
+  }
+
+  @override
+  $RefereeNamesTable createAlias(String alias) {
+    return $RefereeNamesTable(attachedDatabase, alias);
+  }
+}
+
+class RefereeName extends DataClass implements Insertable<RefereeName> {
+  /// Stable UUID identifying the referee's device (matches IncidentNotes.deviceId
+  /// and NoteEditEntry.editedByDeviceId).
+  final String deviceId;
+
+  /// Latest known display name for this referee UUID.
+  final String refereeName;
+
+  /// Millisecond timestamp of when this name was recorded/observed.
+  final int updatedAt;
+
+  /// True when sourced from an authoritative channel (local settings or
+  /// server share session participants), false when inferred from historical
+  /// notes or edit history snapshots.
+  final bool isAuthoritative;
+  const RefereeName(
+      {required this.deviceId,
+      required this.refereeName,
+      required this.updatedAt,
+      required this.isAuthoritative});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['device_id'] = Variable<String>(deviceId);
+    map['referee_name'] = Variable<String>(refereeName);
+    map['updated_at'] = Variable<int>(updatedAt);
+    map['is_authoritative'] = Variable<bool>(isAuthoritative);
+    return map;
+  }
+
+  RefereeNamesCompanion toCompanion(bool nullToAbsent) {
+    return RefereeNamesCompanion(
+      deviceId: Value(deviceId),
+      refereeName: Value(refereeName),
+      updatedAt: Value(updatedAt),
+      isAuthoritative: Value(isAuthoritative),
+    );
+  }
+
+  factory RefereeName.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return RefereeName(
+      deviceId: serializer.fromJson<String>(json['deviceId']),
+      refereeName: serializer.fromJson<String>(json['refereeName']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+      isAuthoritative: serializer.fromJson<bool>(json['isAuthoritative']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'deviceId': serializer.toJson<String>(deviceId),
+      'refereeName': serializer.toJson<String>(refereeName),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+      'isAuthoritative': serializer.toJson<bool>(isAuthoritative),
+    };
+  }
+
+  RefereeName copyWith(
+          {String? deviceId,
+          String? refereeName,
+          int? updatedAt,
+          bool? isAuthoritative}) =>
+      RefereeName(
+        deviceId: deviceId ?? this.deviceId,
+        refereeName: refereeName ?? this.refereeName,
+        updatedAt: updatedAt ?? this.updatedAt,
+        isAuthoritative: isAuthoritative ?? this.isAuthoritative,
+      );
+  RefereeName copyWithCompanion(RefereeNamesCompanion data) {
+    return RefereeName(
+      deviceId: data.deviceId.present ? data.deviceId.value : this.deviceId,
+      refereeName:
+          data.refereeName.present ? data.refereeName.value : this.refereeName,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      isAuthoritative: data.isAuthoritative.present
+          ? data.isAuthoritative.value
+          : this.isAuthoritative,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RefereeName(')
+          ..write('deviceId: $deviceId, ')
+          ..write('refereeName: $refereeName, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('isAuthoritative: $isAuthoritative')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(deviceId, refereeName, updatedAt, isAuthoritative);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is RefereeName &&
+          other.deviceId == this.deviceId &&
+          other.refereeName == this.refereeName &&
+          other.updatedAt == this.updatedAt &&
+          other.isAuthoritative == this.isAuthoritative);
+}
+
+class RefereeNamesCompanion extends UpdateCompanion<RefereeName> {
+  final Value<String> deviceId;
+  final Value<String> refereeName;
+  final Value<int> updatedAt;
+  final Value<bool> isAuthoritative;
+  final Value<int> rowid;
+  const RefereeNamesCompanion({
+    this.deviceId = const Value.absent(),
+    this.refereeName = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.isAuthoritative = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  RefereeNamesCompanion.insert({
+    required String deviceId,
+    required String refereeName,
+    required int updatedAt,
+    this.isAuthoritative = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : deviceId = Value(deviceId),
+        refereeName = Value(refereeName),
+        updatedAt = Value(updatedAt);
+  static Insertable<RefereeName> custom({
+    Expression<String>? deviceId,
+    Expression<String>? refereeName,
+    Expression<int>? updatedAt,
+    Expression<bool>? isAuthoritative,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (deviceId != null) 'device_id': deviceId,
+      if (refereeName != null) 'referee_name': refereeName,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (isAuthoritative != null) 'is_authoritative': isAuthoritative,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  RefereeNamesCompanion copyWith(
+      {Value<String>? deviceId,
+      Value<String>? refereeName,
+      Value<int>? updatedAt,
+      Value<bool>? isAuthoritative,
+      Value<int>? rowid}) {
+    return RefereeNamesCompanion(
+      deviceId: deviceId ?? this.deviceId,
+      refereeName: refereeName ?? this.refereeName,
+      updatedAt: updatedAt ?? this.updatedAt,
+      isAuthoritative: isAuthoritative ?? this.isAuthoritative,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (deviceId.present) {
+      map['device_id'] = Variable<String>(deviceId.value);
+    }
+    if (refereeName.present) {
+      map['referee_name'] = Variable<String>(refereeName.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (isAuthoritative.present) {
+      map['is_authoritative'] = Variable<bool>(isAuthoritative.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RefereeNamesCompanion(')
+          ..write('deviceId: $deviceId, ')
+          ..write('refereeName: $refereeName, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('isAuthoritative: $isAuthoritative, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -2439,12 +2732,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $TeamsTable teams = $TeamsTable(this);
   late final $MatchesTable matches = $MatchesTable(this);
   late final $IncidentNotesTable incidentNotes = $IncidentNotesTable(this);
+  late final $RefereeNamesTable refereeNames = $RefereeNamesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
   List<DatabaseSchemaEntity> get allSchemaEntities =>
-      [events, teams, matches, incidentNotes];
+      [events, teams, matches, incidentNotes, refereeNames];
 }
 
 typedef $$EventsTableCreateCompanionBuilder = EventsCompanion Function({
@@ -3575,6 +3869,170 @@ typedef $$IncidentNotesTableProcessedTableManager = ProcessedTableManager<
     ),
     IncidentNote,
     PrefetchHooks Function()>;
+typedef $$RefereeNamesTableCreateCompanionBuilder = RefereeNamesCompanion
+    Function({
+  required String deviceId,
+  required String refereeName,
+  required int updatedAt,
+  Value<bool> isAuthoritative,
+  Value<int> rowid,
+});
+typedef $$RefereeNamesTableUpdateCompanionBuilder = RefereeNamesCompanion
+    Function({
+  Value<String> deviceId,
+  Value<String> refereeName,
+  Value<int> updatedAt,
+  Value<bool> isAuthoritative,
+  Value<int> rowid,
+});
+
+class $$RefereeNamesTableFilterComposer
+    extends Composer<_$AppDatabase, $RefereeNamesTable> {
+  $$RefereeNamesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get deviceId => $composableBuilder(
+      column: $table.deviceId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get refereeName => $composableBuilder(
+      column: $table.refereeName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get isAuthoritative => $composableBuilder(
+      column: $table.isAuthoritative,
+      builder: (column) => ColumnFilters(column));
+}
+
+class $$RefereeNamesTableOrderingComposer
+    extends Composer<_$AppDatabase, $RefereeNamesTable> {
+  $$RefereeNamesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get deviceId => $composableBuilder(
+      column: $table.deviceId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get refereeName => $composableBuilder(
+      column: $table.refereeName, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get isAuthoritative => $composableBuilder(
+      column: $table.isAuthoritative,
+      builder: (column) => ColumnOrderings(column));
+}
+
+class $$RefereeNamesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $RefereeNamesTable> {
+  $$RefereeNamesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get deviceId =>
+      $composableBuilder(column: $table.deviceId, builder: (column) => column);
+
+  GeneratedColumn<String> get refereeName => $composableBuilder(
+      column: $table.refereeName, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get isAuthoritative => $composableBuilder(
+      column: $table.isAuthoritative, builder: (column) => column);
+}
+
+class $$RefereeNamesTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $RefereeNamesTable,
+    RefereeName,
+    $$RefereeNamesTableFilterComposer,
+    $$RefereeNamesTableOrderingComposer,
+    $$RefereeNamesTableAnnotationComposer,
+    $$RefereeNamesTableCreateCompanionBuilder,
+    $$RefereeNamesTableUpdateCompanionBuilder,
+    (
+      RefereeName,
+      BaseReferences<_$AppDatabase, $RefereeNamesTable, RefereeName>
+    ),
+    RefereeName,
+    PrefetchHooks Function()> {
+  $$RefereeNamesTableTableManager(_$AppDatabase db, $RefereeNamesTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$RefereeNamesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$RefereeNamesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$RefereeNamesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> deviceId = const Value.absent(),
+            Value<String> refereeName = const Value.absent(),
+            Value<int> updatedAt = const Value.absent(),
+            Value<bool> isAuthoritative = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              RefereeNamesCompanion(
+            deviceId: deviceId,
+            refereeName: refereeName,
+            updatedAt: updatedAt,
+            isAuthoritative: isAuthoritative,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String deviceId,
+            required String refereeName,
+            required int updatedAt,
+            Value<bool> isAuthoritative = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              RefereeNamesCompanion.insert(
+            deviceId: deviceId,
+            refereeName: refereeName,
+            updatedAt: updatedAt,
+            isAuthoritative: isAuthoritative,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$RefereeNamesTable, RefereeName>(table),
+                    BaseReferences<_$AppDatabase, $RefereeNamesTable,
+                        RefereeName>(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$RefereeNamesTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $RefereeNamesTable,
+    RefereeName,
+    $$RefereeNamesTableFilterComposer,
+    $$RefereeNamesTableOrderingComposer,
+    $$RefereeNamesTableAnnotationComposer,
+    $$RefereeNamesTableCreateCompanionBuilder,
+    $$RefereeNamesTableUpdateCompanionBuilder,
+    (
+      RefereeName,
+      BaseReferences<_$AppDatabase, $RefereeNamesTable, RefereeName>
+    ),
+    RefereeName,
+    PrefetchHooks Function()>;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -3587,4 +4045,6 @@ class $AppDatabaseManager {
       $$MatchesTableTableManager(_db, _db.matches);
   $$IncidentNotesTableTableManager get incidentNotes =>
       $$IncidentNotesTableTableManager(_db, _db.incidentNotes);
+  $$RefereeNamesTableTableManager get refereeNames =>
+      $$RefereeNamesTableTableManager(_db, _db.refereeNames);
 }

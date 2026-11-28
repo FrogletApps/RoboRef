@@ -63,6 +63,12 @@ class IncidentController extends Notifier<AsyncValue<void>> {
         isSynced: const Value(false),
       ),
     );
+    await _db.upsertRefereeName(
+      deviceId: _settings.deviceId,
+      refereeName: _settings.refereeName,
+      updatedAt: now,
+      isAuthoritative: true,
+    );
 
     // Trigger sync in background
     triggerSync();
@@ -129,6 +135,12 @@ class IncidentController extends Notifier<AsyncValue<void>> {
         editHistoryJson: Value(encodeNoteEditHistory(updatedHistory)),
         isSynced: const Value(false),
       ),
+    );
+    await _db.upsertRefereeName(
+      deviceId: _settings.deviceId,
+      refereeName: _settings.refereeName,
+      updatedAt: updatedAt,
+      isAuthoritative: true,
     );
 
     // Trigger sync in background

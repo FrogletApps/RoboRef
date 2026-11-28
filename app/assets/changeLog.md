@@ -2,6 +2,7 @@
 
 ## 2026.11.28+309
 
+- **Live Referee Name Updates**: Updating a referee's display name now updates their name across note creation and edit history.
 - **Note Edit History**: Preserved the original note creator when editing notes, displayed "Created by" and "Last edited by" attribution, and added a button to view the full log of edits.
 
 ## 2026.11.26+303
