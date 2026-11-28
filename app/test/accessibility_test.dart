@@ -22,8 +22,10 @@ import 'package:roboref/features/event_selection/state/event_controller.dart';
 import 'package:roboref/features/home/screens/changelog_screen.dart';
 import 'package:roboref/features/home/screens/home_screen.dart';
 import 'package:roboref/features/home/screens/share_screen.dart';
+import 'package:roboref/features/incidents/models/note_edit_entry.dart';
 import 'package:roboref/features/incidents/screens/incident_logger_screen.dart';
 import 'package:roboref/features/incidents/state/incident_controller.dart';
+import 'package:roboref/features/incidents/widgets/note_edit_history_sheet.dart';
 import 'package:roboref/features/incidents/widgets/rule_selection_sheet.dart';
 import 'package:roboref/features/matches/screens/match_schedule_screen.dart';
 import 'package:roboref/features/rules/data/default_rules.dart';
@@ -182,7 +184,25 @@ void main() {
           deviceId: const Value('test-device-uuid'),
           ruleCodesJson: Value(jsonEncode(['<SG1>', '<GG2>'])),
           createdAt: Value(nowMs),
-          updatedAt: Value(nowMs),
+          updatedAt: Value(i == 0 ? nowMs + 60000 : nowMs),
+          editHistoryJson: Value(
+            i == 0
+                ? encodeNoteEditHistory([
+                    NoteEditEntry(
+                      editedBy: 'Field Ref Bob',
+                      editedByDeviceId: 'peer-device-uuid',
+                      editedAt: nowMs + 60000,
+                      changes: const NoteEditChanges(
+                        severity: NoteValueChange(from: 'minor', to: 'general'),
+                        notes: NoteValueChange(
+                          from: 'Initial note text',
+                          to: 'Test general incident note description',
+                        ),
+                      ),
+                    ),
+                  ])
+                : '[]',
+          ),
         ),
       );
     }
@@ -361,6 +381,52 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Select Rule Violations'), findsOneWidget);
+        await expectMeetsAllAccessibilityGuidelines(tester);
+      });
+
+      testWidgets('NoteEditHistorySheet meets all guidelines', (tester) async {
+        final editedNote = IncidentNote(
+          id: 'a11y-edited-note',
+          sku: 'RE-V5RC-26-4487',
+          teamNumber: '1114A',
+          matchId: 'Q12',
+          ruleCodesJson: jsonEncode(['<SG1>', '<GG2>']),
+          severity: 'major',
+          notes: 'Upgraded after replay review',
+          refereeName: 'Head Referee Jane',
+          deviceId: 'test-device-uuid',
+          createdAt: nowMs,
+          updatedAt: nowMs + 60000,
+          editHistoryJson: encodeNoteEditHistory([
+            NoteEditEntry(
+              editedBy: 'Field Ref Bob',
+              editedByDeviceId: 'peer-device-uuid',
+              editedAt: nowMs + 60000,
+              changes: const NoteEditChanges(
+                severity: NoteValueChange(from: 'minor', to: 'major'),
+                notes: NoteValueChange(
+                  from: 'Initial warning',
+                  to: 'Upgraded after replay review',
+                ),
+              ),
+            ),
+          ]),
+          isDeleted: false,
+          version: 2,
+          isSynced: true,
+        );
+
+        await tester.pumpWidget(
+          buildTestableScreen(
+            theme: themeData,
+            child: Scaffold(
+              body: NoteEditHistorySheet(note: editedNote),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Edit History'), findsOneWidget);
         await expectMeetsAllAccessibilityGuidelines(tester);
       });
 
@@ -639,6 +705,43 @@ void main() {
         const SettingsScreen(isEventManagePage: true, eventSku: 'RE-V5RC-26-4487'),
         const ShareScreen(),
         const Scaffold(body: AddIncidentSheet(initialMatch: 'Q12', initialTeam: '1114A')),
+        Scaffold(
+          body: NoteEditHistorySheet(
+            note: IncidentNote(
+              id: 'scale-note-1',
+              sku: 'RE-V5RC-26-4487',
+              teamNumber: '1114A',
+              matchId: 'Q12',
+              ruleCodesJson: jsonEncode(['<SG1>', '<GG2>']),
+              severity: 'major',
+              notes: 'Upgraded after replay review with additional details',
+              refereeName: 'Head Referee Jane',
+              deviceId: 'test-device-uuid',
+              createdAt: nowMs,
+              updatedAt: nowMs + 60000,
+              editHistoryJson: encodeNoteEditHistory([
+                NoteEditEntry(
+                  editedBy: 'Field Ref Bob',
+                  editedByDeviceId: 'peer-device-uuid',
+                  editedAt: nowMs + 60000,
+                  changes: const NoteEditChanges(
+                    teamNumber: NoteValueChange(from: '2056A', to: '1114A'),
+                    matchId: NoteValueChange(from: 'Q10', to: 'Q12'),
+                    severity: NoteValueChange(from: 'minor', to: 'major'),
+                    ruleCodes: NoteValueChange(from: ['<SG1>'], to: ['<SG1>', '<GG2>']),
+                    notes: NoteValueChange(
+                      from: 'Initial warning',
+                      to: 'Upgraded after replay review with additional details',
+                    ),
+                  ),
+                ),
+              ]),
+              isDeleted: false,
+              version: 2,
+              isSynced: true,
+            ),
+          ),
+        ),
       ];
 
       for (final screen in screens) {

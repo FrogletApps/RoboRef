@@ -7,6 +7,7 @@ import 'package:drift/native.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:roboref/database/app_database.dart';
+import 'package:roboref/features/incidents/models/note_edit_entry.dart';
 import 'package:roboref/features/incidents/state/incident_controller.dart';
 import 'package:roboref/features/settings/state/sync_settings_controller.dart';
 
@@ -270,6 +271,148 @@ void main() {
       expect(edited.updatedAt, greaterThan(initialTime), reason: 'updatedAt must be strictly greater than previous updatedAt');
       expect(edited.isDeleted, isFalse);
       expect(edited.isSynced, isFalse, reason: 'isSynced must be reset to false so changes push to server');
+      expect(edited.refereeName, 'Ref Alice', reason: 'Original creator name must be preserved on edit');
+      expect(edited.deviceId, 'device-test-123', reason: 'Original creator deviceId must be preserved on edit');
+
+      final history = parseNoteEditHistory(edited.editHistoryJson);
+      expect(history.length, 1);
+      expect(history.first.editedBy, 'Ref Alice');
+      expect(history.first.editedByDeviceId, 'device-test-123');
+      expect(history.first.editedAt, edited.updatedAt);
+      expect(history.first.changes.teamNumber, const NoteValueChange(from: '1234A', to: '2056B'));
+      expect(history.first.changes.matchId, const NoteValueChange<String?>(from: 'Q1', to: 'Q12'));
+      expect(history.first.changes.severity, const NoteValueChange(from: 'minor', to: 'major'));
+      expect(history.first.changes.ruleCodes, const NoteValueChange(from: ['<SG1>'], to: ['<SG1>', '<GG2>']));
+      expect(history.first.changes.notes, const NoteValueChange(from: 'Original note text', to: 'Updated note text after review'));
+    });
+
+    test('updateNote by another referee preserves creator and appends edit log entries chronologically', () async {
+      const noteId = 'note-multi-editor';
+      const sku = 'RE-V5RC-24-1234';
+      final initialTime = DateTime.now().millisecondsSinceEpoch - 60000;
+
+      await db.into(db.incidentNotes).insert(
+        IncidentNotesCompanion(
+          id: const Value(noteId),
+          sku: const Value(sku),
+          teamNumber: const Value('1234A'),
+          matchId: const Value('Q1'),
+          ruleCodesJson: Value(jsonEncode(['<SG1>'])),
+          severity: const Value('minor'),
+          notes: const Value('Created by Alice'),
+          refereeName: const Value('Ref Alice'),
+          deviceId: const Value('device-alice'),
+          createdAt: Value(initialTime),
+          updatedAt: Value(initialTime),
+          isDeleted: const Value(false),
+          version: const Value(1),
+          isSynced: const Value(true),
+        ),
+      );
+
+      // Edit 1 by Bob
+      SharedPreferences.setMockInitialValues({
+        'current_sku': sku,
+        'referee_name': 'Ref Bob',
+        'device_id': 'device-bob',
+        'server_url': 'http://127.0.0.1:8080',
+      });
+      final prefsBob = await SharedPreferences.getInstance();
+      final containerBob = createContainer(customPrefs: prefsBob);
+      addTearDown(containerBob.dispose);
+
+      await containerBob.read(incidentControllerProvider.notifier).updateNote(
+        id: noteId,
+        teamNumber: '1234A',
+        matchId: 'Q1',
+        ruleCodes: ['<SG1>'],
+        severity: 'major',
+        notes: 'Upgraded by Bob',
+      );
+
+      // Edit 2 by Charlie
+      SharedPreferences.setMockInitialValues({
+        'current_sku': sku,
+        'referee_name': 'Ref Charlie',
+        'device_id': 'device-charlie',
+        'server_url': 'http://127.0.0.1:8080',
+      });
+      final prefsCharlie = await SharedPreferences.getInstance();
+      final containerCharlie = createContainer(customPrefs: prefsCharlie);
+      addTearDown(containerCharlie.dispose);
+
+      await containerCharlie.read(incidentControllerProvider.notifier).updateNote(
+        id: noteId,
+        teamNumber: '1234A',
+        matchId: 'Q2',
+        ruleCodes: ['<SG1>', '<G1>'],
+        severity: 'major',
+        notes: 'Upgraded by Bob',
+      );
+
+      final updated = await (db.select(db.incidentNotes)..where((t) => t.id.equals(noteId))).getSingle();
+      expect(updated.refereeName, 'Ref Alice');
+      expect(updated.deviceId, 'device-alice');
+      expect(updated.createdAt, initialTime);
+
+      final history = parseNoteEditHistory(updated.editHistoryJson);
+      expect(history.length, 2);
+      expect(history[0].editedBy, 'Ref Bob');
+      expect(history[0].editedByDeviceId, 'device-bob');
+      expect(history[0].changes.severity, const NoteValueChange(from: 'minor', to: 'major'));
+      expect(history[0].changes.notes, const NoteValueChange(from: 'Created by Alice', to: 'Upgraded by Bob'));
+      expect(history[0].changes.teamNumber, isNull);
+      expect(history[0].changes.matchId, isNull);
+
+      expect(history[1].editedBy, 'Ref Charlie');
+      expect(history[1].editedByDeviceId, 'device-charlie');
+      expect(history[1].changes.matchId, const NoteValueChange<String?>(from: 'Q1', to: 'Q2'));
+      expect(history[1].changes.ruleCodes, const NoteValueChange(from: ['<SG1>'], to: ['<SG1>', '<G1>']));
+      expect(history[1].changes.severity, isNull);
+      expect(history[1].changes.notes, isNull);
+      expect(history[1].editedAt, greaterThan(history[0].editedAt));
+    });
+
+    test('updateNote with no actual changes does not add a spurious edit entry', () async {
+      final container = createContainer();
+      addTearDown(container.dispose);
+
+      const noteId = 'note-no-op-edit';
+      const sku = 'RE-V5RC-24-1234';
+      final initialTime = DateTime.now().millisecondsSinceEpoch - 10000;
+
+      await db.into(db.incidentNotes).insert(
+        IncidentNotesCompanion(
+          id: const Value(noteId),
+          sku: const Value(sku),
+          teamNumber: const Value('1234A'),
+          matchId: const Value('Q1'),
+          ruleCodesJson: Value(jsonEncode(['<SG1>'])),
+          severity: const Value('minor'),
+          notes: const Value('Unchanged note'),
+          refereeName: const Value('Ref Alice'),
+          deviceId: const Value('device-alice'),
+          createdAt: Value(initialTime),
+          updatedAt: Value(initialTime),
+          isDeleted: const Value(false),
+          version: const Value(1),
+          isSynced: const Value(true),
+        ),
+      );
+
+      await container.read(incidentControllerProvider.notifier).updateNote(
+        id: noteId,
+        teamNumber: ' 1234a ',
+        matchId: ' q1 ',
+        ruleCodes: ['<SG1>'],
+        severity: 'minor',
+        notes: '  Unchanged note  ',
+      );
+
+      final unchanged = await (db.select(db.incidentNotes)..where((t) => t.id.equals(noteId))).getSingle();
+      expect(unchanged.updatedAt, initialTime);
+      expect(unchanged.isSynced, isTrue);
+      expect(parseNoteEditHistory(unchanged.editHistoryJson), isEmpty);
     });
 
     test('updateNote can clear optional matchId to null when match is emptied', () async {
@@ -426,8 +569,23 @@ void main() {
       expect(notesOnBInitial.first.severity, 'minor');
       expect(notesOnBInitial.first.notes, 'Initial note from User A');
 
-      // 3. User A edits the note and saves
-      await controllerA.updateNote(
+      // 3. User B (different referee) edits the note and syncs
+      SharedPreferences.setMockInitialValues({
+        'current_sku': sku,
+        'referee_name': 'Ref Bob',
+        'device_id': 'device-bob-456',
+        'server_url': 'http://127.0.0.1:8080',
+      });
+      final prefsB = await SharedPreferences.getInstance();
+      final containerBWithBob = createContainer(
+        customDb: dbB,
+        customPrefs: prefsB,
+        syncHttpClient: mockSyncClient,
+      );
+      addTearDown(containerBWithBob.dispose);
+      final controllerBob = containerBWithBob.read(incidentControllerProvider.notifier);
+
+      await controllerBob.updateNote(
         id: noteId,
         teamNumber: '2056A',
         matchId: 'Q2',
@@ -435,18 +593,83 @@ void main() {
         severity: 'major',
         notes: 'Edited note synced to all users',
       );
-      await controllerA.triggerSync();
+      await controllerBob.triggerSync();
 
-      // 4. User B syncs and verifies the existing note was overwritten
-      await controllerB.triggerSync();
-      final notesOnBAfterEdit = await dbB.watchNotesForSku(sku).first;
-      expect(notesOnBAfterEdit.length, 1, reason: 'Connected user should have the single overwritten note');
-      expect(notesOnBAfterEdit.first.id, noteId);
-      expect(notesOnBAfterEdit.first.teamNumber, '2056A');
-      expect(notesOnBAfterEdit.first.matchId, 'Q2');
-      expect(jsonDecode(notesOnBAfterEdit.first.ruleCodesJson), ['<SG1>', '<GG2>']);
-      expect(notesOnBAfterEdit.first.severity, 'major');
-      expect(notesOnBAfterEdit.first.notes, 'Edited note synced to all users');
+      // 4. User A syncs and verifies creator is preserved and edit history synced
+      await controllerA.triggerSync();
+      final notesOnAAfterEdit = await db.watchNotesForSku(sku).first;
+      expect(notesOnAAfterEdit.length, 1, reason: 'Connected user should have the single overwritten note');
+      expect(notesOnAAfterEdit.first.id, noteId);
+      expect(notesOnAAfterEdit.first.refereeName, 'Ref Alice', reason: 'Creator must remain Ref Alice after Bob edits');
+      expect(notesOnAAfterEdit.first.deviceId, 'device-test-123');
+      expect(notesOnAAfterEdit.first.teamNumber, '2056A');
+      expect(notesOnAAfterEdit.first.matchId, 'Q2');
+      expect(jsonDecode(notesOnAAfterEdit.first.ruleCodesJson), ['<SG1>', '<GG2>']);
+      expect(notesOnAAfterEdit.first.severity, 'major');
+      expect(notesOnAAfterEdit.first.notes, 'Edited note synced to all users');
+
+      final syncedHistory = parseNoteEditHistory(notesOnAAfterEdit.first.editHistoryJson);
+      expect(syncedHistory.length, 1);
+      expect(syncedHistory.first.editedBy, 'Ref Bob');
+      expect(syncedHistory.first.editedByDeviceId, 'device-bob-456');
+      expect(syncedHistory.first.changes.notes, const NoteValueChange(from: 'Initial note from User A', to: 'Edited note synced to all users'));
+    });
+
+    test('pulling from a legacy server without editHistory preserves existing local edit history', () async {
+      const sku = 'RE-V5RC-24-1234';
+      await db.updateEventShareState(sku, isShared: true, shareId: 'LEG123', shareRole: 'admin');
+
+      final legacyServerNotes = <String, Map<String, dynamic>>{};
+      int version = 0;
+
+      final legacyClient = MockClient((request) async {
+        if (request.url.path == '/api/sync/push') {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          for (final c in (body['changes'] as List).cast<Map<String, dynamic>>()) {
+            version += 1;
+            // Simulate older server that drops editHistory
+            final stripped = Map<String, dynamic>.from(c)..remove('editHistory');
+            legacyServerNotes[c['id'] as String] = {...stripped, 'version': version};
+          }
+          return http.Response(jsonEncode({'success': true, 'latestVersion': version, 'appliedCount': 1}), 200);
+        } else if (request.url.path == '/api/sync/pull') {
+          return http.Response(
+            jsonEncode({'sku': sku, 'latestVersion': version, 'changes': legacyServerNotes.values.toList()}),
+            200,
+          );
+        }
+        return http.Response('Not Found', 404);
+      });
+
+      final container = createContainer(syncHttpClient: legacyClient);
+      addTearDown(container.dispose);
+      final controller = container.read(incidentControllerProvider.notifier);
+
+      await controller.addNote(
+        teamNumber: '1114A',
+        matchId: 'Q1',
+        ruleCodes: ['<SG1>'],
+        severity: 'minor',
+        notes: 'Initial note',
+      );
+      final noteId = (await db.select(db.incidentNotes).get()).single.id;
+
+      await controller.updateNote(
+        id: noteId,
+        teamNumber: '1114A',
+        matchId: 'Q1',
+        ruleCodes: ['<SG1>'],
+        severity: 'major',
+        notes: 'Edited locally',
+      );
+
+      await controller.triggerSync();
+
+      final localNote = (await db.select(db.incidentNotes).get()).single;
+      final history = parseNoteEditHistory(localNote.editHistoryJson);
+      expect(history.length, 1, reason: 'Local edit history must not be wiped when server omits editHistory');
+      expect(history.first.editedBy, 'Ref Alice');
+      expect(history.first.changes.severity, const NoteValueChange(from: 'minor', to: 'major'));
     });
   });
 }

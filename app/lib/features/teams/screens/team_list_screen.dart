@@ -3,8 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../database/app_database.dart';
+import '../../incidents/models/note_edit_entry.dart';
 import '../../incidents/state/incident_controller.dart';
 import '../../incidents/screens/incident_logger_screen.dart';
+import '../../incidents/widgets/note_edit_history_sheet.dart';
 import '../../incidents/widgets/severity_badge.dart';
 import '../state/team_controller.dart';
 import '../../event_data/screens/event_import_sheet.dart';
@@ -183,7 +185,7 @@ class _TeamListScreenState extends State<TeamListScreen> {
                     ),
                     data: (notes) {
                       final registeredTeams = registeredTeamsAsync.value ?? [];
-                      final Map<String, List<dynamic>> teamNotes = {};
+                      final Map<String, List<IncidentNote>> teamNotes = {};
                       for (final note in notes) {
                         teamNotes.putIfAbsent(note.teamNumber, () => []).add(note);
                       }
@@ -528,7 +530,7 @@ class _TeamListScreenState extends State<TeamListScreen> {
   void _showTeamHistory(
     BuildContext context,
     String teamNumber,
-    List<dynamic> notes, {
+    List<IncidentNote> notes, {
     String? teamName,
     String? school,
   }) {
@@ -621,6 +623,7 @@ class _TeamListScreenState extends State<TeamListScreen> {
                       try {
                         ruleCodes = jsonDecode(note.ruleCodesJson);
                       } catch (_) {}
+                      final editHistory = parseNoteEditHistory(note.editHistoryJson);
 
                       return Padding(
                         padding: const EdgeInsets.symmetric(vertical: 4.0),
@@ -655,25 +658,36 @@ class _TeamListScreenState extends State<TeamListScreen> {
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Expanded(
-                                  child: Text(
-                                    c.l10n.teamListByReferee(note.refereeName),
-                                    style: TextStyle(color: Colors.grey.shade600, fontSize: 11),
+                                  child: NoteAttributionColumn(
+                                    note: note,
+                                    editHistory: editHistory,
                                   ),
                                 ),
-                                IconButton(
-                                  icon: const Icon(Icons.edit_outlined, size: 18),
-                                  tooltip: c.l10n.incidentsEditNoteTooltip,
-                                  onPressed: () {
-                                    Navigator.pop(ctx);
-                                    showModalBottomSheet(
-                                      context: context,
-                                      isScrollControlled: true,
-                                      shape: const RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (editHistory.isNotEmpty)
+                                      IconButton(
+                                        icon: const Icon(Icons.history, size: 18),
+                                        tooltip: c.l10n.incidentsEditHistoryTooltip,
+                                        onPressed: () => NoteEditHistorySheet.show(c, note: note),
                                       ),
-                                      builder: (sheetCtx) => AddIncidentSheet(existingNote: note),
-                                    );
-                                  },
+                                    IconButton(
+                                      icon: const Icon(Icons.edit_outlined, size: 18),
+                                      tooltip: c.l10n.incidentsEditNoteTooltip,
+                                      onPressed: () {
+                                        Navigator.pop(ctx);
+                                        showModalBottomSheet(
+                                          context: context,
+                                          isScrollControlled: true,
+                                          shape: const RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+                                          ),
+                                          builder: (sheetCtx) => AddIncidentSheet(existingNote: note),
+                                        );
+                                      },
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),

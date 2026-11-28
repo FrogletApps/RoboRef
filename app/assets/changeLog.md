@@ -1,5 +1,9 @@
 # Change Log
 
+## 2026.11.28+303
+
+- **Note Edit History**: Preserved the original note creator when editing notes, displayed "Created by" and "Last edited by" attribution, and added a button to view the full log of edits.
+
 ## 2026.11.26+303
 
 - **Settings Version & Debug Info**: Replaced the `RELEASE` badge with `RoboRef`, added the connected server's name and version underneath, and added a single `Copy Info` button that copies versions and diagnostic details.

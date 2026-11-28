@@ -8,6 +8,7 @@ import 'connection/connection.dart' as impl;
 import '../core/utils/sku_utils.dart';
 import '../core/utils/team_utils.dart';
 import '../core/utils/match_utils.dart';
+import '../features/incidents/models/note_edit_entry.dart';
 
 part 'app_database.g.dart';
 
@@ -24,7 +25,7 @@ class AppDatabase extends _$AppDatabase {
         );
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   Future<Set<String>> _getTableColumns(String tableName) async {
     final rows = await customSelect('PRAGMA table_info("$tableName")').get();
@@ -63,6 +64,18 @@ class AppDatabase extends _$AppDatabase {
     await customStatement(
       'UPDATE "${events.actualTableName}" SET "is_shared" = 0 WHERE "is_shared" IS NULL',
     );
+
+    final noteCols = await _getTableColumns(incidentNotes.actualTableName);
+    if (noteCols.isEmpty) {
+      await m.createTable(incidentNotes);
+    } else {
+      if (!noteCols.contains('edit_history_json')) {
+        await m.addColumn(incidentNotes, incidentNotes.editHistoryJson);
+      }
+      await customStatement(
+        'UPDATE "${incidentNotes.actualTableName}" SET "edit_history_json" = \'[]\' WHERE "edit_history_json" IS NULL',
+      );
+    }
   }
 
   @override
@@ -71,7 +84,7 @@ class AppDatabase extends _$AppDatabase {
           await m.createAll();
         },
         onUpgrade: (m, from, to) async {
-          if (from < 3) {
+          if (from < 4) {
             await _migrateAndRepairSchema(m);
           }
         },
@@ -111,21 +124,44 @@ class AppDatabase extends _$AppDatabase {
 
   // Upsert incoming notes from remote sync server
   Future<void> upsertRemoteNotes(List<IncidentNotesCompanion> entries) async {
-    await batch((batch) {
+    if (entries.isEmpty) return;
+
+    await transaction(() async {
+      final ids = entries
+          .where((e) => e.id.present)
+          .map((e) => e.id.value)
+          .toSet()
+          .toList();
+      final existingRows = ids.isEmpty
+          ? const <IncidentNote>[]
+          : await (select(incidentNotes)..where((t) => t.id.isIn(ids))).get();
+      final existingById = {for (final row in existingRows) row.id: row};
+
       for (final entry in entries) {
-        batch.insert(
-          incidentNotes,
-          entry,
-          onConflict: DoUpdate<$IncidentNotesTable, IncidentNote>(
-            (old) => entry,
-            target: [incidentNotes.id],
-            where: entry.updatedAt.present
-                ? (old) =>
-                    old.isSynced.equals(true) |
-                    old.updatedAt.isSmallerOrEqualValue(entry.updatedAt.value)
-                : null,
-          ),
+        final existing = entry.id.present ? existingById[entry.id.value] : null;
+        if (existing == null) {
+          await into(incidentNotes).insert(entry);
+          continue;
+        }
+
+        final canUpdate = !entry.updatedAt.present ||
+            existing.isSynced ||
+            existing.updatedAt <= entry.updatedAt.value;
+        if (!canUpdate) {
+          continue;
+        }
+
+        final localHistory = parseNoteEditHistory(existing.editHistoryJson);
+        final incomingHistory = entry.editHistoryJson.present
+            ? parseNoteEditHistory(entry.editHistoryJson.value)
+            : const <NoteEditEntry>[];
+        final mergedHistory = mergeNoteEditHistories(localHistory, incomingHistory);
+        final mergedEntry = entry.copyWith(
+          editHistoryJson: Value(encodeNoteEditHistory(mergedHistory)),
         );
+
+        await (update(incidentNotes)..where((t) => t.id.equals(existing.id)))
+            .write(mergedEntry);
       }
     });
   }

@@ -1190,6 +1190,108 @@ abstract class AppLocalizations {
   /// **'Logged by {refereeName} at {time}'**
   String incidentsLoggedByAt(String refereeName, String time);
 
+  /// Footer line on an incident note showing original creator and creation time
+  ///
+  /// In en, this message translates to:
+  /// **'Created by {refereeName} at {time}'**
+  String incidentsCreatedByAt(String refereeName, String time);
+
+  /// Footer line on an edited incident note showing last editor and edit time
+  ///
+  /// In en, this message translates to:
+  /// **'Last edited by {refereeName} at {time}'**
+  String incidentsLastEditedByAt(String refereeName, String time);
+
+  /// Tooltip for the icon button that opens the edit history of an incident note
+  ///
+  /// In en, this message translates to:
+  /// **'View Edit History'**
+  String get incidentsEditHistoryTooltip;
+
+  /// Title of the bottom sheet listing all edits made to an incident note
+  ///
+  /// In en, this message translates to:
+  /// **'Edit History'**
+  String get incidentsEditHistoryTitle;
+
+  /// Summary count of edits shown in the Edit History header
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 edit} other{{count} edits}}'**
+  String incidentsEditHistoryCount(int count);
+
+  /// Message shown in the Edit History sheet when a note has never been edited
+  ///
+  /// In en, this message translates to:
+  /// **'No edits have been made to this note.'**
+  String get incidentsEditHistoryEmpty;
+
+  /// Badge label identifying the chronological edit number
+  ///
+  /// In en, this message translates to:
+  /// **'Edit #{number}'**
+  String incidentsEditHistoryEditNumber(int number);
+
+  /// Attribution line for an edit entry showing editor name and timestamp
+  ///
+  /// In en, this message translates to:
+  /// **'Edited by {refereeName} • {time}'**
+  String incidentsEditHistoryEditedByAt(String refereeName, String time);
+
+  /// Badge label for the original creation entry in Edit History
+  ///
+  /// In en, this message translates to:
+  /// **'Created'**
+  String get incidentsEditHistoryCreatedBadge;
+
+  /// Attribution line for the original creation entry in Edit History
+  ///
+  /// In en, this message translates to:
+  /// **'Created by {refereeName} • {time}'**
+  String incidentsEditHistoryCreatedByAt(String refereeName, String time);
+
+  /// Field label for team number changes in Edit History
+  ///
+  /// In en, this message translates to:
+  /// **'Team'**
+  String get incidentsEditHistoryFieldTeam;
+
+  /// Field label for match changes in Edit History
+  ///
+  /// In en, this message translates to:
+  /// **'Match'**
+  String get incidentsEditHistoryFieldMatch;
+
+  /// Field label for note severity/type changes in Edit History
+  ///
+  /// In en, this message translates to:
+  /// **'Note Type'**
+  String get incidentsEditHistoryFieldNoteType;
+
+  /// Field label for rule violation changes in Edit History
+  ///
+  /// In en, this message translates to:
+  /// **'Rule Violations'**
+  String get incidentsEditHistoryFieldRules;
+
+  /// Field label for free-text referee notes changes in Edit History
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get incidentsEditHistoryFieldNotes;
+
+  /// Placeholder text when an optional field like match or rules had no value
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get incidentsEditHistoryValueNone;
+
+  /// Placeholder text when free-text notes were empty before or after an edit
+  ///
+  /// In en, this message translates to:
+  /// **'(Empty)'**
+  String get incidentsEditHistoryValueEmpty;
+
   /// Tooltip for the edit note icon button
   ///
   /// In en, this message translates to:

@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 import '../../../database/app_database.dart';
 import '../../../core/network/sync_client.dart';
 import '../../settings/state/sync_settings_controller.dart';
+import '../models/note_edit_entry.dart';
 
 final syncClientHttpClientProvider = Provider<http.Client?>((ref) => null);
 
@@ -79,22 +80,53 @@ class IncidentController extends Notifier<AsyncValue<void>> {
     final existing = await (_db.select(_db.incidentNotes)..where((tbl) => tbl.id.equals(id))).getSingleOrNull();
     if (existing == null) return;
 
-    final now = DateTime.now().millisecondsSinceEpoch;
-    final updatedAt = now <= existing.updatedAt ? existing.updatedAt + 1 : now;
+    final cleanTeamNumber = teamNumber.trim().toUpperCase();
     final cleanMatchId = (matchId == null || matchId.trim().isEmpty)
         ? null
         : matchId.trim().toUpperCase();
+    final cleanSeverity = severity.trim().toLowerCase();
+    final cleanNotes = notes.trim();
+    final existingRuleCodes = parseRuleCodesList(existing.ruleCodesJson);
+
+    final changes = computeNoteEditChanges(
+      oldTeamNumber: existing.teamNumber,
+      newTeamNumber: cleanTeamNumber,
+      oldMatchId: existing.matchId,
+      newMatchId: cleanMatchId,
+      oldSeverity: existing.severity,
+      newSeverity: cleanSeverity,
+      oldRuleCodes: existingRuleCodes,
+      newRuleCodes: ruleCodes,
+      oldNotes: existing.notes,
+      newNotes: cleanNotes,
+    );
+
+    if (changes.isEmpty) {
+      return;
+    }
+
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final updatedAt = now <= existing.updatedAt ? existing.updatedAt + 1 : now;
+
+    final updatedHistory = [
+      ...parseNoteEditHistory(existing.editHistoryJson),
+      NoteEditEntry(
+        editedBy: _settings.refereeName,
+        editedByDeviceId: _settings.deviceId,
+        editedAt: updatedAt,
+        changes: changes,
+      ),
+    ];
 
     await (_db.update(_db.incidentNotes)..where((tbl) => tbl.id.equals(id))).write(
       IncidentNotesCompanion(
-        teamNumber: Value(teamNumber.trim().toUpperCase()),
+        teamNumber: Value(cleanTeamNumber),
         matchId: Value(cleanMatchId),
         ruleCodesJson: Value(jsonEncode(ruleCodes)),
-        severity: Value(severity),
-        notes: Value(notes.trim()),
-        refereeName: Value(_settings.refereeName),
-        deviceId: Value(_settings.deviceId),
+        severity: Value(cleanSeverity),
+        notes: Value(cleanNotes),
         updatedAt: Value(updatedAt),
+        editHistoryJson: Value(encodeNoteEditHistory(updatedHistory)),
         isSynced: const Value(false),
       ),
     );
@@ -183,6 +215,10 @@ class IncidentController extends Notifier<AsyncValue<void>> {
 
       if (remoteNotes.isNotEmpty) {
         final companions = remoteNotes.map((r) {
+          final hasEditHistory = r.containsKey('editHistory') && r['editHistory'] != null;
+          final parsedEditHistory = hasEditHistory
+              ? encodeNoteEditHistory(parseNoteEditHistoryDynamic(r['editHistory']))
+              : null;
           return IncidentNotesCompanion(
             id: Value(r['id'] as String),
             sku: Value(r['sku'] as String),
@@ -195,6 +231,9 @@ class IncidentController extends Notifier<AsyncValue<void>> {
             deviceId: Value(r['deviceId'] as String),
             createdAt: Value(r['createdAt'] as int),
             updatedAt: Value(r['updatedAt'] as int),
+            editHistoryJson: parsedEditHistory != null
+                ? Value(parsedEditHistory)
+                : const Value.absent(),
             isDeleted: Value(r['isDeleted'] as bool? ?? false),
             version: Value(r['version'] as int? ?? 0),
             isSynced: const Value(true),

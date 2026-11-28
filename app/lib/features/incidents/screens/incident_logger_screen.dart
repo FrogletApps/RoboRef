@@ -2,9 +2,10 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import '../../../database/app_database.dart';
+import '../models/note_edit_entry.dart';
 import '../state/incident_controller.dart';
+import '../widgets/note_edit_history_sheet.dart';
 import '../widgets/severity_badge.dart';
 import '../widgets/rule_selection_sheet.dart';
 import '../../settings/state/sync_settings_controller.dart';
@@ -185,10 +186,7 @@ class _IncidentLoggerScreenState extends State<IncidentLoggerScreen> {
                     try {
                       ruleCodes = jsonDecode(note.ruleCodesJson);
                     } catch (_) {}
-
-                    final formattedDate = DateFormat('HH:mm:ss').format(
-                      DateTime.fromMillisecondsSinceEpoch(note.updatedAt),
-                    );
+                    final editHistory = parseNoteEditHistory(note.editHistoryJson);
 
                     return Card(
                       child: Padding(
@@ -196,36 +194,43 @@ class _IncidentLoggerScreenState extends State<IncidentLoggerScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Row(
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                      decoration: BoxDecoration(
-                                        color: Theme.of(context).colorScheme.primaryContainer,
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
-                                      child: Text(
-                                        note.teamNumber,
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          color: Theme.of(context).colorScheme.onPrimaryContainer,
+                            SizedBox(
+                              width: double.infinity,
+                              child: Wrap(
+                                alignment: WrapAlignment.spaceBetween,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: 8,
+                                runSpacing: 6,
+                                children: [
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                        decoration: BoxDecoration(
+                                          color: Theme.of(context).colorScheme.primaryContainer,
+                                          borderRadius: BorderRadius.circular(6),
+                                        ),
+                                        child: Text(
+                                          note.teamNumber,
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            color: Theme.of(context).colorScheme.onPrimaryContainer,
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                    if (note.matchId != null && note.matchId!.isNotEmpty) ...[
-                                      const SizedBox(width: 8),
-                                      Text(
-                                        formatMatchShortName(note.matchId!),
-                                        style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.grey),
-                                      ),
+                                      if (note.matchId != null && note.matchId!.isNotEmpty) ...[
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          formatMatchShortName(note.matchId!),
+                                          style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.grey),
+                                        ),
+                                      ],
                                     ],
-                                  ],
-                                ),
-                                SeverityBadge(severity: note.severity),
-                              ],
+                                  ),
+                                  SeverityBadge(severity: note.severity),
+                                ],
+                              ),
                             ),
                             const SizedBox(height: 8),
                             if (ruleCodes.isNotEmpty) ...[
@@ -270,14 +275,20 @@ class _IncidentLoggerScreenState extends State<IncidentLoggerScreen> {
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Expanded(
-                                  child: Text(
-                                    context.l10n.incidentsLoggedByAt(note.refereeName, formattedDate),
-                                    style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+                                  child: NoteAttributionColumn(
+                                    note: note,
+                                    editHistory: editHistory,
                                   ),
                                 ),
                                 Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
+                                    if (editHistory.isNotEmpty)
+                                      IconButton(
+                                        icon: const Icon(Icons.history, size: 18),
+                                        tooltip: context.l10n.incidentsEditHistoryTooltip,
+                                        onPressed: () => NoteEditHistorySheet.show(context, note: note),
+                                      ),
                                     IconButton(
                                       icon: const Icon(Icons.edit_outlined, size: 18),
                                       tooltip: context.l10n.incidentsEditNoteTooltip,

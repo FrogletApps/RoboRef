@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' hide isNull;
 import 'package:drift/native.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +10,7 @@ import 'package:roboref/features/matches/screens/match_schedule_screen.dart';
 import 'package:roboref/features/matches/state/match_controller.dart';
 import 'package:roboref/features/event_selection/state/event_controller.dart';
 import 'package:roboref/database/app_database.dart';
+import 'package:roboref/features/incidents/models/note_edit_entry.dart';
 import 'package:roboref/features/incidents/state/incident_controller.dart';
 import 'package:roboref/features/settings/state/sync_settings_controller.dart';
 import 'package:roboref/features/teams/screens/team_list_screen.dart';
@@ -31,6 +32,7 @@ void main() {
       version: 1,
       createdAt: DateTime.now().millisecondsSinceEpoch,
       updatedAt: DateTime.now().millisecondsSinceEpoch,
+      editHistoryJson: '[]',
     );
 
     await tester.pumpWidget(
@@ -284,6 +286,7 @@ void main() {
         version: 1,
         createdAt: DateTime.now().millisecondsSinceEpoch,
         updatedAt: DateTime.now().millisecondsSinceEpoch,
+        editHistoryJson: '[]',
       ),
       IncidentNote(
         id: 'note-2',
@@ -300,6 +303,7 @@ void main() {
         version: 1,
         createdAt: DateTime.now().millisecondsSinceEpoch,
         updatedAt: DateTime.now().millisecondsSinceEpoch,
+        editHistoryJson: '[]',
       ),
     ];
 
@@ -387,5 +391,267 @@ void main() {
     expect(find.byTooltip('Clear search'), findsNothing);
     expect(find.text('1114A'), findsOneWidget);
     expect(find.text('9999X'), findsOneWidget);
+  });
+
+  testWidgets('IncidentLoggerScreen shows Created by, Last edited by, and opens Edit History sheet for edited notes', (WidgetTester tester) async {
+    final createdAt = DateTime(2026, 11, 28, 10, 0, 0).millisecondsSinceEpoch;
+    final edit1At = DateTime(2026, 11, 28, 10, 5, 0).millisecondsSinceEpoch;
+    final edit2At = DateTime(2026, 11, 28, 10, 12, 30).millisecondsSinceEpoch;
+
+    final uneditedNote = IncidentNote(
+      id: 'note-unedited',
+      sku: 'RE-V5RC-26-4487',
+      teamNumber: '1114A',
+      matchId: 'Q1',
+      ruleCodesJson: '["<SG1>"]',
+      severity: 'general',
+      notes: 'Fresh note without edits',
+      refereeName: 'Creator Alice',
+      deviceId: 'dev-alice',
+      createdAt: createdAt,
+      updatedAt: createdAt,
+      editHistoryJson: '[]',
+      isDeleted: false,
+      version: 1,
+      isSynced: true,
+    );
+
+    final editedNote = IncidentNote(
+      id: 'note-edited',
+      sku: 'RE-V5RC-26-4487',
+      teamNumber: '2056A',
+      matchId: 'Q15',
+      ruleCodesJson: '["<SG1>","<GG2>"]',
+      severity: 'major',
+      notes: 'Upgraded to major after review',
+      refereeName: 'Creator Alice',
+      deviceId: 'dev-alice',
+      createdAt: createdAt,
+      updatedAt: edit2At,
+      editHistoryJson: encodeNoteEditHistory([
+        NoteEditEntry(
+          editedBy: 'Editor Bob',
+          editedByDeviceId: 'dev-bob',
+          editedAt: edit1At,
+          changes: const NoteEditChanges(
+            severity: NoteValueChange(from: 'minor', to: 'major'),
+            notes: NoteValueChange(
+              from: 'Initial warning',
+              to: 'Reviewing replay',
+            ),
+          ),
+        ),
+        NoteEditEntry(
+          editedBy: 'Editor Charlie',
+          editedByDeviceId: 'dev-charlie',
+          editedAt: edit2At,
+          changes: const NoteEditChanges(
+            matchId: NoteValueChange(from: 'Q12', to: 'Q15'),
+            ruleCodes: NoteValueChange(from: ['<SG1>'], to: ['<SG1>', '<GG2>']),
+            notes: NoteValueChange(
+              from: 'Reviewing replay',
+              to: 'Upgraded to major after review',
+            ),
+          ),
+        ),
+      ]),
+      isDeleted: false,
+      version: 3,
+      isSynced: true,
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          activeTournamentNotesProvider.overrideWithValue(
+            AsyncValue.data([editedNote, uneditedNote]),
+          ),
+          activeEventProvider.overrideWith((ref) => Stream.value(null)),
+        ],
+        child: const MaterialApp(
+          home: IncidentLoggerScreen(showAppBar: false),
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    // Both notes should show Creator Alice as creation user
+    expect(find.text('Created by Creator Alice at 10:00:00'), findsNWidgets(2));
+    // Only the edited note shows Last edited by Editor Charlie
+    expect(find.text('Last edited by Editor Charlie at 10:12:30'), findsOneWidget);
+    // Only the edited note has the View Edit History icon button
+    expect(find.byTooltip('View Edit History'), findsOneWidget);
+
+    // Tap View Edit History button
+    await tester.tap(find.byTooltip('View Edit History'));
+    await tester.pumpAndSettle();
+
+    // Verify Edit History sheet content
+    expect(find.text('Edit History'), findsOneWidget);
+    expect(find.text('2056A • Q 15 • 2 edits'), findsOneWidget);
+    expect(find.text('Edit #2'), findsOneWidget);
+    expect(find.text('Edit #1'), findsOneWidget);
+    expect(find.textContaining('Edited by Editor Charlie'), findsOneWidget);
+    expect(find.textContaining('Edited by Editor Bob'), findsOneWidget);
+    expect(find.text('Q 12'), findsOneWidget);
+    expect(find.text('Q 15'), findsWidgets);
+    expect(find.text('Minor'), findsOneWidget);
+    expect(find.text('Major'), findsOneWidget);
+    expect(find.text('Initial warning'), findsOneWidget);
+    expect(find.text('Reviewing replay'), findsWidgets);
+
+    // Scroll to the bottom of the Edit History sheet to verify the Created entry
+    final historyList = find.byType(Scrollable).last;
+    await tester.scrollUntilVisible(
+      find.text('Created'),
+      200.0,
+      scrollable: historyList,
+    );
+    await tester.pumpAndSettle();
+
+    final createdEntry = find.byKey(const ValueKey('note_edit_created_entry'));
+    expect(createdEntry, findsOneWidget);
+    expect(find.descendant(of: createdEntry, matching: find.text('Created')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: createdEntry,
+        matching: find.textContaining('Created by Creator Alice'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('TeamListScreen Team History sheet shows creator, last editor, and Edit History button', (WidgetTester tester) async {
+    final createdAt = DateTime(2026, 11, 28, 9, 15, 0).millisecondsSinceEpoch;
+    final editedAt = DateTime(2026, 11, 28, 9, 25, 0).millisecondsSinceEpoch;
+
+    final editedNote = IncidentNote(
+      id: 'team-note-edited',
+      sku: 'RE-V5RC-26-4487',
+      teamNumber: '1114A',
+      matchId: 'Q3',
+      ruleCodesJson: '["<S1>"]',
+      severity: 'major',
+      notes: 'Updated safety report',
+      refereeName: 'Creator Alice',
+      deviceId: 'dev-alice',
+      createdAt: createdAt,
+      updatedAt: editedAt,
+      editHistoryJson: encodeNoteEditHistory([
+        NoteEditEntry(
+          editedBy: 'Editor Bob',
+          editedByDeviceId: 'dev-bob',
+          editedAt: editedAt,
+          changes: const NoteEditChanges(
+            severity: NoteValueChange(from: 'minor', to: 'major'),
+            notes: NoteValueChange(from: 'Original safety note', to: 'Updated safety report'),
+          ),
+        ),
+      ]),
+      isDeleted: false,
+      version: 2,
+      isSynced: true,
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          activeTournamentNotesProvider.overrideWithValue(AsyncValue.data([editedNote])),
+        ],
+        child: const MaterialApp(
+          home: TeamListScreen(showAppBar: false),
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('1114A'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Team 1114A History'), findsOneWidget);
+    expect(find.text('Created by Creator Alice at 09:15:00'), findsOneWidget);
+    expect(find.text('Last edited by Editor Bob at 09:25:00'), findsOneWidget);
+    expect(find.byTooltip('View Edit History'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('View Edit History'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit History'), findsOneWidget);
+    expect(find.text('Edit #1'), findsOneWidget);
+    expect(find.text('Original safety note'), findsOneWidget);
+    expect(find.text('Updated safety report'), findsWidgets);
+  });
+
+  testWidgets('IncidentLoggerScreen with edited notes and NoteEditHistorySheet render cleanly at 200% text scale', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    final createdAt = DateTime(2026, 11, 28, 10, 0, 0).millisecondsSinceEpoch;
+    final editedAt = DateTime(2026, 11, 28, 10, 15, 0).millisecondsSinceEpoch;
+    final editedNote = IncidentNote(
+      id: 'scale-edited-note',
+      sku: 'RE-V5RC-26-4487',
+      teamNumber: '1114A',
+      matchId: 'Q12',
+      ruleCodesJson: jsonEncode(['<SG1>', '<GG2>']),
+      severity: 'major',
+      notes: 'Upgraded after replay review with additional field referee notes',
+      refereeName: 'Head Referee Alice',
+      deviceId: 'dev-alice',
+      createdAt: createdAt,
+      updatedAt: editedAt,
+      editHistoryJson: encodeNoteEditHistory([
+        NoteEditEntry(
+          editedBy: 'Field Referee Bob',
+          editedByDeviceId: 'dev-bob',
+          editedAt: editedAt,
+          changes: const NoteEditChanges(
+            teamNumber: NoteValueChange(from: '2056A', to: '1114A'),
+            matchId: NoteValueChange(from: 'Q10', to: 'Q12'),
+            severity: NoteValueChange(from: 'minor', to: 'major'),
+            ruleCodes: NoteValueChange(from: ['<SG1>'], to: ['<SG1>', '<GG2>']),
+            notes: NoteValueChange(
+              from: 'Initial warning',
+              to: 'Upgraded after replay review with additional field referee notes',
+            ),
+          ),
+        ),
+      ]),
+      isDeleted: false,
+      version: 2,
+      isSynced: true,
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          activeTournamentNotesProvider.overrideWithValue(AsyncValue.data([editedNote])),
+          activeEventProvider.overrideWith((ref) => Stream.value(null)),
+        ],
+        child: MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(2.0)),
+            child: child!,
+          ),
+          home: const IncidentLoggerScreen(showAppBar: false),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    final historyBtn = find.byTooltip('View Edit History');
+    await tester.ensureVisible(historyBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(historyBtn);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Edit History'), findsOneWidget);
   });
 }

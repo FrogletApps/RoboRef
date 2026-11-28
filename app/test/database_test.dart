@@ -597,4 +597,93 @@ Q2,Field 1,09:10 AM,1002B,1004D
     final matchesAfterSecondRefresh = await db.getMatchesForSku(sku);
     expect(matchesAfterSecondRefresh.length, 3);
   });
+
+  test('migrates schema v3 incident_notes table cleanly to v4 with edit_history_json default', () async {
+    final v3Db = AppDatabase.forTesting(
+      DatabaseConnection(
+        NativeDatabase.memory(
+          setup: (rawDb) {
+            rawDb.execute('PRAGMA user_version = 3');
+            rawDb.execute('''
+              CREATE TABLE events (
+                sku TEXT NOT NULL PRIMARY KEY,
+                name TEXT NOT NULL,
+                program TEXT NOT NULL,
+                season TEXT NOT NULL,
+                start_date TEXT NOT NULL,
+                end_date TEXT NOT NULL,
+                venue TEXT,
+                city TEXT,
+                region TEXT,
+                is_hidden INTEGER NOT NULL DEFAULT 0,
+                is_shared INTEGER NOT NULL DEFAULT 0,
+                share_id TEXT,
+                share_role TEXT,
+                admin_referee_name TEXT,
+                admin_device_id TEXT,
+                updated_at INTEGER NOT NULL
+              )
+            ''');
+            rawDb.execute('''
+              CREATE TABLE teams (
+                team_number TEXT NOT NULL,
+                sku TEXT NOT NULL,
+                team_name TEXT,
+                organization TEXT,
+                city TEXT,
+                region TEXT,
+                country TEXT,
+                rank INTEGER,
+                PRIMARY KEY (team_number, sku)
+              )
+            ''');
+            rawDb.execute('''
+              CREATE TABLE matches (
+                match_id TEXT NOT NULL,
+                sku TEXT NOT NULL,
+                division_id INTEGER NOT NULL DEFAULT 1,
+                name TEXT NOT NULL,
+                field TEXT,
+                scheduled_time TEXT,
+                red_teams_json TEXT NOT NULL,
+                blue_teams_json TEXT NOT NULL,
+                red_score INTEGER,
+                blue_score INTEGER,
+                PRIMARY KEY (match_id, sku)
+              )
+            ''');
+            rawDb.execute('''
+              CREATE TABLE incident_notes (
+                id TEXT NOT NULL PRIMARY KEY,
+                sku TEXT NOT NULL,
+                team_number TEXT NOT NULL,
+                match_id TEXT,
+                rule_codes_json TEXT NOT NULL,
+                severity TEXT NOT NULL,
+                notes TEXT NOT NULL,
+                referee_name TEXT NOT NULL,
+                device_id TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL,
+                is_deleted INTEGER NOT NULL DEFAULT 0,
+                version INTEGER NOT NULL DEFAULT 0,
+                is_synced INTEGER NOT NULL DEFAULT 0
+              )
+            ''');
+            rawDb.execute('''
+              INSERT INTO incident_notes (id, sku, team_number, match_id, rule_codes_json, severity, notes, referee_name, device_id, created_at, updated_at)
+              VALUES ('legacy-note-1', 'RE-V5RC-26-1000', '1114A', 'Q1', '["<SG1>"]', 'minor', 'Legacy note', 'Ref Alice', 'dev-1', 1000, 1000)
+            ''');
+          },
+        ),
+      ),
+    );
+    addTearDown(v3Db.close);
+
+    final migratedNotes = await v3Db.watchNotesForSku('RE-V5RC-26-1000').first;
+    expect(migratedNotes.length, 1);
+    expect(migratedNotes.first.id, 'legacy-note-1');
+    expect(migratedNotes.first.refereeName, 'Ref Alice');
+    expect(migratedNotes.first.editHistoryJson, '[]');
+  });
 }

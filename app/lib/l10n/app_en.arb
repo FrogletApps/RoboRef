@@ -1041,6 +1041,116 @@
       }
     }
   },
+  "incidentsCreatedByAt": "Created by {refereeName} at {time}",
+  "@incidentsCreatedByAt": {
+    "description": "Footer line on an incident note showing original creator and creation time",
+    "placeholders": {
+      "refereeName": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "incidentsLastEditedByAt": "Last edited by {refereeName} at {time}",
+  "@incidentsLastEditedByAt": {
+    "description": "Footer line on an edited incident note showing last editor and edit time",
+    "placeholders": {
+      "refereeName": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "incidentsEditHistoryTooltip": "View Edit History",
+  "@incidentsEditHistoryTooltip": {
+    "description": "Tooltip for the icon button that opens the edit history of an incident note"
+  },
+  "incidentsEditHistoryTitle": "Edit History",
+  "@incidentsEditHistoryTitle": {
+    "description": "Title of the bottom sheet listing all edits made to an incident note"
+  },
+  "incidentsEditHistoryCount": "{count, plural, =1{1 edit} other{{count} edits}}",
+  "@incidentsEditHistoryCount": {
+    "description": "Summary count of edits shown in the Edit History header",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "incidentsEditHistoryEmpty": "No edits have been made to this note.",
+  "@incidentsEditHistoryEmpty": {
+    "description": "Message shown in the Edit History sheet when a note has never been edited"
+  },
+  "incidentsEditHistoryEditNumber": "Edit #{number}",
+  "@incidentsEditHistoryEditNumber": {
+    "description": "Badge label identifying the chronological edit number",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "incidentsEditHistoryEditedByAt": "Edited by {refereeName} • {time}",
+  "@incidentsEditHistoryEditedByAt": {
+    "description": "Attribution line for an edit entry showing editor name and timestamp",
+    "placeholders": {
+      "refereeName": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "incidentsEditHistoryCreatedBadge": "Created",
+  "@incidentsEditHistoryCreatedBadge": {
+    "description": "Badge label for the original creation entry in Edit History"
+  },
+  "incidentsEditHistoryCreatedByAt": "Created by {refereeName} • {time}",
+  "@incidentsEditHistoryCreatedByAt": {
+    "description": "Attribution line for the original creation entry in Edit History",
+    "placeholders": {
+      "refereeName": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "incidentsEditHistoryFieldTeam": "Team",
+  "@incidentsEditHistoryFieldTeam": {
+    "description": "Field label for team number changes in Edit History"
+  },
+  "incidentsEditHistoryFieldMatch": "Match",
+  "@incidentsEditHistoryFieldMatch": {
+    "description": "Field label for match changes in Edit History"
+  },
+  "incidentsEditHistoryFieldNoteType": "Note Type",
+  "@incidentsEditHistoryFieldNoteType": {
+    "description": "Field label for note severity/type changes in Edit History"
+  },
+  "incidentsEditHistoryFieldRules": "Rule Violations",
+  "@incidentsEditHistoryFieldRules": {
+    "description": "Field label for rule violation changes in Edit History"
+  },
+  "incidentsEditHistoryFieldNotes": "Notes",
+  "@incidentsEditHistoryFieldNotes": {
+    "description": "Field label for free-text referee notes changes in Edit History"
+  },
+  "incidentsEditHistoryValueNone": "None",
+  "@incidentsEditHistoryValueNone": {
+    "description": "Placeholder text when an optional field like match or rules had no value"
+  },
+  "incidentsEditHistoryValueEmpty": "(Empty)",
+  "@incidentsEditHistoryValueEmpty": {
+    "description": "Placeholder text when free-text notes were empty before or after an edit"
+  },
   "incidentsEditNoteTooltip": "Edit Note",
   "@incidentsEditNoteTooltip": {
     "description": "Tooltip for the edit note icon button"

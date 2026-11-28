@@ -714,6 +714,76 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String incidentsCreatedByAt(String refereeName, String time) {
+    return 'Created by $refereeName at $time';
+  }
+
+  @override
+  String incidentsLastEditedByAt(String refereeName, String time) {
+    return 'Last edited by $refereeName at $time';
+  }
+
+  @override
+  String get incidentsEditHistoryTooltip => 'View Edit History';
+
+  @override
+  String get incidentsEditHistoryTitle => 'Edit History';
+
+  @override
+  String incidentsEditHistoryCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count edits',
+      one: '1 edit',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get incidentsEditHistoryEmpty =>
+      'No edits have been made to this note.';
+
+  @override
+  String incidentsEditHistoryEditNumber(int number) {
+    return 'Edit #$number';
+  }
+
+  @override
+  String incidentsEditHistoryEditedByAt(String refereeName, String time) {
+    return 'Edited by $refereeName • $time';
+  }
+
+  @override
+  String get incidentsEditHistoryCreatedBadge => 'Created';
+
+  @override
+  String incidentsEditHistoryCreatedByAt(String refereeName, String time) {
+    return 'Created by $refereeName • $time';
+  }
+
+  @override
+  String get incidentsEditHistoryFieldTeam => 'Team';
+
+  @override
+  String get incidentsEditHistoryFieldMatch => 'Match';
+
+  @override
+  String get incidentsEditHistoryFieldNoteType => 'Note Type';
+
+  @override
+  String get incidentsEditHistoryFieldRules => 'Rule Violations';
+
+  @override
+  String get incidentsEditHistoryFieldNotes => 'Notes';
+
+  @override
+  String get incidentsEditHistoryValueNone => 'None';
+
+  @override
+  String get incidentsEditHistoryValueEmpty => '(Empty)';
+
+  @override
   String get incidentsEditNoteTooltip => 'Edit Note';
 
   @override
