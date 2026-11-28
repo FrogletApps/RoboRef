@@ -1,6 +1,6 @@
 # Change Log
 
-## 2026.11.28+309
+## 2026.11.28+312
 
 - **Duplicate Referee Name Numbering**: Automatically appends a non-editable number (e.g., `Head Referee - 1`, `Head Referee - 2`) when multiple referees share the same name.
 - **Live Referee Name Updates**: Updating a referee's display name now updates their name across note creation and edit history.
