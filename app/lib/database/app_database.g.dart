@@ -2466,9 +2466,15 @@ class $RefereeNamesTable extends RefereeNames
       defaultConstraints: GeneratedColumn.constraintIsAlways(
           'CHECK ("is_authoritative" IN (0, 1))'),
       defaultValue: const Constant(false));
+  static const VerificationMeta _joinedAtMeta =
+      const VerificationMeta('joinedAt');
+  @override
+  late final GeneratedColumn<int> joinedAt = GeneratedColumn<int>(
+      'joined_at', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
   @override
   List<GeneratedColumn> get $columns =>
-      [deviceId, refereeName, updatedAt, isAuthoritative];
+      [deviceId, refereeName, updatedAt, isAuthoritative, joinedAt];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -2505,6 +2511,10 @@ class $RefereeNamesTable extends RefereeNames
           isAuthoritative.isAcceptableOrUnknown(
               data['is_authoritative']!, _isAuthoritativeMeta));
     }
+    if (data.containsKey('joined_at')) {
+      context.handle(_joinedAtMeta,
+          joinedAt.isAcceptableOrUnknown(data['joined_at']!, _joinedAtMeta));
+    }
     return context;
   }
 
@@ -2522,6 +2532,8 @@ class $RefereeNamesTable extends RefereeNames
           .read(DriftSqlType.int, data['${effectivePrefix}updated_at'])!,
       isAuthoritative: attachedDatabase.typeMapping
           .read(DriftSqlType.bool, data['${effectivePrefix}is_authoritative'])!,
+      joinedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}joined_at']),
     );
   }
 
@@ -2546,11 +2558,16 @@ class RefereeName extends DataClass implements Insertable<RefereeName> {
   /// server share session participants), false when inferred from historical
   /// notes or edit history snapshots.
   final bool isAuthoritative;
+
+  /// Share session join timestamp (milliseconds since epoch) when known,
+  /// used to keep duplicate-name numbering stable offline and across devices.
+  final int? joinedAt;
   const RefereeName(
       {required this.deviceId,
       required this.refereeName,
       required this.updatedAt,
-      required this.isAuthoritative});
+      required this.isAuthoritative,
+      this.joinedAt});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -2558,6 +2575,9 @@ class RefereeName extends DataClass implements Insertable<RefereeName> {
     map['referee_name'] = Variable<String>(refereeName);
     map['updated_at'] = Variable<int>(updatedAt);
     map['is_authoritative'] = Variable<bool>(isAuthoritative);
+    if (!nullToAbsent || joinedAt != null) {
+      map['joined_at'] = Variable<int>(joinedAt);
+    }
     return map;
   }
 
@@ -2567,6 +2587,9 @@ class RefereeName extends DataClass implements Insertable<RefereeName> {
       refereeName: Value(refereeName),
       updatedAt: Value(updatedAt),
       isAuthoritative: Value(isAuthoritative),
+      joinedAt: joinedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(joinedAt),
     );
   }
 
@@ -2578,6 +2601,7 @@ class RefereeName extends DataClass implements Insertable<RefereeName> {
       refereeName: serializer.fromJson<String>(json['refereeName']),
       updatedAt: serializer.fromJson<int>(json['updatedAt']),
       isAuthoritative: serializer.fromJson<bool>(json['isAuthoritative']),
+      joinedAt: serializer.fromJson<int?>(json['joinedAt']),
     );
   }
   @override
@@ -2588,6 +2612,7 @@ class RefereeName extends DataClass implements Insertable<RefereeName> {
       'refereeName': serializer.toJson<String>(refereeName),
       'updatedAt': serializer.toJson<int>(updatedAt),
       'isAuthoritative': serializer.toJson<bool>(isAuthoritative),
+      'joinedAt': serializer.toJson<int?>(joinedAt),
     };
   }
 
@@ -2595,12 +2620,14 @@ class RefereeName extends DataClass implements Insertable<RefereeName> {
           {String? deviceId,
           String? refereeName,
           int? updatedAt,
-          bool? isAuthoritative}) =>
+          bool? isAuthoritative,
+          Value<int?> joinedAt = const Value.absent()}) =>
       RefereeName(
         deviceId: deviceId ?? this.deviceId,
         refereeName: refereeName ?? this.refereeName,
         updatedAt: updatedAt ?? this.updatedAt,
         isAuthoritative: isAuthoritative ?? this.isAuthoritative,
+        joinedAt: joinedAt.present ? joinedAt.value : this.joinedAt,
       );
   RefereeName copyWithCompanion(RefereeNamesCompanion data) {
     return RefereeName(
@@ -2611,6 +2638,7 @@ class RefereeName extends DataClass implements Insertable<RefereeName> {
       isAuthoritative: data.isAuthoritative.present
           ? data.isAuthoritative.value
           : this.isAuthoritative,
+      joinedAt: data.joinedAt.present ? data.joinedAt.value : this.joinedAt,
     );
   }
 
@@ -2620,14 +2648,15 @@ class RefereeName extends DataClass implements Insertable<RefereeName> {
           ..write('deviceId: $deviceId, ')
           ..write('refereeName: $refereeName, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('isAuthoritative: $isAuthoritative')
+          ..write('isAuthoritative: $isAuthoritative, ')
+          ..write('joinedAt: $joinedAt')
           ..write(')'))
         .toString();
   }
 
   @override
   int get hashCode =>
-      Object.hash(deviceId, refereeName, updatedAt, isAuthoritative);
+      Object.hash(deviceId, refereeName, updatedAt, isAuthoritative, joinedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -2635,7 +2664,8 @@ class RefereeName extends DataClass implements Insertable<RefereeName> {
           other.deviceId == this.deviceId &&
           other.refereeName == this.refereeName &&
           other.updatedAt == this.updatedAt &&
-          other.isAuthoritative == this.isAuthoritative);
+          other.isAuthoritative == this.isAuthoritative &&
+          other.joinedAt == this.joinedAt);
 }
 
 class RefereeNamesCompanion extends UpdateCompanion<RefereeName> {
@@ -2643,12 +2673,14 @@ class RefereeNamesCompanion extends UpdateCompanion<RefereeName> {
   final Value<String> refereeName;
   final Value<int> updatedAt;
   final Value<bool> isAuthoritative;
+  final Value<int?> joinedAt;
   final Value<int> rowid;
   const RefereeNamesCompanion({
     this.deviceId = const Value.absent(),
     this.refereeName = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.isAuthoritative = const Value.absent(),
+    this.joinedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   RefereeNamesCompanion.insert({
@@ -2656,6 +2688,7 @@ class RefereeNamesCompanion extends UpdateCompanion<RefereeName> {
     required String refereeName,
     required int updatedAt,
     this.isAuthoritative = const Value.absent(),
+    this.joinedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   })  : deviceId = Value(deviceId),
         refereeName = Value(refereeName),
@@ -2665,6 +2698,7 @@ class RefereeNamesCompanion extends UpdateCompanion<RefereeName> {
     Expression<String>? refereeName,
     Expression<int>? updatedAt,
     Expression<bool>? isAuthoritative,
+    Expression<int>? joinedAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -2672,6 +2706,7 @@ class RefereeNamesCompanion extends UpdateCompanion<RefereeName> {
       if (refereeName != null) 'referee_name': refereeName,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (isAuthoritative != null) 'is_authoritative': isAuthoritative,
+      if (joinedAt != null) 'joined_at': joinedAt,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -2681,12 +2716,14 @@ class RefereeNamesCompanion extends UpdateCompanion<RefereeName> {
       Value<String>? refereeName,
       Value<int>? updatedAt,
       Value<bool>? isAuthoritative,
+      Value<int?>? joinedAt,
       Value<int>? rowid}) {
     return RefereeNamesCompanion(
       deviceId: deviceId ?? this.deviceId,
       refereeName: refereeName ?? this.refereeName,
       updatedAt: updatedAt ?? this.updatedAt,
       isAuthoritative: isAuthoritative ?? this.isAuthoritative,
+      joinedAt: joinedAt ?? this.joinedAt,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2706,6 +2743,9 @@ class RefereeNamesCompanion extends UpdateCompanion<RefereeName> {
     if (isAuthoritative.present) {
       map['is_authoritative'] = Variable<bool>(isAuthoritative.value);
     }
+    if (joinedAt.present) {
+      map['joined_at'] = Variable<int>(joinedAt.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -2719,6 +2759,7 @@ class RefereeNamesCompanion extends UpdateCompanion<RefereeName> {
           ..write('refereeName: $refereeName, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('isAuthoritative: $isAuthoritative, ')
+          ..write('joinedAt: $joinedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -3875,6 +3916,7 @@ typedef $$RefereeNamesTableCreateCompanionBuilder = RefereeNamesCompanion
   required String refereeName,
   required int updatedAt,
   Value<bool> isAuthoritative,
+  Value<int?> joinedAt,
   Value<int> rowid,
 });
 typedef $$RefereeNamesTableUpdateCompanionBuilder = RefereeNamesCompanion
@@ -3883,6 +3925,7 @@ typedef $$RefereeNamesTableUpdateCompanionBuilder = RefereeNamesCompanion
   Value<String> refereeName,
   Value<int> updatedAt,
   Value<bool> isAuthoritative,
+  Value<int?> joinedAt,
   Value<int> rowid,
 });
 
@@ -3907,6 +3950,9 @@ class $$RefereeNamesTableFilterComposer
   ColumnFilters<bool> get isAuthoritative => $composableBuilder(
       column: $table.isAuthoritative,
       builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get joinedAt => $composableBuilder(
+      column: $table.joinedAt, builder: (column) => ColumnFilters(column));
 }
 
 class $$RefereeNamesTableOrderingComposer
@@ -3930,6 +3976,9 @@ class $$RefereeNamesTableOrderingComposer
   ColumnOrderings<bool> get isAuthoritative => $composableBuilder(
       column: $table.isAuthoritative,
       builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get joinedAt => $composableBuilder(
+      column: $table.joinedAt, builder: (column) => ColumnOrderings(column));
 }
 
 class $$RefereeNamesTableAnnotationComposer
@@ -3952,6 +4001,9 @@ class $$RefereeNamesTableAnnotationComposer
 
   GeneratedColumn<bool> get isAuthoritative => $composableBuilder(
       column: $table.isAuthoritative, builder: (column) => column);
+
+  GeneratedColumn<int> get joinedAt =>
+      $composableBuilder(column: $table.joinedAt, builder: (column) => column);
 }
 
 class $$RefereeNamesTableTableManager extends RootTableManager<
@@ -3984,6 +4036,7 @@ class $$RefereeNamesTableTableManager extends RootTableManager<
             Value<String> refereeName = const Value.absent(),
             Value<int> updatedAt = const Value.absent(),
             Value<bool> isAuthoritative = const Value.absent(),
+            Value<int?> joinedAt = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               RefereeNamesCompanion(
@@ -3991,6 +4044,7 @@ class $$RefereeNamesTableTableManager extends RootTableManager<
             refereeName: refereeName,
             updatedAt: updatedAt,
             isAuthoritative: isAuthoritative,
+            joinedAt: joinedAt,
             rowid: rowid,
           ),
           createCompanionCallback: ({
@@ -3998,6 +4052,7 @@ class $$RefereeNamesTableTableManager extends RootTableManager<
             required String refereeName,
             required int updatedAt,
             Value<bool> isAuthoritative = const Value.absent(),
+            Value<int?> joinedAt = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               RefereeNamesCompanion.insert(
@@ -4005,6 +4060,7 @@ class $$RefereeNamesTableTableManager extends RootTableManager<
             refereeName: refereeName,
             updatedAt: updatedAt,
             isAuthoritative: isAuthoritative,
+            joinedAt: joinedAt,
             rowid: rowid,
           ),
           withReferenceMapper: (p0) => p0

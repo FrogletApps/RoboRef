@@ -20,7 +20,10 @@ class NoteAttributionColumn extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = Theme.of(context).colorScheme;
-    final refereeNames = ref.watch(refereeNameMapProvider);
+    final refereeNames = ref.watch(refereeNameResolutionProvider).displayNamesForNote(
+          note: note,
+          editHistory: editHistory,
+        );
     final createdTime = DateFormat('HH:mm:ss').format(
       DateTime.fromMillisecondsSinceEpoch(note.createdAt),
     );
@@ -119,8 +122,11 @@ class NoteEditHistorySheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = Theme.of(context).colorScheme;
-    final refereeNames = ref.watch(refereeNameMapProvider);
     final editHistory = parseNoteEditHistory(note.editHistoryJson);
+    final refereeNames = ref.watch(refereeNameResolutionProvider).displayNamesForNote(
+          note: note,
+          editHistory: editHistory,
+        );
     final reversedEdits = editHistory.reversed.toList();
 
     final subtitleParts = <String>[

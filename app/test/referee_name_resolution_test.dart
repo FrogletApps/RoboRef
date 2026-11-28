@@ -13,8 +13,10 @@ import 'package:roboref/features/incidents/models/note_edit_entry.dart';
 import 'package:roboref/features/incidents/state/incident_controller.dart';
 import 'package:roboref/features/incidents/state/referee_name_provider.dart';
 import 'package:roboref/features/incidents/widgets/note_edit_history_sheet.dart';
+import 'package:roboref/features/settings/screens/settings_screen.dart';
 import 'package:roboref/features/settings/state/sync_settings_controller.dart';
 import 'package:roboref/features/sharing/state/share_controller.dart';
+import 'package:roboref/features/sharing/widgets/event_share_sheet.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -205,6 +207,11 @@ void main() {
       expect(find.text('Last edited by Head Ref Alicia at 09:25:00'), findsOneWidget);
       expect(find.textContaining('Edited by Head Ref Alicia'), findsOneWidget);
       expect(find.textContaining('Created by Head Ref Alicia •'), findsOneWidget);
+
+      // Allow the debounce timer to fire and verify persistence in RefereeNames table
+      await tester.pump(const Duration(milliseconds: 650));
+      await tester.pumpAndSettle();
+      expect((await db.getRefereeNameMap())['dev-alice'], 'Head Ref Alicia');
     });
 
     testWidgets('peer referee rename via share status updates attribution and persists offline', (tester) async {
@@ -446,6 +453,323 @@ void main() {
 
       expect(updateNameCalls, 1);
       expect(serverAliceName, 'Offline Alice');
+    });
+  });
+
+  group('Duplicate referee name disambiguation', () {
+    test('disambiguateRefereeNames numbers duplicates deterministically and leaves unique names untouched', () {
+      // Unique names remain unchanged
+      expect(
+        disambiguateRefereeNames(
+          baseNamesByDeviceId: {
+            'dev-1': 'Alice',
+            'dev-2': 'Bob',
+          },
+        ),
+        equals({'dev-1': 'Alice', 'dev-2': 'Bob'}),
+      );
+
+      // Duplicate names (case-insensitive) order admin first, then joinedAt/orderHint, then deviceId
+      expect(
+        disambiguateRefereeNames(
+          baseNamesByDeviceId: {
+            'dev-c': 'head referee',
+            'dev-a': 'Head Referee',
+            'dev-b': 'Head Referee',
+            'dev-unique': 'Field 1 Ref',
+          },
+          orderHintByDeviceId: {
+            'dev-a': 3000,
+            'dev-b': 2000,
+            'dev-c': 1000,
+          },
+          adminDeviceId: 'dev-a',
+        ),
+        equals({
+          'dev-a': 'Head Referee - 1',
+          'dev-c': 'head referee - 2',
+          'dev-b': 'Head Referee - 3',
+          'dev-unique': 'Field 1 Ref',
+        }),
+      );
+
+      // Collision avoidance when another referee explicitly typed "Head Referee - 1"
+      expect(
+        disambiguateRefereeNames(
+          baseNamesByDeviceId: {
+            'dev-1': 'Head Referee',
+            'dev-2': 'Head Referee',
+            'dev-3': 'Head Referee - 1',
+          },
+          adminDeviceId: 'dev-1',
+        ),
+        equals({
+          'dev-1': 'Head Referee - 2',
+          'dev-2': 'Head Referee - 3',
+          'dev-3': 'Head Referee - 1',
+        }),
+      );
+    });
+
+    testWidgets('duplicate referee names show - 1 / - 2 in notes, edit history, share sheet, and non-editable Settings suffix', (tester) async {
+      const sku = 'RE-V5RC-26-4487';
+      SharedPreferences.setMockInitialValues({
+        'current_sku': sku,
+        'referee_name': 'Head Referee',
+        'device_id': 'dev-alice',
+        'server_url': 'http://127.0.0.1:8080',
+      });
+      final localPrefs = await SharedPreferences.getInstance();
+
+      await db.updateEventShareState(
+        sku,
+        isShared: true,
+        shareId: 'DUP123',
+        shareRole: 'admin',
+        adminRefereeName: 'Head Referee',
+        adminDeviceId: 'dev-alice',
+      );
+
+      var bobName = 'Head Referee';
+      final mockClient = MockClient((request) async {
+        if (request.url.path == '/api/share/status') {
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'session': {
+                'id': 'DUP123',
+                'sku': sku,
+                'adminDeviceId': 'dev-alice',
+                'adminRefereeName': 'Head Referee',
+                'createdAt': 1000,
+                'updatedAt': 2000,
+                'participants': [
+                  {
+                    'deviceId': 'dev-alice',
+                    'refereeName': 'Head Referee',
+                    'role': 'admin',
+                    'joinedAt': 1000,
+                    'previousNames': <String>[],
+                  },
+                  {
+                    'deviceId': 'dev-bob',
+                    'refereeName': bobName,
+                    'role': 'member',
+                    'joinedAt': 2000,
+                    'previousNames': <String>[],
+                  },
+                ],
+              },
+            }),
+            200,
+          );
+        }
+        if (request.url.path == '/api/share/update-name') {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          final updatedName = body['refereeName'] as String;
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'session': {
+                'id': 'DUP123',
+                'sku': sku,
+                'adminDeviceId': 'dev-alice',
+                'adminRefereeName': updatedName,
+                'createdAt': 1000,
+                'updatedAt': 3000,
+                'participants': [
+                  {
+                    'deviceId': 'dev-alice',
+                    'refereeName': updatedName,
+                    'role': 'admin',
+                    'joinedAt': 1000,
+                    'previousNames': ['Head Referee'],
+                  },
+                  {
+                    'deviceId': 'dev-bob',
+                    'refereeName': bobName,
+                    'role': 'member',
+                    'joinedAt': 2000,
+                    'previousNames': <String>[],
+                  },
+                ],
+              },
+            }),
+            200,
+          );
+        }
+        return http.Response('{}', 404);
+      });
+
+      final createdAt = DateTime(2026, 11, 28, 11, 0, 0).millisecondsSinceEpoch;
+      final editedAt = DateTime(2026, 11, 28, 11, 5, 0).millisecondsSinceEpoch;
+      await db.into(db.incidentNotes).insert(
+        IncidentNotesCompanion(
+          id: const Value('dup-note-1'),
+          sku: const Value(sku),
+          teamNumber: const Value('1114A'),
+          matchId: const Value('Q1'),
+          ruleCodesJson: const Value('["<SG1>"]'),
+          severity: const Value('minor'),
+          notes: const Value('Edited by second head ref'),
+          refereeName: const Value('Head Referee'),
+          deviceId: const Value('dev-alice'),
+          createdAt: Value(createdAt),
+          updatedAt: Value(editedAt),
+          editHistoryJson: Value(
+            encodeNoteEditHistory([
+              NoteEditEntry(
+                editedBy: 'Head Referee',
+                editedByDeviceId: 'dev-bob',
+                editedAt: editedAt,
+                changes: const NoteEditChanges(
+                  notes: NoteValueChange(from: 'Original', to: 'Edited by second head ref'),
+                ),
+              ),
+            ]),
+          ),
+          isDeleted: const Value(false),
+          version: const Value(1),
+          isSynced: const Value(true),
+        ),
+      );
+      final note = await (db.select(db.incidentNotes)
+            ..where((t) => t.id.equals('dup-note-1')))
+          .getSingle();
+
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(localPrefs),
+          databaseProvider.overrideWithValue(db),
+          syncSettingsHttpClientProvider.overrideWithValue(mockClient),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      // Load and refresh share session with two "Head Referee" participants
+      await container.read(shareControllerProvider.notifier).loadEventShareState(sku);
+      await container.read(shareControllerProvider.notifier).refreshShareStatus(sku);
+
+      // 1. Verify NoteAttributionColumn & NoteEditHistorySheet show Head Referee - 1 and Head Referee - 2
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            home: Scaffold(
+              body: Column(
+                children: [
+                  NoteAttributionColumn(
+                    note: note,
+                    editHistory: parseNoteEditHistory(note.editHistoryJson),
+                  ),
+                  Expanded(child: NoteEditHistorySheet(note: note)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Created by Head Referee - 1 at 11:00:00'), findsOneWidget);
+      expect(find.text('Last edited by Head Referee - 2 at 11:05:00'), findsOneWidget);
+      expect(find.textContaining('Created by Head Referee - 1 •'), findsOneWidget);
+      expect(find.textContaining('Edited by Head Referee - 2 •'), findsOneWidget);
+
+      // 2. Verify SettingsScreen TextField keeps "Head Referee" editable and " - 1" non-editable as suffixText
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            home: SettingsScreen(isEventManagePage: true),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final nameFieldFinder = find.widgetWithText(TextField, 'Head Referee');
+      expect(nameFieldFinder, findsOneWidget);
+      final nameField = tester.widget<TextField>(nameFieldFinder);
+      expect(nameField.controller?.text, 'Head Referee');
+      expect(nameField.decoration?.suffixText, ' - 1');
+
+      // 3. Verify EventShareSheet shows Head Referee - 1 and Head Referee - 2
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            home: Scaffold(
+              body: EventShareSheet(sku: sku),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Head Referee - 1'), findsOneWidget);
+      expect(find.text('Head Referee - 2'), findsOneWidget);
+
+      // 4. When second referee changes name, suffix automatically disappears for the remaining Head Referee
+      bobName = 'Field 2 Ref';
+      await container.read(shareControllerProvider.notifier).refreshShareStatus(sku);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Head Referee'), findsOneWidget);
+      expect(find.text('Field 2 Ref'), findsOneWidget);
+      expect(find.text('Head Referee - 1'), findsNothing);
+      expect(container.read(localRefereeDisambiguationSuffixProvider), isNull);
+    });
+
+    test('duplicate name from a different event does not add a suffix in the current event', () async {
+      // Another referee in an older/other event also had the name "Ref Alice"
+      await db.upsertRefereeName(
+        deviceId: 'dev-other-event',
+        refereeName: 'Ref Alice',
+        updatedAt: 500,
+        isAuthoritative: true,
+      );
+
+      await db.into(db.incidentNotes).insert(
+        IncidentNotesCompanion(
+          id: const Value('solo-note'),
+          sku: const Value('RE-V5RC-26-4487'),
+          teamNumber: const Value('1114A'),
+          ruleCodesJson: const Value('[]'),
+          severity: const Value('general'),
+          notes: const Value('Solo event note'),
+          refereeName: const Value('Ref Alice'),
+          deviceId: const Value('dev-alice'),
+          createdAt: const Value(1000),
+          updatedAt: const Value(1000),
+          isDeleted: const Value(false),
+          version: const Value(0),
+          isSynced: const Value(false),
+        ),
+      );
+
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(db),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      // Wait for streams to emit
+      await db.watchNotesForSku('RE-V5RC-26-4487').first;
+      await db.watchRefereeEntries().first;
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      final map = container.read(refereeNameMapProvider);
+      expect(map['dev-alice'], 'Ref Alice');
+      expect(container.read(localRefereeDisambiguationSuffixProvider), isNull);
     });
   });
 }

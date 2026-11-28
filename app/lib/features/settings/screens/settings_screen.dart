@@ -287,6 +287,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   hintText: context.l10n.settingsRefereeNameHint,
                   border: const OutlineInputBorder(),
                   isDense: true,
+                  suffixText: ref.watch(localRefereeDisambiguationSuffixProvider),
+                  suffixStyle: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
                 onChanged: (val) => ref.read(syncSettingsProvider.notifier).setRefereeName(val.trim()),
                 onSubmitted: (_) => ref.read(shareControllerProvider.notifier).flushRefereeNameChange(),

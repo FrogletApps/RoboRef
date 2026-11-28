@@ -7,6 +7,7 @@ import '../../../core/l10n/l10n.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/sku_utils.dart';
 import '../../event_selection/state/event_controller.dart';
+import '../../incidents/state/referee_name_provider.dart';
 import '../../settings/state/sync_settings_controller.dart';
 import '../models/share_models.dart';
 import '../state/share_controller.dart';
@@ -439,6 +440,44 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
       serverUrl: settings.serverUrl,
     );
     final participantCount = shareState.participants.length;
+    final resolution = ref.watch(refereeNameResolutionProvider);
+
+    // Build disambiguated display names for the share session participants while
+    // respecting participant names reported by the session and keeping numbering
+    // consistent with any other referees in the same event.
+    final shareBaseNames = <String, String>{};
+    final shareOrderHints = <String, int>{...resolution.orderHintByDeviceId};
+    for (final id in resolution.activeEventDeviceIds) {
+      final known = resolution.baseNamesByDeviceId[id];
+      if (known != null && known.isNotEmpty) {
+        shareBaseNames[id] = known;
+      }
+    }
+    final sessionAdminId = shareState.adminDeviceId?.trim() ?? '';
+    final sessionAdminName = shareState.adminRefereeName?.trim() ?? '';
+    if (sessionAdminId.isNotEmpty && sessionAdminName.isNotEmpty) {
+      shareBaseNames[sessionAdminId] = sessionAdminName;
+    }
+    for (final p in shareState.participants) {
+      final pId = p.deviceId.trim();
+      final pName = p.refereeName.trim();
+      if (pId.isNotEmpty && pName.isNotEmpty) {
+        shareBaseNames[pId] = pName;
+      }
+      if (pId.isNotEmpty && p.joinedAt > 0) {
+        shareOrderHints[pId] = p.joinedAt;
+      }
+    }
+    final participantDisplayNames = disambiguateRefereeNames(
+      baseNamesByDeviceId: shareBaseNames,
+      orderHintByDeviceId: shareOrderHints,
+      adminDeviceId: sessionAdminId.isNotEmpty ? sessionAdminId : resolution.adminDeviceId,
+    );
+    final adminDisplayName = resolveRefereeName(
+      deviceId: shareState.adminDeviceId,
+      fallbackName: shareState.adminRefereeName ?? context.l10n.commonHeadReferee,
+      refereeNames: participantDisplayNames,
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -483,7 +522,7 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
                       isAdmin
                           ? context.l10n.eventShareAdminRoleDescription(serverType)
                           : context.l10n.eventShareMemberRoleDescription(
-                              shareState.adminRefereeName ?? context.l10n.commonHeadReferee,
+                              adminDisplayName,
                               serverType,
                             ),
                       style: const TextStyle(fontSize: 12, color: Colors.grey),
@@ -595,7 +634,11 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
                 IconButton(
                   icon: const Icon(Icons.info_outline, size: 18),
                   tooltip: context.l10n.eventShareNameHistoryTooltip,
-                  onPressed: () => _showAllPreviousNamesDialog(context, shareState.participants),
+                  onPressed: () => _showAllPreviousNamesDialog(
+                    context,
+                    shareState.participants,
+                    participantDisplayNames,
+                  ),
                 ),
               ],
             ),
@@ -620,10 +663,15 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
               final participant = shareState.participants[idx];
               final isMe = participant.deviceId == settings.deviceId;
               final isItemAdmin = participant.role == ShareRole.admin;
+              final displayName = resolveRefereeName(
+                deviceId: participant.deviceId,
+                fallbackName: participant.refereeName,
+                refereeNames: participantDisplayNames,
+              );
 
               return ListTile(
                 dense: true,
-                onTap: () => _showRefereePreviousNamesDialog(context, participant),
+                onTap: () => _showRefereePreviousNamesDialog(context, participant, displayName),
                 leading: CircleAvatar(
                   radius: 14,
                   backgroundColor: isItemAdmin ? Colors.green.shade700 : Colors.blue.shade700,
@@ -637,7 +685,7 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
                   children: [
                     Flexible(
                       child: Text(
-                        participant.refereeName,
+                        displayName,
                         style: TextStyle(
                           fontWeight: isMe ? FontWeight.bold : FontWeight.normal,
                           fontSize: 13.5,
@@ -677,14 +725,14 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
                   children: [
                     IconButton(
                       icon: const Icon(Icons.info_outline, size: 18),
-                      tooltip: context.l10n.eventSharePreviousNamesForTooltip(participant.refereeName),
-                      onPressed: () => _showRefereePreviousNamesDialog(context, participant),
+                      tooltip: context.l10n.eventSharePreviousNamesForTooltip(displayName),
+                      onPressed: () => _showRefereePreviousNamesDialog(context, participant, displayName),
                     ),
                     if (isAdmin && !isMe)
                       IconButton(
                         icon: const Icon(Icons.person_remove_outlined, size: 18, color: Colors.redAccent),
-                        tooltip: context.l10n.eventShareRemoveParticipantTooltip(participant.refereeName),
-                        onPressed: () => _confirmRemoveParticipant(context, participant),
+                        tooltip: context.l10n.eventShareRemoveParticipantTooltip(displayName),
+                        onPressed: () => _confirmRemoveParticipant(context, participant, displayName),
                       ),
                   ],
                 ),
@@ -732,13 +780,17 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
     );
   }
 
-  void _confirmRemoveParticipant(BuildContext context, ShareParticipantModel participant) {
+  void _confirmRemoveParticipant(
+    BuildContext context,
+    ShareParticipantModel participant,
+    String displayName,
+  ) {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(ctx.l10n.eventShareRemoveParticipantTitle(participant.refereeName)),
+        title: Text(ctx.l10n.eventShareRemoveParticipantTitle(displayName)),
         content: Text(
-          ctx.l10n.eventShareRemoveParticipantConfirm(participant.refereeName),
+          ctx.l10n.eventShareRemoveParticipantConfirm(displayName),
         ),
         actions: [
           TextButton(
@@ -849,7 +901,11 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
     );
   }
 
-  void _showRefereePreviousNamesDialog(BuildContext context, ShareParticipantModel participant) {
+  void _showRefereePreviousNamesDialog(
+    BuildContext context,
+    ShareParticipantModel participant,
+    String displayName,
+  ) {
     showDialog<void>(
       context: context,
       builder: (dialogContext) {
@@ -872,7 +928,7 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  dialogContext.l10n.eventShareCurrentNameLabel(participant.refereeName),
+                  dialogContext.l10n.eventShareCurrentNameLabel(displayName),
                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                 ),
                 const SizedBox(height: 12),
@@ -943,7 +999,11 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
     );
   }
 
-  void _showAllPreviousNamesDialog(BuildContext context, List<ShareParticipantModel> participants) {
+  void _showAllPreviousNamesDialog(
+    BuildContext context,
+    List<ShareParticipantModel> participants,
+    Map<String, String> participantDisplayNames,
+  ) {
     showDialog<void>(
       context: context,
       builder: (dialogContext) {
@@ -999,7 +1059,11 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
                             children: [
                               Flexible(
                                 child: Text(
-                                  participants[i].refereeName,
+                                  resolveRefereeName(
+                                    deviceId: participants[i].deviceId,
+                                    fallbackName: participants[i].refereeName,
+                                    refereeNames: participantDisplayNames,
+                                  ),
                                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
                                   overflow: TextOverflow.ellipsis,
                                 ),

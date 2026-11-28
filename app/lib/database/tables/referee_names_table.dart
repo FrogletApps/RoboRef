@@ -16,6 +16,10 @@ class RefereeNames extends Table {
   /// notes or edit history snapshots.
   BoolColumn get isAuthoritative => boolean().withDefault(const Constant(false))();
 
+  /// Share session join timestamp (milliseconds since epoch) when known,
+  /// used to keep duplicate-name numbering stable offline and across devices.
+  IntColumn get joinedAt => integer().nullable()();
+
   @override
   Set<Column> get primaryKey => {deviceId};
 }

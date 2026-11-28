@@ -18,6 +18,7 @@ typedef RefereeNameObservation = ({
   String refereeName,
   int updatedAt,
   bool isAuthoritative,
+  int? joinedAt,
 });
 
 @DriftDatabase(tables: [Events, Teams, Matches, IncidentNotes, RefereeNames])
@@ -33,7 +34,7 @@ class AppDatabase extends _$AppDatabase {
         );
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   Future<Set<String>> _getTableColumns(String tableName) async {
     final rows = await customSelect('PRAGMA table_info("$tableName")').get();
@@ -89,11 +90,16 @@ class AppDatabase extends _$AppDatabase {
     if (refereeNameCols.isEmpty) {
       await m.createTable(refereeNames);
       await _backfillRefereeNamesFromExistingData();
-    } else if (!refereeNameCols.contains('is_authoritative')) {
-      await m.addColumn(refereeNames, refereeNames.isAuthoritative);
-      await customStatement(
-        'UPDATE "${refereeNames.actualTableName}" SET "is_authoritative" = 0 WHERE "is_authoritative" IS NULL',
-      );
+    } else {
+      if (!refereeNameCols.contains('is_authoritative')) {
+        await m.addColumn(refereeNames, refereeNames.isAuthoritative);
+        await customStatement(
+          'UPDATE "${refereeNames.actualTableName}" SET "is_authoritative" = 0 WHERE "is_authoritative" IS NULL',
+        );
+      }
+      if (!refereeNameCols.contains('joined_at')) {
+        await m.addColumn(refereeNames, refereeNames.joinedAt);
+      }
     }
   }
 
@@ -116,6 +122,7 @@ class AppDatabase extends _$AppDatabase {
           refereeName: name,
           updatedAt: createdAt,
           isAuthoritative: false,
+          joinedAt: null,
         ));
       }
       final historyRaw = row.data['edit_history_json']?.toString();
@@ -128,6 +135,7 @@ class AppDatabase extends _$AppDatabase {
             refereeName: editorName,
             updatedAt: edit.editedAt,
             isAuthoritative: false,
+            joinedAt: null,
           ));
         }
       }
@@ -149,6 +157,7 @@ class AppDatabase extends _$AppDatabase {
           refereeName: name,
           updatedAt: updatedAt,
           isAuthoritative: false,
+          joinedAt: null,
         ));
       }
     }
@@ -164,13 +173,17 @@ class AppDatabase extends _$AppDatabase {
           await m.createAll();
         },
         onUpgrade: (m, from, to) async {
-          if (from < 5) {
+          if (from < 6) {
             await _migrateAndRepairSchema(m);
           }
         },
       );
 
   // --- Referee Names DAO Methods ---
+
+  Stream<List<RefereeName>> watchRefereeEntries() {
+    return select(refereeNames).watch();
+  }
 
   Stream<Map<String, String>> watchRefereeNameMap() {
     return select(refereeNames).watch().map((rows) {
@@ -204,6 +217,7 @@ class AppDatabase extends _$AppDatabase {
     required String refereeName,
     int? updatedAt,
     bool isAuthoritative = false,
+    int? joinedAt,
   }) async {
     final cleanId = deviceId.trim();
     final cleanName = refereeName.trim();
@@ -215,6 +229,7 @@ class AppDatabase extends _$AppDatabase {
         refereeName: cleanName,
         updatedAt: updatedAt ?? DateTime.now().millisecondsSinceEpoch,
         isAuthoritative: isAuthoritative,
+        joinedAt: joinedAt,
       ),
     ]);
   }
@@ -238,16 +253,40 @@ class AppDatabase extends _$AppDatabase {
         refereeName: cleanName,
         updatedAt: entry.updatedAt,
         isAuthoritative: entry.isAuthoritative,
+        joinedAt: entry.joinedAt,
       );
 
       final prev = bestByDeviceId[cleanId];
       if (prev == null) {
         bestByDeviceId[cleanId] = normalized;
-      } else if (normalized.isAuthoritative && !prev.isAuthoritative) {
-        bestByDeviceId[cleanId] = normalized;
-      } else if (normalized.isAuthoritative == prev.isAuthoritative &&
-          normalized.updatedAt >= prev.updatedAt) {
-        bestByDeviceId[cleanId] = normalized;
+      } else {
+        final mergedJoinedAt = normalized.joinedAt ?? prev.joinedAt;
+        if (normalized.isAuthoritative && !prev.isAuthoritative) {
+          bestByDeviceId[cleanId] = (
+            deviceId: normalized.deviceId,
+            refereeName: normalized.refereeName,
+            updatedAt: normalized.updatedAt,
+            isAuthoritative: normalized.isAuthoritative,
+            joinedAt: mergedJoinedAt,
+          );
+        } else if (normalized.isAuthoritative == prev.isAuthoritative &&
+            normalized.updatedAt >= prev.updatedAt) {
+          bestByDeviceId[cleanId] = (
+            deviceId: normalized.deviceId,
+            refereeName: normalized.refereeName,
+            updatedAt: normalized.updatedAt,
+            isAuthoritative: normalized.isAuthoritative,
+            joinedAt: mergedJoinedAt,
+          );
+        } else if (prev.joinedAt == null && normalized.joinedAt != null) {
+          bestByDeviceId[cleanId] = (
+            deviceId: prev.deviceId,
+            refereeName: prev.refereeName,
+            updatedAt: prev.updatedAt,
+            isAuthoritative: prev.isAuthoritative,
+            joinedAt: normalized.joinedAt,
+          );
+        }
       }
     }
 
@@ -266,15 +305,20 @@ class AppDatabase extends _$AppDatabase {
             refereeName: entry.refereeName,
             updatedAt: entry.updatedAt,
             isAuthoritative: Value(entry.isAuthoritative),
+            joinedAt: Value(entry.joinedAt),
           ),
         );
         continue;
       }
 
+      final nextJoinedAt = entry.joinedAt ?? existing.joinedAt;
+
       if (entry.isAuthoritative) {
         // Authoritative updates (local settings or live share session) always win over
         // historical note snapshots; skip write if already identical.
-        if (existing.isAuthoritative && existing.refereeName == entry.refereeName) {
+        if (existing.isAuthoritative &&
+            existing.refereeName == entry.refereeName &&
+            existing.joinedAt == nextJoinedAt) {
           continue;
         }
         await (update(refereeNames)..where((t) => t.deviceId.equals(entry.deviceId))).write(
@@ -282,19 +326,23 @@ class AppDatabase extends _$AppDatabase {
             refereeName: Value(entry.refereeName),
             updatedAt: Value(entry.updatedAt),
             isAuthoritative: const Value(true),
+            joinedAt: Value(nextJoinedAt),
           ),
         );
       } else {
         // Non-authoritative (note/edit history) observations never overwrite authoritative names.
         if (existing.isAuthoritative) continue;
         if (entry.updatedAt < existing.updatedAt) continue;
-        if (existing.refereeName == entry.refereeName && existing.updatedAt == entry.updatedAt) {
+        if (existing.refereeName == entry.refereeName &&
+            existing.updatedAt == entry.updatedAt &&
+            existing.joinedAt == nextJoinedAt) {
           continue;
         }
         await (update(refereeNames)..where((t) => t.deviceId.equals(entry.deviceId))).write(
           RefereeNamesCompanion(
             refereeName: Value(entry.refereeName),
             updatedAt: Value(entry.updatedAt),
+            joinedAt: Value(nextJoinedAt),
           ),
         );
       }
@@ -363,6 +411,7 @@ class AppDatabase extends _$AppDatabase {
             refereeName: cleanName,
             updatedAt: createdAt,
             isAuthoritative: false,
+            joinedAt: null,
           ));
         }
         for (final edit in history) {
@@ -374,6 +423,7 @@ class AppDatabase extends _$AppDatabase {
               refereeName: editorName,
               updatedAt: edit.editedAt,
               isAuthoritative: false,
+              joinedAt: null,
             ));
           }
         }

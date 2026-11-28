@@ -112,6 +112,7 @@ class ShareController extends Notifier<EventShareState> {
         refereeName: adminName,
         updatedAt: now,
         isAuthoritative: true,
+        joinedAt: session.createdAt > 0 ? session.createdAt : null,
       ));
     }
 
@@ -126,6 +127,7 @@ class ShareController extends Notifier<EventShareState> {
           refereeName: pName,
           updatedAt: now,
           isAuthoritative: true,
+          joinedAt: participant.joinedAt > 0 ? participant.joinedAt : null,
         ));
       }
     }
@@ -139,6 +141,9 @@ class ShareController extends Notifier<EventShareState> {
 
   @override
   EventShareState build() {
+    ref.onDispose(() {
+      _nameDebounceTimer?.cancel();
+    });
     _lastCommittedName = ref.read(syncSettingsProvider).refereeName.trim();
 
     ref.listen<SyncSettingsState>(syncSettingsProvider, (previous, next) {

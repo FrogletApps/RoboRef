@@ -798,4 +798,111 @@ Q2,Field 1,09:10 AM,1002B,1004D
     expect(names['dev-alice'], 'Ref Alice New');
     expect(names['dev-bob'], 'Ref Bob');
   });
+
+  test('migrates schema v5 referee_names table cleanly to v6 with nullable joined_at column', () async {
+    final v5Db = AppDatabase.forTesting(
+      DatabaseConnection(
+        NativeDatabase.memory(
+          setup: (rawDb) {
+            rawDb.execute('PRAGMA user_version = 5');
+            rawDb.execute('''
+              CREATE TABLE events (
+                sku TEXT NOT NULL PRIMARY KEY,
+                name TEXT NOT NULL,
+                program TEXT NOT NULL,
+                season TEXT NOT NULL,
+                start_date TEXT NOT NULL,
+                end_date TEXT NOT NULL,
+                venue TEXT,
+                city TEXT,
+                region TEXT,
+                is_hidden INTEGER NOT NULL DEFAULT 0,
+                is_shared INTEGER NOT NULL DEFAULT 0,
+                share_id TEXT,
+                share_role TEXT,
+                admin_referee_name TEXT,
+                admin_device_id TEXT,
+                updated_at INTEGER NOT NULL
+              )
+            ''');
+            rawDb.execute('''
+              CREATE TABLE teams (
+                team_number TEXT NOT NULL,
+                sku TEXT NOT NULL,
+                team_name TEXT,
+                organization TEXT,
+                city TEXT,
+                region TEXT,
+                country TEXT,
+                rank INTEGER,
+                PRIMARY KEY (team_number, sku)
+              )
+            ''');
+            rawDb.execute('''
+              CREATE TABLE matches (
+                match_id TEXT NOT NULL,
+                sku TEXT NOT NULL,
+                division_id INTEGER NOT NULL DEFAULT 1,
+                name TEXT NOT NULL,
+                field TEXT,
+                scheduled_time TEXT,
+                red_teams_json TEXT NOT NULL,
+                blue_teams_json TEXT NOT NULL,
+                red_score INTEGER,
+                blue_score INTEGER,
+                PRIMARY KEY (match_id, sku)
+              )
+            ''');
+            rawDb.execute('''
+              CREATE TABLE incident_notes (
+                id TEXT NOT NULL PRIMARY KEY,
+                sku TEXT NOT NULL,
+                team_number TEXT NOT NULL,
+                match_id TEXT,
+                rule_codes_json TEXT NOT NULL,
+                severity TEXT NOT NULL,
+                notes TEXT NOT NULL,
+                referee_name TEXT NOT NULL,
+                device_id TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL,
+                edit_history_json TEXT NOT NULL DEFAULT '[]',
+                is_deleted INTEGER NOT NULL DEFAULT 0,
+                version INTEGER NOT NULL DEFAULT 0,
+                is_synced INTEGER NOT NULL DEFAULT 0
+              )
+            ''');
+            rawDb.execute('''
+              CREATE TABLE referee_names (
+                device_id TEXT NOT NULL PRIMARY KEY,
+                referee_name TEXT NOT NULL,
+                updated_at INTEGER NOT NULL,
+                is_authoritative INTEGER NOT NULL DEFAULT 0
+              )
+            ''');
+            rawDb.execute('''
+              INSERT INTO referee_names (device_id, referee_name, updated_at, is_authoritative)
+              VALUES ('dev-alice', 'Head Referee', 1000, 1)
+            ''');
+          },
+        ),
+      ),
+    );
+    addTearDown(v5Db.close);
+
+    final initialEntries = await v5Db.watchRefereeEntries().first;
+    expect(initialEntries.length, 1);
+    expect(initialEntries.first.refereeName, 'Head Referee');
+    expect(initialEntries.first.joinedAt, isNull);
+
+    await v5Db.upsertRefereeName(
+      deviceId: 'dev-alice',
+      refereeName: 'Head Referee',
+      isAuthoritative: true,
+      joinedAt: 5000,
+    );
+
+    final updatedEntries = await v5Db.watchRefereeEntries().first;
+    expect(updatedEntries.single.joinedAt, 5000);
+  });
 }
