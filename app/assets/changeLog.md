@@ -2,7 +2,7 @@
 
 ## 2026.11.29+315
 
-- **Event Sharing Screen Layout**: Improved the layout for better usability
+- **Event Sharing Screen Layout**: Improved the layout of the event sharing screen for better usability
 
 ## 2026.11.28+312
 
