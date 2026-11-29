@@ -168,6 +168,7 @@ class ShareController extends Notifier<EventShareState> {
 
   void _onRefereeNameChanged(String newName) {
     _nameDebounceTimer?.cancel();
+    if (newName == _lastCommittedName) return;
     _nameDebounceTimer = Timer(const Duration(milliseconds: 600), () {
       flushRefereeNameChange();
     });
@@ -185,6 +186,9 @@ class ShareController extends Notifier<EventShareState> {
   Future<void> updateRefereeName(String newName) async {
     final trimmed = newName.trim();
     if (trimmed.isEmpty) return;
+
+    _nameDebounceTimer?.cancel();
+    _lastCommittedName = trimmed;
 
     final deviceId = _settings.deviceId;
 
@@ -557,6 +561,79 @@ class ShareController extends Notifier<EventShareState> {
     }
   }
 
+  /// Rename a participant in the active share session.
+  /// All users can rename themselves; admins can also rename any other participant.
+  Future<bool> renameParticipant({
+    required String sku,
+    required String targetDeviceId,
+    required String newName,
+  }) async {
+    final trimmed = newName.trim();
+    if (trimmed.isEmpty) return false;
+
+    if (targetDeviceId == _settings.deviceId) {
+      _nameDebounceTimer?.cancel();
+      _lastCommittedName = trimmed;
+      ref.read(syncSettingsProvider.notifier).setRefereeName(trimmed);
+      await updateRefereeName(trimmed);
+      return true;
+    }
+
+    final shareId = state.shareId;
+    if (shareId == null || !state.isShared || state.role != ShareRole.admin) {
+      return false;
+    }
+
+    final existing = state.participants
+        .where((p) => p.deviceId == targetDeviceId)
+        .firstOrNull;
+    if (existing != null && existing.refereeName.trim() == trimmed) {
+      return true;
+    }
+
+    state = state.copyWith(errorMessage: null);
+
+    try {
+      final session = await _clientForSku(sku).updateRefereeName(
+        deviceId: targetDeviceId,
+        refereeName: trimmed,
+        shareId: shareId,
+        sku: sku,
+        adminDeviceId: _settings.deviceId,
+      );
+      if (!ref.mounted) return false;
+
+      if (session != null) {
+        final hasPendingLocalEdit =
+            _hasUnsyncedNameChange || (_nameDebounceTimer?.isActive ?? false);
+        await _persistSessionRefereeNames(
+          session,
+          skipLocalDevice: hasPendingLocalEdit,
+        );
+        if (!ref.mounted) return false;
+
+        state = state.copyWith(
+          participants: session.participants,
+          adminRefereeName: session.adminRefereeName,
+          adminDeviceId: session.adminDeviceId,
+        );
+        return true;
+      } else {
+        state = state.copyWith(
+          errorMessage: lookupL10n().errorFailedToRenameParticipant,
+        );
+        return false;
+      }
+    } catch (e) {
+      if (ref.mounted) {
+        state = state.copyWith(
+          errorMessage: e.toString(),
+        );
+      }
+      return false;
+    }
+  }
+
   /// Refresh share status and participants list from server
   Future<void> refreshShareStatus(String sku) async {
     if (!ref.mounted) return;
@@ -568,9 +645,11 @@ class ShareController extends Notifier<EventShareState> {
       if (!ref.mounted) return;
 
       if (session != null) {
+        final hasPendingLocalEdit =
+            _hasUnsyncedNameChange || (_nameDebounceTimer?.isActive ?? false);
         await _persistSessionRefereeNames(
           session,
-          skipLocalDevice: _hasUnsyncedNameChange,
+          skipLocalDevice: hasPendingLocalEdit,
         );
         if (!ref.mounted) return;
 
@@ -606,15 +685,24 @@ class ShareController extends Notifier<EventShareState> {
             adminDeviceId: session.adminDeviceId,
           );
 
-          if (_hasUnsyncedNameChange) {
-            final localParticipant = session.participants.firstWhere(
-              (p) => p.deviceId == _settings.deviceId,
-            );
-            final desiredName = _effectiveRefereeName;
-            if (localParticipant.refereeName.trim() != desiredName) {
-              unawaited(updateRefereeName(desiredName));
-            } else {
-              _hasUnsyncedNameChange = false;
+          final localParticipant = session.participants
+              .where((p) => p.deviceId == _settings.deviceId)
+              .firstOrNull;
+          if (localParticipant != null) {
+            final serverLocalName = localParticipant.refereeName.trim();
+            if (_hasUnsyncedNameChange) {
+              final desiredName = _effectiveRefereeName;
+              if (serverLocalName != desiredName) {
+                unawaited(updateRefereeName(desiredName));
+              } else {
+                _hasUnsyncedNameChange = false;
+              }
+            } else if (!(_nameDebounceTimer?.isActive ?? false) &&
+                serverLocalName.isNotEmpty &&
+                serverLocalName != _effectiveRefereeName) {
+              // Name was updated remotely (e.g. renamed by session admin)
+              _lastCommittedName = serverLocalName;
+              ref.read(syncSettingsProvider.notifier).setRefereeName(serverLocalName);
             }
           }
         }

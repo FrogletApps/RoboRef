@@ -209,6 +209,12 @@ abstract class AppLocalizations {
   /// **'Add Note'**
   String get commonAddNote;
 
+  /// Standard save button label
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get commonSave;
+
   /// Button label to save an incident note
   ///
   /// In en, this message translates to:
@@ -2222,6 +2228,54 @@ abstract class AppLocalizations {
   /// **'Previous names for {refereeName}'**
   String eventSharePreviousNamesForTooltip(String refereeName);
 
+  /// Label for the local user's referee name on the sharing screen
+  ///
+  /// In en, this message translates to:
+  /// **'Your Referee Name'**
+  String get eventShareYourNameLabel;
+
+  /// Tooltip for changing the current user's referee name from the sharing screen
+  ///
+  /// In en, this message translates to:
+  /// **'Change your name'**
+  String get eventShareRenameSelfTooltip;
+
+  /// Tooltip for an admin renaming another referee in the shared session
+  ///
+  /// In en, this message translates to:
+  /// **'Rename {refereeName}'**
+  String eventShareRenameParticipantTooltip(String refereeName);
+
+  /// Dialog title when changing the current user's referee name
+  ///
+  /// In en, this message translates to:
+  /// **'Change Your Name'**
+  String get eventShareRenameSelfTitle;
+
+  /// Dialog title when an admin renames another referee
+  ///
+  /// In en, this message translates to:
+  /// **'Rename Referee'**
+  String get eventShareRenameParticipantTitle;
+
+  /// Subtitle in the rename dialog identifying which referee is being renamed
+  ///
+  /// In en, this message translates to:
+  /// **'Updating display name for {refereeName}'**
+  String eventShareRenamingParticipantSubtitle(String refereeName);
+
+  /// Snackbar message after updating the user's own referee name
+  ///
+  /// In en, this message translates to:
+  /// **'Referee name updated to {refereeName}'**
+  String eventShareNameUpdatedSnackbar(String refereeName);
+
+  /// Snackbar message after an admin renames another referee
+  ///
+  /// In en, this message translates to:
+  /// **'Renamed {oldName} to {newName}'**
+  String eventShareParticipantRenamedSnackbar(String oldName, String newName);
+
   /// Tooltip for removing a participant from the shared session
   ///
   /// In en, this message translates to:
@@ -2557,6 +2611,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Failed to remove participant'**
   String get errorFailedToRemoveParticipant;
+
+  /// Error message when renaming a participant fails
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to rename referee'**
+  String get errorFailedToRenameParticipant;
 
   /// Message shown to a participant who was kicked/removed by the admin
   ///

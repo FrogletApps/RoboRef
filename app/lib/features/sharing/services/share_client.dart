@@ -310,6 +310,7 @@ class ShareClient {
     required String refereeName,
     String? shareId,
     String? sku,
+    String? adminDeviceId,
   }) async {
     if (baseUrl.isEmpty) return null;
     try {
@@ -323,6 +324,7 @@ class ShareClient {
               if (sku != null) 'sku': sku,
               'deviceId': deviceId,
               'refereeName': refereeName,
+              if (adminDeviceId != null) 'adminDeviceId': adminDeviceId,
             }),
           )
           .timeout(const Duration(seconds: 6));

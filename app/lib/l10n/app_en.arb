@@ -81,6 +81,10 @@
   "@commonAddNote": {
     "description": "Button label to add a new incident note"
   },
+  "commonSave": "Save",
+  "@commonSave": {
+    "description": "Standard save button label"
+  },
   "commonSaveNote": "Save Note",
   "@commonSaveNote": {
     "description": "Button label to save an incident note"
@@ -1881,6 +1885,61 @@
       }
     }
   },
+  "eventShareYourNameLabel": "Your Referee Name",
+  "@eventShareYourNameLabel": {
+    "description": "Label for the local user's referee name on the sharing screen"
+  },
+  "eventShareRenameSelfTooltip": "Change your name",
+  "@eventShareRenameSelfTooltip": {
+    "description": "Tooltip for changing the current user's referee name from the sharing screen"
+  },
+  "eventShareRenameParticipantTooltip": "Rename {refereeName}",
+  "@eventShareRenameParticipantTooltip": {
+    "description": "Tooltip for an admin renaming another referee in the shared session",
+    "placeholders": {
+      "refereeName": {
+        "type": "String"
+      }
+    }
+  },
+  "eventShareRenameSelfTitle": "Change Your Name",
+  "@eventShareRenameSelfTitle": {
+    "description": "Dialog title when changing the current user's referee name"
+  },
+  "eventShareRenameParticipantTitle": "Rename Referee",
+  "@eventShareRenameParticipantTitle": {
+    "description": "Dialog title when an admin renames another referee"
+  },
+  "eventShareRenamingParticipantSubtitle": "Updating display name for {refereeName}",
+  "@eventShareRenamingParticipantSubtitle": {
+    "description": "Subtitle in the rename dialog identifying which referee is being renamed",
+    "placeholders": {
+      "refereeName": {
+        "type": "String"
+      }
+    }
+  },
+  "eventShareNameUpdatedSnackbar": "Referee name updated to {refereeName}",
+  "@eventShareNameUpdatedSnackbar": {
+    "description": "Snackbar message after updating the user's own referee name",
+    "placeholders": {
+      "refereeName": {
+        "type": "String"
+      }
+    }
+  },
+  "eventShareParticipantRenamedSnackbar": "Renamed {oldName} to {newName}",
+  "@eventShareParticipantRenamedSnackbar": {
+    "description": "Snackbar message after an admin renames another referee",
+    "placeholders": {
+      "oldName": {
+        "type": "String"
+      },
+      "newName": {
+        "type": "String"
+      }
+    }
+  },
   "eventShareRemoveParticipantTooltip": "Remove {refereeName}",
   "@eventShareRemoveParticipantTooltip": {
     "description": "Tooltip for removing a participant from the shared session",
@@ -2195,6 +2254,10 @@
   "errorFailedToRemoveParticipant": "Failed to remove participant",
   "@errorFailedToRemoveParticipant": {
     "description": "Error message when removing a participant fails"
+  },
+  "errorFailedToRenameParticipant": "Failed to rename referee",
+  "@errorFailedToRenameParticipant": {
+    "description": "Error message when renaming a participant fails"
   },
   "errorRemovedFromSharedSession": "You were removed from this shared event session.",
   "@errorRemovedFromSharedSession": {

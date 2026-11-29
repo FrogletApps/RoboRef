@@ -15,7 +15,9 @@ import 'package:roboref/features/incidents/state/incident_controller.dart';
 import 'package:roboref/core/utils/sku_utils.dart';
 import 'package:roboref/features/event_selection/state/event_controller.dart';
 import 'package:roboref/features/event_workspace/screens/event_workspace_screen.dart';
+import 'package:roboref/features/settings/screens/settings_screen.dart';
 import 'package:roboref/features/sharing/services/share_client.dart';
+import 'package:roboref/features/sharing/state/share_controller.dart';
 import 'package:roboref/features/sharing/widgets/event_share_sheet.dart';
 
 void main() {
@@ -1088,6 +1090,547 @@ void main() {
       expect(v2Event!.isShared, isTrue);
       expect(v2Event.shareId, equals('KEEP12'));
       expect(v2Event.shareRole, equals('admin'));
+    });
+  });
+
+  group('Referee Rename from EventShareSheet Tests', () {
+    late AppDatabase db;
+    late SharedPreferences prefs;
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({
+        'current_sku': 'RE-VRC-24-9999',
+        'referee_name': 'Test Head Ref',
+        'device_id': 'device-test-123',
+        'server_url': 'http://localhost:8080',
+      });
+      prefs = await SharedPreferences.getInstance();
+      db = AppDatabase.forTesting(NativeDatabase.memory());
+
+      await db.upsertEvent(
+        EventsCompanion.insert(
+          sku: 'RE-VRC-24-9999',
+          name: '2024 VEX National Championship',
+          program: 'VRC',
+          season: '2024-2025',
+          startDate: '2024-11-10',
+          endDate: '2024-11-12',
+          updatedAt: DateTime.now().millisecondsSinceEpoch,
+        ),
+      );
+    });
+
+    tearDown(() async {
+      await db.close();
+    });
+
+    testWidgets('Local-only EventShareSheet allows users to change their own referee name', (tester) async {
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(db),
+          activeEventProvider.overrideWith((ref) => Stream.value(null)),
+        ],
+      );
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            home: Scaffold(
+              body: EventShareSheet(sku: 'RE-VRC-24-9999'),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Test Head Ref'), findsOneWidget);
+      expect(find.text('Your Referee Name'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Change your name'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Change Your Name'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField).last, 'Field 1 Lead');
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Field 1 Lead'), findsOneWidget);
+      expect(container.read(syncSettingsProvider).refereeName, equals('Field 1 Lead'));
+      expect(prefs.getString('referee_name'), equals('Field 1 Lead'));
+      expect((await db.getRefereeNameMap())['device-test-123'], equals('Field 1 Lead'));
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      container.dispose();
+      await tester.pump(Duration.zero);
+    });
+
+    testWidgets('Admin can rename themselves and any other connected referee from EventShareSheet', (tester) async {
+      await db.updateEventShareState(
+        'RE-VRC-24-9999',
+        isShared: true,
+        shareId: 'CODE88',
+        shareRole: 'admin',
+        adminRefereeName: 'Head Referee',
+        adminDeviceId: 'device-test-123',
+      );
+      await prefs.setString('referee_name', 'Head Referee');
+
+      var adminName = 'Head Referee';
+      var adminPrev = <String>[];
+      var bobName = 'Head Referee';
+      var bobPrev = <String>[];
+      final capturedRequests = <Map<String, dynamic>>[];
+
+      final mockClient = MockClient((request) async {
+        Map<String, dynamic> buildSession() => {
+              'id': 'CODE88',
+              'sku': 'RE-VRC-24-9999',
+              'adminDeviceId': 'device-test-123',
+              'adminRefereeName': adminName,
+              'createdAt': 1000,
+              'updatedAt': 2000,
+              'participants': [
+                {
+                  'deviceId': 'device-test-123',
+                  'refereeName': adminName,
+                  'role': 'admin',
+                  'joinedAt': 1000,
+                  'previousNames': adminPrev,
+                },
+                {
+                  'deviceId': 'device-member-456',
+                  'refereeName': bobName,
+                  'role': 'member',
+                  'joinedAt': 1100,
+                  'previousNames': bobPrev,
+                },
+              ],
+            };
+
+        if (request.url.path == '/api/share/status') {
+          return http.Response(jsonEncode({'success': true, 'session': buildSession()}), 200);
+        }
+        if (request.url.path == '/api/share/update-name') {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          capturedRequests.add(body);
+          if (body['deviceId'] == 'device-member-456') {
+            bobPrev = [...bobPrev, bobName];
+            bobName = body['refereeName'] as String;
+          } else if (body['deviceId'] == 'device-test-123') {
+            adminPrev = [...adminPrev, adminName];
+            adminName = body['refereeName'] as String;
+          }
+          return http.Response(jsonEncode({'success': true, 'session': buildSession()}), 200);
+        }
+        return http.Response('{}', 404);
+      });
+
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(db),
+          activeEventProvider.overrideWith((ref) => Stream.value(null)),
+          syncSettingsHttpClientProvider.overrideWithValue(mockClient),
+        ],
+      );
+
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            home: Scaffold(
+              body: EventShareSheet(sku: 'RE-VRC-24-9999'),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Initially both have duplicate name -> disambiguated
+      expect(find.text('Head Referee - 1'), findsOneWidget);
+      expect(find.text('Head Referee - 2'), findsOneWidget);
+
+      // 1. Admin renames the other referee ("Head Referee - 2")
+      final renameOtherBtn = find.byTooltip('Rename Head Referee - 2');
+      expect(renameOtherBtn, findsOneWidget);
+      await tester.tap(renameOtherBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Rename Referee'), findsOneWidget);
+      // Editable text field should be pre-filled with base name (not disambiguated suffix)
+      final dialogField = tester.widget<TextField>(find.byType(TextField).last);
+      expect(dialogField.controller?.text, equals('Head Referee'));
+
+      await tester.enterText(find.byType(TextField).last, 'Field 2 Bob');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      // Duplicate suffix disappears for admin and Bob is renamed everywhere
+      expect(find.text('Field 2 Bob'), findsOneWidget);
+      expect(find.text('Head Referee'), findsOneWidget);
+      expect(find.text('Head Referee - 1'), findsNothing);
+      expect(capturedRequests.length, equals(1));
+      expect(capturedRequests.first['deviceId'], equals('device-member-456'));
+      expect(capturedRequests.first['refereeName'], equals('Field 2 Bob'));
+      expect(capturedRequests.first['adminDeviceId'], equals('device-test-123'));
+      expect((await db.getRefereeNameMap())['device-member-456'], equals('Field 2 Bob'));
+
+      // 2. Admin renames themselves
+      final renameSelfBtn = find.byTooltip('Change your name');
+      expect(renameSelfBtn, findsOneWidget);
+      await tester.tap(renameSelfBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Change Your Name'), findsOneWidget);
+      await tester.enterText(find.byType(TextField).last, 'Head Ref Alice');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Head Ref Alice'), findsOneWidget);
+      expect(container.read(syncSettingsProvider).refereeName, equals('Head Ref Alice'));
+      expect(prefs.getString('referee_name'), equals('Head Ref Alice'));
+      expect((await db.getRefereeNameMap())['device-test-123'], equals('Head Ref Alice'));
+      expect((await db.getEventBySku('RE-VRC-24-9999'))?.adminRefereeName, equals('Head Ref Alice'));
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      container.dispose();
+      await tester.pump(Duration.zero);
+    });
+
+    testWidgets('Non-admin member can rename themselves but cannot rename other referees', (tester) async {
+      await db.updateEventShareState(
+        'RE-VRC-24-9999',
+        isShared: true,
+        shareId: 'CODE88',
+        shareRole: 'member',
+        adminRefereeName: 'Admin Alice',
+        adminDeviceId: 'device-admin-999',
+      );
+      await prefs.setString('referee_name', 'Member Bob');
+
+      var memberName = 'Member Bob';
+      var updateCalls = 0;
+
+      final mockClient = MockClient((request) async {
+        Map<String, dynamic> buildSession() => {
+              'id': 'CODE88',
+              'sku': 'RE-VRC-24-9999',
+              'adminDeviceId': 'device-admin-999',
+              'adminRefereeName': 'Admin Alice',
+              'createdAt': 1000,
+              'updatedAt': 2000,
+              'participants': [
+                {
+                  'deviceId': 'device-admin-999',
+                  'refereeName': 'Admin Alice',
+                  'role': 'admin',
+                  'joinedAt': 1000,
+                  'previousNames': <String>[],
+                },
+                {
+                  'deviceId': 'device-test-123',
+                  'refereeName': memberName,
+                  'role': 'member',
+                  'joinedAt': 1100,
+                  'previousNames': <String>[],
+                },
+                {
+                  'deviceId': 'device-other-789',
+                  'refereeName': 'Other Ref Sam',
+                  'role': 'member',
+                  'joinedAt': 1200,
+                  'previousNames': <String>[],
+                },
+              ],
+            };
+
+        if (request.url.path == '/api/share/status') {
+          return http.Response(jsonEncode({'success': true, 'session': buildSession()}), 200);
+        }
+        if (request.url.path == '/api/share/update-name') {
+          updateCalls++;
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          if (body['deviceId'] == 'device-test-123') {
+            memberName = body['refereeName'] as String;
+          }
+          return http.Response(jsonEncode({'success': true, 'session': buildSession()}), 200);
+        }
+        return http.Response('{}', 404);
+      });
+
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(db),
+          activeEventProvider.overrideWith((ref) => Stream.value(null)),
+          syncSettingsHttpClientProvider.overrideWithValue(mockClient),
+        ],
+      );
+
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            home: Scaffold(
+              body: EventShareSheet(sku: 'RE-VRC-24-9999'),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Member sees edit button ONLY for themselves, NOT for Admin Alice or Other Ref Sam
+      expect(find.byTooltip('Change your name'), findsOneWidget);
+      expect(find.byTooltip('Rename Admin Alice'), findsNothing);
+      expect(find.byTooltip('Rename Other Ref Sam'), findsNothing);
+      expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
+
+      // Direct controller call to rename another referee as non-admin must be rejected
+      final blocked = await container.read(shareControllerProvider.notifier).renameParticipant(
+            sku: 'RE-VRC-24-9999',
+            targetDeviceId: 'device-other-789',
+            newName: 'Unauthorized Name',
+          );
+      expect(blocked, isFalse);
+      expect(updateCalls, equals(0));
+
+      // Member renames themselves from the sharing screen
+      await tester.tap(find.byTooltip('Change your name'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField).last, 'Field 3 Bob');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Field 3 Bob'), findsOneWidget);
+      expect(container.read(syncSettingsProvider).refereeName, equals('Field 3 Bob'));
+      expect(prefs.getString('referee_name'), equals('Field 3 Bob'));
+      expect(updateCalls, equals(1));
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      container.dispose();
+      await tester.pump(Duration.zero);
+    });
+
+    testWidgets('Admin rename failure keeps dialog open and shows error message', (tester) async {
+      await db.updateEventShareState(
+        'RE-VRC-24-9999',
+        isShared: true,
+        shareId: 'CODE88',
+        shareRole: 'admin',
+        adminRefereeName: 'Admin Alice',
+        adminDeviceId: 'device-test-123',
+      );
+      await prefs.setString('referee_name', 'Admin Alice');
+
+      final mockClient = MockClient((request) async {
+        if (request.url.path == '/api/share/status') {
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'session': {
+                'id': 'CODE88',
+                'sku': 'RE-VRC-24-9999',
+                'adminDeviceId': 'device-test-123',
+                'adminRefereeName': 'Admin Alice',
+                'createdAt': 1000,
+                'updatedAt': 2000,
+                'participants': [
+                  {
+                    'deviceId': 'device-test-123',
+                    'refereeName': 'Admin Alice',
+                    'role': 'admin',
+                    'joinedAt': 1000,
+                    'previousNames': <String>[],
+                  },
+                  {
+                    'deviceId': 'device-member-456',
+                    'refereeName': 'Field Ref Bob',
+                    'role': 'member',
+                    'joinedAt': 1100,
+                    'previousNames': <String>[],
+                  },
+                ],
+              },
+            }),
+            200,
+          );
+        }
+        if (request.url.path == '/api/share/update-name') {
+          return http.Response(jsonEncode({'error': 'Server offline'}), 500);
+        }
+        return http.Response('{}', 404);
+      });
+
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(db),
+          activeEventProvider.overrideWith((ref) => Stream.value(null)),
+          syncSettingsHttpClientProvider.overrideWithValue(mockClient),
+        ],
+      );
+
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            home: Scaffold(
+              body: EventShareSheet(sku: 'RE-VRC-24-9999'),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Rename Field Ref Bob'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField).last, 'Bob Updated');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      // Dialog stays open with inline error
+      expect(find.text('Rename Referee'), findsOneWidget);
+      expect(find.text('Failed to rename referee'), findsWidgets);
+
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      container.dispose();
+      await tester.pump(Duration.zero);
+    });
+
+    testWidgets('Member adopts name when renamed remotely by admin and SettingsScreen syncs', (tester) async {
+      await db.updateEventShareState(
+        'RE-VRC-24-9999',
+        isShared: true,
+        shareId: 'CODE88',
+        shareRole: 'member',
+        adminRefereeName: 'Admin Alice',
+        adminDeviceId: 'device-admin-999',
+      );
+      await prefs.setString('referee_name', 'Head Referee');
+
+      var serverMemberName = 'Head Referee';
+      var updateNameCalls = 0;
+
+      final mockClient = MockClient((request) async {
+        if (request.url.path == '/api/share/status') {
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'session': {
+                'id': 'CODE88',
+                'sku': 'RE-VRC-24-9999',
+                'adminDeviceId': 'device-admin-999',
+                'adminRefereeName': 'Admin Alice',
+                'createdAt': 1000,
+                'updatedAt': 2000,
+                'participants': [
+                  {
+                    'deviceId': 'device-admin-999',
+                    'refereeName': 'Admin Alice',
+                    'role': 'admin',
+                    'joinedAt': 1000,
+                    'previousNames': <String>[],
+                  },
+                  {
+                    'deviceId': 'device-test-123',
+                    'refereeName': serverMemberName,
+                    'role': 'member',
+                    'joinedAt': 1100,
+                    'previousNames': serverMemberName == 'Head Referee'
+                        ? <String>[]
+                        : ['Head Referee'],
+                  },
+                ],
+              },
+            }),
+            200,
+          );
+        }
+        if (request.url.path == '/api/share/update-name') {
+          updateNameCalls++;
+          return http.Response('{}', 200);
+        }
+        return http.Response('{}', 404);
+      });
+
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(db),
+          syncSettingsHttpClientProvider.overrideWithValue(mockClient),
+        ],
+      );
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            home: SettingsScreen(isEventManagePage: true, eventSku: 'RE-VRC-24-9999'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.widgetWithText(TextField, 'Head Referee'), findsOneWidget);
+
+      // Admin renames this member remotely on server
+      serverMemberName = 'Field 4 Charlie';
+      await container.read(shareControllerProvider.notifier).refreshShareStatus('RE-VRC-24-9999');
+      await tester.pumpAndSettle();
+
+      // Local settings, prefs, Drift DB, and SettingsScreen text field all adopt the new name
+      expect(container.read(syncSettingsProvider).refereeName, equals('Field 4 Charlie'));
+      expect(prefs.getString('referee_name'), equals('Field 4 Charlie'));
+      expect((await db.getRefereeNameMap())['device-test-123'], equals('Field 4 Charlie'));
+      expect(find.widgetWithText(TextField, 'Field 4 Charlie'), findsOneWidget);
+
+      // Wait past debounce window to ensure no redundant /api/share/update-name echo is sent
+      await tester.pump(const Duration(milliseconds: 700));
+      expect(updateNameCalls, equals(0));
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      container.dispose();
+      await tester.pump(Duration.zero);
     });
   });
 }

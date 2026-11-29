@@ -39,6 +39,7 @@ class SettingsScreen extends ConsumerStatefulWidget {
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   late TextEditingController _nameController;
   late TextEditingController _serverController;
+  final FocusNode _nameFocusNode = FocusNode();
   bool _initialized = false;
   String _selectedServerOption = 'cloud';
   bool _isTestingConnection = false;
@@ -115,6 +116,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     try {
       ref.read(shareControllerProvider.notifier).flushRefereeNameChange();
     } catch (_) {}
+    _nameFocusNode.dispose();
     _nameController.dispose();
     _serverController.dispose();
     super.dispose();
@@ -187,6 +189,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           _selectedServerOption = _getOptionForUrl(settings.serverUrl, cloudUrl, venueLanUrl);
           _initialized = true;
         } else {
+          if (!_nameFocusNode.hasFocus && _nameController.text != settings.refereeName) {
+            _nameController.text = settings.refereeName;
+          }
           if (_serverController.text != settings.serverUrl && !_isTestingConnection) {
             _serverController.text = settings.serverUrl;
             _selectedServerOption = _getOptionForUrl(settings.serverUrl, cloudUrl, venueLanUrl);
@@ -282,6 +287,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               const SizedBox(height: 12),
               TextField(
                 controller: _nameController,
+                focusNode: _nameFocusNode,
                 decoration: InputDecoration(
                   labelText: context.l10n.settingsRefereeNameLabel,
                   hintText: context.l10n.settingsRefereeNameHint,

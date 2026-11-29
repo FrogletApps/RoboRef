@@ -194,6 +194,10 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
 
   /// View when event is strictly local-only
   Widget _buildLocalOnlyView(BuildContext context, SyncSettingsState settings) {
+    final localName = settings.refereeName.trim().isNotEmpty
+        ? settings.refereeName.trim()
+        : context.l10n.commonHeadReferee;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -247,6 +251,61 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
                 style: const TextStyle(fontSize: 13, color: Colors.grey),
               ),
             ],
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // Current Referee Name Card (allow changing own name before sharing/joining)
+        Card(
+          margin: EdgeInsets.zero,
+          color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.25),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+            side: BorderSide(
+              color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.35),
+            ),
+          ),
+          child: ListTile(
+            dense: true,
+            leading: CircleAvatar(
+              radius: 14,
+              backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+              child: Icon(
+                Icons.person,
+                size: 16,
+                color: Theme.of(context).colorScheme.onPrimaryContainer,
+              ),
+            ),
+            title: Text(
+              localName,
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+              overflow: TextOverflow.ellipsis,
+            ),
+            subtitle: Text(
+              context.l10n.eventShareYourNameLabel,
+              style: TextStyle(
+                fontSize: 12,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+            trailing: IconButton(
+              icon: const Icon(Icons.edit_outlined, size: 18),
+              tooltip: context.l10n.eventShareRenameSelfTooltip,
+              onPressed: () => _showRenameRefereeDialog(
+                context,
+                targetDeviceId: settings.deviceId,
+                currentBaseName: localName,
+                currentDisplayName: localName,
+                isMe: true,
+              ),
+            ),
+            onTap: () => _showRenameRefereeDialog(
+              context,
+              targetDeviceId: settings.deviceId,
+              currentBaseName: localName,
+              currentDisplayName: localName,
+              isMe: true,
+            ),
           ),
         ),
         const SizedBox(height: 16),
@@ -663,11 +722,15 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
               final participant = shareState.participants[idx];
               final isMe = participant.deviceId == settings.deviceId;
               final isItemAdmin = participant.role == ShareRole.admin;
+              final canRename = isMe || isAdmin;
               final displayName = resolveRefereeName(
                 deviceId: participant.deviceId,
                 fallbackName: participant.refereeName,
                 refereeNames: participantDisplayNames,
               );
+              final currentBaseName = isMe && settings.refereeName.trim().isNotEmpty
+                  ? settings.refereeName.trim()
+                  : participant.refereeName.trim();
 
               return ListTile(
                 dense: true,
@@ -723,6 +786,20 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    if (canRename)
+                      IconButton(
+                        icon: const Icon(Icons.edit_outlined, size: 18),
+                        tooltip: isMe
+                            ? context.l10n.eventShareRenameSelfTooltip
+                            : context.l10n.eventShareRenameParticipantTooltip(displayName),
+                        onPressed: () => _showRenameRefereeDialog(
+                          context,
+                          targetDeviceId: participant.deviceId,
+                          currentBaseName: currentBaseName,
+                          currentDisplayName: displayName,
+                          isMe: isMe,
+                        ),
+                      ),
                     IconButton(
                       icon: const Icon(Icons.info_outline, size: 18),
                       tooltip: context.l10n.eventSharePreviousNamesForTooltip(displayName),
@@ -778,6 +855,43 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
         ],
       ],
     );
+  }
+
+  Future<void> _showRenameRefereeDialog(
+    BuildContext context, {
+    required String targetDeviceId,
+    required String currentBaseName,
+    required String currentDisplayName,
+    required bool isMe,
+  }) async {
+    final updatedName = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => _RenameRefereeDialog(
+        currentBaseName: currentBaseName,
+        currentDisplayName: currentDisplayName,
+        isMe: isMe,
+        onSave: (newName) => ref.read(shareControllerProvider.notifier).renameParticipant(
+              sku: widget.sku,
+              targetDeviceId: targetDeviceId,
+              newName: newName,
+            ),
+      ),
+    );
+
+    if (updatedName != null && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isMe
+                ? context.l10n.eventShareNameUpdatedSnackbar(updatedName)
+                : context.l10n.eventShareParticipantRenamedSnackbar(
+                    currentDisplayName,
+                    updatedName,
+                  ),
+          ),
+        ),
+      );
+    }
   }
 
   void _confirmRemoveParticipant(
@@ -1118,6 +1232,135 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
           ],
         );
       },
+    );
+  }
+}
+
+class _RenameRefereeDialog extends StatefulWidget {
+  final String currentBaseName;
+  final String currentDisplayName;
+  final bool isMe;
+  final Future<bool> Function(String newName) onSave;
+
+  const _RenameRefereeDialog({
+    required this.currentBaseName,
+    required this.currentDisplayName,
+    required this.isMe,
+    required this.onSave,
+  });
+
+  @override
+  State<_RenameRefereeDialog> createState() => _RenameRefereeDialogState();
+}
+
+class _RenameRefereeDialogState extends State<_RenameRefereeDialog> {
+  late final TextEditingController _controller;
+  bool _isSaving = false;
+  String? _errorText;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.currentBaseName);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  bool get _canSubmit {
+    if (_isSaving) return false;
+    final trimmed = _controller.text.trim();
+    return trimmed.isNotEmpty && trimmed != widget.currentBaseName.trim();
+  }
+
+  Future<void> _submit() async {
+    final trimmed = _controller.text.trim();
+    if (trimmed.isEmpty || trimmed == widget.currentBaseName.trim() || _isSaving) {
+      return;
+    }
+    setState(() {
+      _isSaving = true;
+      _errorText = null;
+    });
+
+    final success = await widget.onSave(trimmed);
+    if (!mounted) return;
+
+    if (success) {
+      Navigator.of(context).pop(trimmed);
+    } else {
+      setState(() {
+        _isSaving = false;
+        _errorText = context.l10n.errorFailedToRenameParticipant;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(
+        widget.isMe
+            ? context.l10n.eventShareRenameSelfTitle
+            : context.l10n.eventShareRenameParticipantTitle,
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (!widget.isMe) ...[
+            Text(
+              context.l10n.eventShareRenamingParticipantSubtitle(
+                widget.currentDisplayName,
+              ),
+              style: TextStyle(
+                fontSize: 13,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+          TextField(
+            controller: _controller,
+            autofocus: true,
+            enabled: !_isSaving,
+            textCapitalization: TextCapitalization.words,
+            textInputAction: TextInputAction.done,
+            decoration: InputDecoration(
+              labelText: context.l10n.settingsRefereeNameLabel,
+              hintText: context.l10n.settingsRefereeNameHint,
+              border: const OutlineInputBorder(),
+              isDense: true,
+              errorText: _errorText,
+            ),
+            onChanged: (_) {
+              setState(() {
+                if (_errorText != null) _errorText = null;
+              });
+            },
+            onSubmitted: (_) => _submit(),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
+          child: Text(context.l10n.commonCancel),
+        ),
+        FilledButton(
+          onPressed: _canSubmit ? _submit : null,
+          child: _isSaving
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Text(context.l10n.commonSave),
+        ),
+      ],
     );
   }
 }

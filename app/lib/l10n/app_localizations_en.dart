@@ -70,6 +70,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commonAddNote => 'Add Note';
 
   @override
+  String get commonSave => 'Save';
+
+  @override
   String get commonSaveNote => 'Save Note';
 
   @override
@@ -1327,6 +1330,38 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get eventShareYourNameLabel => 'Your Referee Name';
+
+  @override
+  String get eventShareRenameSelfTooltip => 'Change your name';
+
+  @override
+  String eventShareRenameParticipantTooltip(String refereeName) {
+    return 'Rename $refereeName';
+  }
+
+  @override
+  String get eventShareRenameSelfTitle => 'Change Your Name';
+
+  @override
+  String get eventShareRenameParticipantTitle => 'Rename Referee';
+
+  @override
+  String eventShareRenamingParticipantSubtitle(String refereeName) {
+    return 'Updating display name for $refereeName';
+  }
+
+  @override
+  String eventShareNameUpdatedSnackbar(String refereeName) {
+    return 'Referee name updated to $refereeName';
+  }
+
+  @override
+  String eventShareParticipantRenamedSnackbar(String oldName, String newName) {
+    return 'Renamed $oldName to $newName';
+  }
+
+  @override
   String eventShareRemoveParticipantTooltip(String refereeName) {
     return 'Remove $refereeName';
   }
@@ -1538,6 +1573,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorFailedToRemoveParticipant => 'Failed to remove participant';
+
+  @override
+  String get errorFailedToRenameParticipant => 'Failed to rename referee';
 
   @override
   String get errorRemovedFromSharedSession =>
