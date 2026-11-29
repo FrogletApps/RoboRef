@@ -548,6 +548,43 @@ void main() {
         await tester.pumpAndSettle();
         await expectMeetsAllAccessibilityGuidelines(tester);
 
+        // 2b. Multi-share Conflict state
+        final multiConflictState = EventShareState(
+          sku: 'RE-V5RC-26-4487',
+          isShared: false,
+          isConflict: true,
+          existingShares: [
+            ActiveShareSummary(
+              id: 'XYZ789',
+              sku: 'RE-V5RC-26-4487',
+              adminRefereeName: 'Other Head Ref',
+              participantCount: 2,
+              createdAt: 1000,
+            ),
+            ActiveShareSummary(
+              id: 'UVW456',
+              sku: 'RE-V5RC-26-4487',
+              adminRefereeName: 'Division 2 Head Ref',
+              participantCount: 1,
+              createdAt: 2000,
+            ),
+          ],
+        );
+
+        await tester.pumpWidget(
+          buildTestableScreen(
+            theme: themeData,
+            extraOverrides: [
+              shareControllerProvider.overrideWith(() => _FakeShareController(multiConflictState)),
+            ],
+            child: const Scaffold(
+              body: EventShareSheet(sku: 'RE-V5RC-26-4487'),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await expectMeetsAllAccessibilityGuidelines(tester);
+
         // 3. Shared Online Admin state
         final sharedAdminState = EventShareState(
           sku: 'RE-V5RC-26-4487',

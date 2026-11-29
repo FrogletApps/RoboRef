@@ -1243,6 +1243,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get eventShareConflictTitle => 'Existing Share Session Found';
 
   @override
+  String get eventShareConflictTitleMultiple => 'Existing Share Sessions Found';
+
+  @override
   String eventShareConflictDescription(
       String sku, String adminName, int count) {
     String _temp0 = intl.Intl.pluralLogic(
@@ -1257,9 +1260,36 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String eventShareConflictDescriptionMultiple(String sku, int sessionCount) {
+    String _temp0 = intl.Intl.pluralLogic(
+      sessionCount,
+      locale: localeName,
+      other:
+          '$sessionCount shared sessions for $sku are already active on the network:',
+      one: '1 shared session for $sku is already active on the network:',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String eventShareConflictParticipantCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count participants',
+      one: '1 participant',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String eventShareConflictEnterCodePrompt(String adminName) {
     return 'Enter the share code from $adminName to join:';
   }
+
+  @override
+  String get eventShareConflictEnterCodePromptMultiple =>
+      'Enter the share code from one of the hosts to join:';
 
   @override
   String get eventShareEnterCodeRequired => 'Please enter a share code';

@@ -2,6 +2,7 @@
 
 ## 2026.11.29+317
 
+- **Multiple Existing Shares**: Updated the share conflict warning to display all active share sessions when more than one exists for an event.
 - **Security fix**: Fixed an issue that could let users join without a sharing code
 
 ## 2026.11.29+315

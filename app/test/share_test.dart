@@ -1233,6 +1233,158 @@ void main() {
       container.dispose();
       await tester.pump(Duration.zero);
     });
+
+    testWidgets('Conflict card lists all existing sessions when multiple active shares exist', (tester) async {
+      final joinRequests = <Map<String, dynamic>>[];
+
+      final mockClient = MockClient((request) async {
+        if (request.url.path == '/api/share/create') {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          if (body['force'] != true) {
+            return http.Response(
+              jsonEncode({
+                'error': 'SHARE_ALREADY_EXISTS',
+                'message': 'Multiple share sessions already exist',
+                'existingShares': [
+                  {
+                    'id': 'AAA111',
+                    'sku': 'RE-VRC-24-9999',
+                    'adminRefereeName': 'Alice Head Ref',
+                    'participantCount': 1,
+                    'createdAt': 1000,
+                  },
+                  {
+                    'id': 'BBB222',
+                    'sku': 'RE-VRC-24-9999',
+                    'adminRefereeName': 'Bob Division 2',
+                    'participantCount': 3,
+                    'createdAt': 1500,
+                  },
+                  {
+                    'id': 'CCC333',
+                    'sku': 'RE-VRC-24-9999',
+                    'adminRefereeName': 'Carol Finals',
+                    'participantCount': 2,
+                    'createdAt': 2000,
+                  },
+                ],
+              }),
+              409,
+            );
+          }
+        }
+
+        if (request.url.path == '/api/share/join') {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          joinRequests.add(body);
+          if (body['shareId'] == 'BBB222') {
+            return http.Response(
+              jsonEncode({
+                'success': true,
+                'session': {
+                  'id': 'BBB222',
+                  'sku': 'RE-VRC-24-9999',
+                  'adminDeviceId': 'device-bob-001',
+                  'adminRefereeName': 'Bob Division 2',
+                  'createdAt': 1500,
+                  'updatedAt': 2500,
+                  'participants': [
+                    {
+                      'deviceId': 'device-bob-001',
+                      'refereeName': 'Bob Division 2',
+                      'role': 'admin',
+                      'joinedAt': 1500,
+                    },
+                    {
+                      'deviceId': body['deviceId'],
+                      'refereeName': body['refereeName'],
+                      'role': 'member',
+                      'joinedAt': 2500,
+                    },
+                  ],
+                },
+              }),
+              200,
+            );
+          }
+          return http.Response(jsonEncode({'error': 'SHARE_NOT_FOUND'}), 404);
+        }
+
+        return http.Response('{}', 404);
+      });
+
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(db),
+          activeEventProvider.overrideWith((ref) => Stream.value(null)),
+          syncSettingsHttpClientProvider.overrideWithValue(mockClient),
+        ],
+      );
+
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            home: Scaffold(
+              body: EventShareSheet(sku: 'RE-VRC-24-9999'),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Share Event Online'));
+      await tester.pumpAndSettle();
+
+      // Plural heading, description, and host-neutral prompt are displayed
+      expect(find.text('Existing Share Sessions Found'), findsOneWidget);
+      expect(
+        find.text('3 shared sessions for RE-VRC-24-9999 are already active on the network:'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Enter the share code from one of the hosts to join:'),
+        findsOneWidget,
+      );
+
+      // All three active sessions are listed with their host and participant counts
+      expect(find.text('Alice Head Ref'), findsOneWidget);
+      expect(find.text('1 participant'), findsOneWidget);
+      expect(find.text('Bob Division 2'), findsOneWidget);
+      expect(find.text('3 participants'), findsOneWidget);
+      expect(find.text('Carol Finals'), findsOneWidget);
+      expect(find.text('2 participants'), findsOneWidget);
+
+      // Share IDs are never exposed in the conflict warning UI
+      expect(find.textContaining('AAA111'), findsNothing);
+      expect(find.textContaining('BBB222'), findsNothing);
+      expect(find.textContaining('CCC333'), findsNothing);
+
+      // User can join any of the listed sessions by entering its share code
+      await tester.enterText(find.byType(TextField), 'bbb222');
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Join'));
+      await tester.pumpAndSettle();
+
+      expect(joinRequests.length, equals(1));
+      expect(joinRequests.first['shareId'], equals('BBB222'));
+      expect(container.read(shareControllerProvider).isShared, isTrue);
+      expect(container.read(shareControllerProvider).shareId, equals('BBB222'));
+      expect(find.text('BBB222'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      container.dispose();
+      await tester.pump(Duration.zero);
+    });
   });
 
   group('Legacy Database Schema Migration Regression Tests', () {

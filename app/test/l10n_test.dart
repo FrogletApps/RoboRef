@@ -64,6 +64,20 @@ void main() {
         l10n.eventShareConflictDescription('RE-V5RC-26-1000', 'Alice', 3),
         'A shared session for RE-V5RC-26-1000 is already active on the network, hosted by Alice with 3 participants.',
       );
+      expect(
+        l10n.eventShareConflictTitleMultiple,
+        'Existing Share Sessions Found',
+      );
+      expect(
+        l10n.eventShareConflictDescriptionMultiple('RE-V5RC-26-1000', 2),
+        '2 shared sessions for RE-V5RC-26-1000 are already active on the network:',
+      );
+      expect(l10n.eventShareConflictParticipantCount(1), '1 participant');
+      expect(l10n.eventShareConflictParticipantCount(4), '4 participants');
+      expect(
+        l10n.eventShareConflictEnterCodePromptMultiple,
+        'Enter the share code from one of the hosts to join:',
+      );
     });
 
     testWidgets('context.l10n resolves in bare MaterialApp (fallback) and with delegates', (tester) async {

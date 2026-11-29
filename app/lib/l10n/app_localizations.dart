@@ -2114,17 +2114,41 @@ abstract class AppLocalizations {
   /// **'Existing Share Session Found'**
   String get eventShareConflictTitle;
 
+  /// Heading on the conflict warning card when multiple share sessions already exist
+  ///
+  /// In en, this message translates to:
+  /// **'Existing Share Sessions Found'**
+  String get eventShareConflictTitleMultiple;
+
   /// Explanation of an existing active share session for the event SKU
   ///
   /// In en, this message translates to:
   /// **'{count, plural, =1{A shared session for {sku} is already active on the network, hosted by {adminName} with 1 participant.} other{A shared session for {sku} is already active on the network, hosted by {adminName} with {count} participants.}}'**
   String eventShareConflictDescription(String sku, String adminName, int count);
 
+  /// Explanation shown when multiple share sessions are already active for the event SKU
+  ///
+  /// In en, this message translates to:
+  /// **'{sessionCount, plural, =1{1 shared session for {sku} is already active on the network:} other{{sessionCount} shared sessions for {sku} are already active on the network:}}'**
+  String eventShareConflictDescriptionMultiple(String sku, int sessionCount);
+
+  /// Participant count label for an existing active share session row
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 participant} other{{count} participants}}'**
+  String eventShareConflictParticipantCount(int count);
+
   /// Prompt text above the share code input on the conflict warning card
   ///
   /// In en, this message translates to:
   /// **'Enter the share code from {adminName} to join:'**
   String eventShareConflictEnterCodePrompt(String adminName);
+
+  /// Prompt text above the share code input when multiple existing share sessions are found
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the share code from one of the hosts to join:'**
+  String get eventShareConflictEnterCodePromptMultiple;
 
   /// Validation error shown when attempting to join without entering a share code
   ///

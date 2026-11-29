@@ -435,9 +435,12 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
     );
   }
 
-  /// Warning Card when another referee has already shared this event SKU
+  /// Warning Card when one or more referees have already shared this event SKU
   Widget _buildConflictCard(BuildContext context, EventShareState shareState) {
-    final existing = shareState.existingShares.first;
+    final existingShares = shareState.existingShares;
+    final hasMultiple = existingShares.length > 1;
+    final firstExisting = existingShares.first;
+    final colorScheme = Theme.of(context).colorScheme;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -453,24 +456,93 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
             children: [
               const Icon(Icons.warning_amber_rounded, color: Colors.amber, size: 22),
               const SizedBox(width: 8),
-              Text(
-                context.l10n.eventShareConflictTitle,
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+              Expanded(
+                child: Text(
+                  hasMultiple
+                      ? context.l10n.eventShareConflictTitleMultiple
+                      : context.l10n.eventShareConflictTitle,
+                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                ),
               ),
             ],
           ),
           const SizedBox(height: 8),
           Text(
-            context.l10n.eventShareConflictDescription(
-              widget.sku,
-              existing.adminRefereeName,
-              existing.participantCount,
-            ),
+            hasMultiple
+                ? context.l10n.eventShareConflictDescriptionMultiple(
+                    widget.sku,
+                    existingShares.length,
+                  )
+                : context.l10n.eventShareConflictDescription(
+                    widget.sku,
+                    firstExisting.adminRefereeName,
+                    firstExisting.participantCount,
+                  ),
             style: const TextStyle(fontSize: 13),
           ),
+          if (hasMultiple) ...[
+            const SizedBox(height: 10),
+            Container(
+              decoration: BoxDecoration(
+                color: colorScheme.surface,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+                ),
+              ),
+              child: Column(
+                children: [
+                  for (var i = 0; i < existingShares.length; i++) ...[
+                    if (i > 0)
+                      Divider(
+                        height: 1,
+                        color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+                      ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.person_outline,
+                            size: 16,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              existingShares[i].adminRefereeName,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            context.l10n.eventShareConflictParticipantCount(
+                              existingShares[i].participantCount,
+                            ),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           Text(
-            context.l10n.eventShareConflictEnterCodePrompt(existing.adminRefereeName),
+            hasMultiple
+                ? context.l10n.eventShareConflictEnterCodePromptMultiple
+                : context.l10n.eventShareConflictEnterCodePrompt(
+                    firstExisting.adminRefereeName,
+                  ),
             style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
           ),
           const SizedBox(height: 8),

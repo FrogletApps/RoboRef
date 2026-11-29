@@ -1755,6 +1755,10 @@
   "@eventShareConflictTitle": {
     "description": "Heading on the conflict warning card when a share session already exists"
   },
+  "eventShareConflictTitleMultiple": "Existing Share Sessions Found",
+  "@eventShareConflictTitleMultiple": {
+    "description": "Heading on the conflict warning card when multiple share sessions already exist"
+  },
   "eventShareConflictDescription": "{count, plural, =1{A shared session for {sku} is already active on the network, hosted by {adminName} with 1 participant.} other{A shared session for {sku} is already active on the network, hosted by {adminName} with {count} participants.}}",
   "@eventShareConflictDescription": {
     "description": "Explanation of an existing active share session for the event SKU",
@@ -1770,6 +1774,27 @@
       }
     }
   },
+  "eventShareConflictDescriptionMultiple": "{sessionCount, plural, =1{1 shared session for {sku} is already active on the network:} other{{sessionCount} shared sessions for {sku} are already active on the network:}}",
+  "@eventShareConflictDescriptionMultiple": {
+    "description": "Explanation shown when multiple share sessions are already active for the event SKU",
+    "placeholders": {
+      "sku": {
+        "type": "String"
+      },
+      "sessionCount": {
+        "type": "int"
+      }
+    }
+  },
+  "eventShareConflictParticipantCount": "{count, plural, =1{1 participant} other{{count} participants}}",
+  "@eventShareConflictParticipantCount": {
+    "description": "Participant count label for an existing active share session row",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "eventShareConflictEnterCodePrompt": "Enter the share code from {adminName} to join:",
   "@eventShareConflictEnterCodePrompt": {
     "description": "Prompt text above the share code input on the conflict warning card",
@@ -1778,6 +1803,10 @@
         "type": "String"
       }
     }
+  },
+  "eventShareConflictEnterCodePromptMultiple": "Enter the share code from one of the hosts to join:",
+  "@eventShareConflictEnterCodePromptMultiple": {
+    "description": "Prompt text above the share code input when multiple existing share sessions are found"
   },
   "eventShareEnterCodeRequired": "Please enter a share code",
   "@eventShareEnterCodeRequired": {
