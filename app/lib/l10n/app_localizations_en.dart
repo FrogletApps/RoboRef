@@ -1257,14 +1257,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String eventShareJoinedAdminSessionSnackbar(String adminName) {
-    return 'Joined $adminName\'s session';
+  String eventShareConflictEnterCodePrompt(String adminName) {
+    return 'Enter the share code from $adminName to join:';
   }
 
   @override
-  String eventShareJoinAdminButton(String adminName) {
-    return 'Join $adminName';
-  }
+  String get eventShareEnterCodeRequired => 'Please enter a share code';
 
   @override
   String get eventShareCreateSeparateAnywayButton =>

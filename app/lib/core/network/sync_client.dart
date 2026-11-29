@@ -35,13 +35,18 @@ class SyncClient {
   Future<List<Map<String, dynamic>>> pullChanges({
     required String sku,
     required int sinceVersion,
+    String? shareId,
   }) async {
     if (baseUrl.isEmpty) return [];
     try {
+      final cleanShareId = shareId?.trim().toUpperCase();
+      final cleanDeviceId = deviceId.trim();
       final uri = Uri.parse('$baseUrl/api/sync/pull').replace(
         queryParameters: {
           'sku': sku,
           'since': sinceVersion.toString(),
+          if (cleanShareId != null && cleanShareId.isNotEmpty) 'shareId': cleanShareId,
+          if (cleanDeviceId.isNotEmpty) 'deviceId': cleanDeviceId,
         },
       );
       final response = await (_httpClient != null ? _httpClient.get(uri) : http.get(uri))
@@ -66,6 +71,7 @@ class SyncClient {
   Future<SyncResult> pushChanges({
     required String sku,
     required List<IncidentNote> localNotes,
+    String? shareId,
   }) async {
     if (localNotes.isEmpty) {
       return SyncResult(success: true, latestVersion: 0, syncedCount: 0);
@@ -80,10 +86,12 @@ class SyncClient {
     }
 
     try {
+      final cleanShareId = shareId?.trim().toUpperCase();
       final uri = Uri.parse('$baseUrl/api/sync/push');
       final payload = {
         'sku': sku,
         'deviceId': deviceId,
+        if (cleanShareId != null && cleanShareId.isNotEmpty) 'shareId': cleanShareId,
         'changes': localNotes.map((n) => {
           'id': n.id,
           'sku': n.sku,

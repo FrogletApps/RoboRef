@@ -1,5 +1,9 @@
 # Change Log
 
+## 2026.11.29+317
+
+- **Security fix**: Fixed an issue that could let users join without a sharing code
+
 ## 2026.11.29+315
 
 - **Event Sharing Screen Layout**: Improved the layout of the event sharing screen for better usability

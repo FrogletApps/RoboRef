@@ -1770,23 +1770,18 @@
       }
     }
   },
-  "eventShareJoinedAdminSessionSnackbar": "Joined {adminName}'s session",
-  "@eventShareJoinedAdminSessionSnackbar": {
-    "description": "Snackbar message when joining the existing host's session from the conflict card",
+  "eventShareConflictEnterCodePrompt": "Enter the share code from {adminName} to join:",
+  "@eventShareConflictEnterCodePrompt": {
+    "description": "Prompt text above the share code input on the conflict warning card",
     "placeholders": {
       "adminName": {
         "type": "String"
       }
     }
   },
-  "eventShareJoinAdminButton": "Join {adminName}",
-  "@eventShareJoinAdminButton": {
-    "description": "Button label to join the existing host's session",
-    "placeholders": {
-      "adminName": {
-        "type": "String"
-      }
-    }
+  "eventShareEnterCodeRequired": "Please enter a share code",
+  "@eventShareEnterCodeRequired": {
+    "description": "Validation error shown when attempting to join without entering a share code"
   },
   "eventShareCreateSeparateAnywayButton": "Create Separate Share Anyway",
   "@eventShareCreateSeparateAnywayButton": {

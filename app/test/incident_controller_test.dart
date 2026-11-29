@@ -671,5 +671,117 @@ void main() {
       expect(history.first.editedBy, 'Ref Alice');
       expect(history.first.changes.severity, const NoteValueChange(from: 'minor', to: 'major'));
     });
+
+    test('triggerSync sends shareId and deviceId on pull/push and only pushes notes for the active SKU', () async {
+      const activeSku = 'RE-V5RC-24-1234';
+      const otherSku = 'RE-V5RC-24-LOCAL';
+
+      await db.updateEventShareState(
+        activeSku,
+        isShared: true,
+        shareId: '  shr42a ',
+        shareRole: 'admin',
+      );
+
+      // Seed an unsynced note on another (unshared) event SKU
+      await db.into(db.incidentNotes).insert(
+        IncidentNotesCompanion.insert(
+          id: 'other-sku-note',
+          sku: otherSku,
+          teamNumber: '9999Z',
+          ruleCodesJson: jsonEncode(['<G1>']),
+          severity: 'minor',
+          notes: 'Private local-only event note',
+          refereeName: 'Ref Alice',
+          deviceId: 'device-test-123',
+          createdAt: 1000,
+          updatedAt: 1000,
+        ),
+      );
+
+      final pushPayloads = <Map<String, dynamic>>[];
+      final pullQueries = <Map<String, String>>[];
+
+      final mockClient = MockClient((request) async {
+        if (request.url.path == '/api/sync/push' && request.method == 'POST') {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          pushPayloads.add(body);
+          return http.Response(
+            jsonEncode({'success': true, 'sku': body['sku'], 'latestVersion': 1, 'appliedCount': (body['changes'] as List).length}),
+            200,
+          );
+        }
+        if (request.url.path == '/api/sync/pull' && request.method == 'GET') {
+          pullQueries.add(Map<String, String>.from(request.url.queryParameters));
+          return http.Response(
+            jsonEncode({'sku': activeSku, 'latestVersion': 1, 'changes': []}),
+            200,
+          );
+        }
+        return http.Response('Not Found', 404);
+      });
+
+      final container = createContainer(syncHttpClient: mockClient);
+      addTearDown(container.dispose);
+      final controller = container.read(incidentControllerProvider.notifier);
+
+      await controller.addNote(
+        teamNumber: '1114A',
+        matchId: 'Q5',
+        ruleCodes: ['<SG2>'],
+        severity: 'minor',
+        notes: 'Active shared event note',
+      );
+      await controller.triggerSync();
+
+      // Verify POST /api/sync/push payload includes normalized shareId, deviceId, and only activeSku's note
+      expect(pushPayloads.length, greaterThanOrEqualTo(1));
+      final firstPush = pushPayloads.first;
+      expect(firstPush['sku'], activeSku);
+      expect(firstPush['shareId'], 'SHR42A');
+      expect(firstPush['deviceId'], 'device-test-123');
+      final pushedChanges = (firstPush['changes'] as List).cast<Map<String, dynamic>>();
+      expect(pushedChanges.length, 1);
+      expect(pushedChanges.first['sku'], activeSku);
+      expect(pushedChanges.first['notes'], 'Active shared event note');
+
+      // Other SKU's private note remains unsynced locally
+      final remainingUnsynced = await db.getUnsyncedNotes();
+      expect(remainingUnsynced.length, 1);
+      expect(remainingUnsynced.first.id, 'other-sku-note');
+
+      // Verify GET /api/sync/pull query includes sku, since, normalized shareId, and deviceId
+      expect(pullQueries.length, greaterThanOrEqualTo(1));
+      final lastPull = pullQueries.last;
+      expect(lastPull['sku'], activeSku);
+      expect(lastPull['since'], '0');
+      expect(lastPull['shareId'], 'SHR42A');
+      expect(lastPull['deviceId'], 'device-test-123');
+    });
+
+    test('triggerSync skips network sync if shared event has no shareId', () async {
+      const sku = 'RE-V5RC-24-1234';
+      await db.updateEventShareState(sku, isShared: true, shareId: null, shareRole: 'admin');
+
+      var requestCount = 0;
+      final mockClient = MockClient((request) async {
+        requestCount++;
+        return http.Response('{}', 200);
+      });
+
+      final container = createContainer(syncHttpClient: mockClient);
+      addTearDown(container.dispose);
+      final controller = container.read(incidentControllerProvider.notifier);
+
+      await controller.addNote(
+        teamNumber: '1114A',
+        ruleCodes: ['<G1>'],
+        severity: 'minor',
+        notes: 'Should not sync without shareId',
+      );
+      await controller.triggerSync();
+
+      expect(requestCount, 0);
+    });
   });
 }

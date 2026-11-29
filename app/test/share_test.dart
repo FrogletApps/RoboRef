@@ -1064,6 +1064,175 @@ void main() {
       container.dispose();
       await tester.pump(Duration.zero);
     });
+
+    testWidgets('Conflict card requires entering a share code before joining an existing session', (tester) async {
+      final joinRequests = <Map<String, dynamic>>[];
+
+      final mockClient = MockClient((request) async {
+        if (request.url.path == '/api/share/create') {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          if (body['force'] != true) {
+            return http.Response(
+              jsonEncode({
+                'error': 'SHARE_ALREADY_EXISTS',
+                'message': 'A share session already exists hosted by Head Referee',
+                'existingShares': [
+                  {
+                    'id': 'SEC999',
+                    'sku': 'RE-VRC-24-9999',
+                    'adminRefereeName': 'Head Referee',
+                    'participantCount': 2,
+                    'createdAt': 1000,
+                  }
+                ],
+              }),
+              409,
+            );
+          }
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'session': {
+                'id': 'FORCED1',
+                'sku': body['sku'],
+                'adminDeviceId': body['adminDeviceId'],
+                'adminRefereeName': body['adminRefereeName'],
+                'createdAt': 2000,
+                'updatedAt': 2000,
+                'participants': [
+                  {
+                    'deviceId': body['adminDeviceId'],
+                    'refereeName': body['adminRefereeName'],
+                    'role': 'admin',
+                    'joinedAt': 2000,
+                  }
+                ],
+              },
+            }),
+            200,
+          );
+        }
+
+        if (request.url.path == '/api/share/join') {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          joinRequests.add(body);
+          if (body['shareId'] == 'SEC999') {
+            return http.Response(
+              jsonEncode({
+                'success': true,
+                'session': {
+                  'id': 'SEC999',
+                  'sku': 'RE-VRC-24-9999',
+                  'adminDeviceId': 'device-host-001',
+                  'adminRefereeName': 'Head Referee',
+                  'createdAt': 1000,
+                  'updatedAt': 2000,
+                  'participants': [
+                    {
+                      'deviceId': 'device-host-001',
+                      'refereeName': 'Head Referee',
+                      'role': 'admin',
+                      'joinedAt': 1000,
+                    },
+                    {
+                      'deviceId': body['deviceId'],
+                      'refereeName': body['refereeName'],
+                      'role': 'member',
+                      'joinedAt': 2000,
+                    },
+                  ],
+                },
+              }),
+              200,
+            );
+          }
+          return http.Response(jsonEncode({'error': 'SHARE_NOT_FOUND'}), 404);
+        }
+
+        return http.Response('{}', 404);
+      });
+
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(db),
+          activeEventProvider.overrideWith((ref) => Stream.value(null)),
+          syncSettingsHttpClientProvider.overrideWithValue(mockClient),
+        ],
+      );
+
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            home: Scaffold(
+              body: EventShareSheet(sku: 'RE-VRC-24-9999'),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Try to host a new share when one already exists
+      await tester.tap(find.text('Share Event Online'));
+      await tester.pumpAndSettle();
+
+      // Conflict warning is displayed without any 1-tap "Join Head Referee" bypass button
+      expect(find.text('Existing Share Session Found'), findsOneWidget);
+      expect(find.text('Join Head Referee'), findsNothing);
+      expect(find.text('Enter the share code from Head Referee to join:'), findsOneWidget);
+      expect(find.text('Enter 6-Digit Share Code'), findsOneWidget);
+      expect(find.text('Join'), findsOneWidget);
+      expect(find.text('Create Separate Share Anyway'), findsOneWidget);
+
+      // 1. Tapping Join without entering a code shows validation error and does not call server
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Join'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Please enter a share code'), findsOneWidget);
+      expect(joinRequests, isEmpty);
+      expect(container.read(shareControllerProvider).isShared, isFalse);
+
+      // 2. Entering a wrong share code sends ONLY the entered code (never existing.id) and stays unshared
+      await tester.enterText(find.byType(TextField), 'WRONG1');
+      await tester.pumpAndSettle();
+      expect(find.text('Please enter a share code'), findsNothing);
+
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Join'));
+      await tester.pumpAndSettle();
+
+      expect(joinRequests.length, equals(1));
+      expect(joinRequests.first['shareId'], equals('WRONG1'));
+      expect(container.read(shareControllerProvider).isShared, isFalse);
+      expect(find.text('Existing Share Session Found'), findsOneWidget);
+      expect(find.textContaining('Could not join share session'), findsOneWidget);
+
+      // 3. Entering the valid share code joins the session
+      await tester.enterText(find.byType(TextField), 'sec999');
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Join'));
+      await tester.pumpAndSettle();
+
+      expect(joinRequests.length, equals(2));
+      expect(joinRequests.last['shareId'], equals('SEC999'));
+      expect(container.read(shareControllerProvider).isShared, isTrue);
+      expect(container.read(shareControllerProvider).shareId, equals('SEC999'));
+      expect(find.text('SEC999'), findsOneWidget);
+      expect(find.text('Joined shared session successfully!'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      container.dispose();
+      await tester.pump(Duration.zero);
+    });
   });
 
   group('Legacy Database Schema Migration Regression Tests', () {

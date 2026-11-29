@@ -2120,17 +2120,17 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{A shared session for {sku} is already active on the network, hosted by {adminName} with 1 participant.} other{A shared session for {sku} is already active on the network, hosted by {adminName} with {count} participants.}}'**
   String eventShareConflictDescription(String sku, String adminName, int count);
 
-  /// Snackbar message when joining the existing host's session from the conflict card
+  /// Prompt text above the share code input on the conflict warning card
   ///
   /// In en, this message translates to:
-  /// **'Joined {adminName}\'s session'**
-  String eventShareJoinedAdminSessionSnackbar(String adminName);
+  /// **'Enter the share code from {adminName} to join:'**
+  String eventShareConflictEnterCodePrompt(String adminName);
 
-  /// Button label to join the existing host's session
+  /// Validation error shown when attempting to join without entering a share code
   ///
   /// In en, this message translates to:
-  /// **'Join {adminName}'**
-  String eventShareJoinAdminButton(String adminName);
+  /// **'Please enter a share code'**
+  String get eventShareEnterCodeRequired;
 
   /// Button label to force-create a separate share session despite an existing one
   ///

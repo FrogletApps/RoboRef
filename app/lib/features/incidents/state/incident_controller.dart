@@ -188,10 +188,11 @@ class IncidentController extends Notifier<AsyncValue<void>> {
     final settings = ref.read(syncSettingsProvider);
     final notifier = ref.read(syncSettingsProvider.notifier);
 
-    // Only sync if the current event is shared online
-    final isShared = await _db.isEventShared(settings.currentSku);
+    // Only sync if the current event is shared online with an active share session
+    final event = await _db.getEventBySku(settings.currentSku);
     if (!ref.mounted) return;
-    if (!isShared) {
+    final shareId = event?.shareId?.trim().toUpperCase();
+    if (event == null || !event.isShared || shareId == null || shareId.isEmpty) {
       notifier.setSyncing(false);
       return;
     }
@@ -205,12 +206,15 @@ class IncidentController extends Notifier<AsyncValue<void>> {
     );
 
     try {
-      // 1. Push dirty local records
-      final unsynced = await _db.getUnsyncedNotes();
+      // 1. Push dirty local records for the active shared event SKU only
+      final unsynced = (await _db.getUnsyncedNotes())
+          .where((n) => n.sku == settings.currentSku)
+          .toList();
       if (unsynced.isNotEmpty) {
         final pushResult = await client.pushChanges(
           sku: settings.currentSku,
           localNotes: unsynced,
+          shareId: shareId,
         );
 
         if (pushResult.success) {
@@ -223,6 +227,7 @@ class IncidentController extends Notifier<AsyncValue<void>> {
       final remoteNotes = await client.pullChanges(
         sku: settings.currentSku,
         sinceVersion: latestLocalVersion,
+        shareId: shareId,
       );
 
       if (remoteNotes.isNotEmpty) {

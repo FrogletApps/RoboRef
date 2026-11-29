@@ -28,6 +28,7 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
   final TextEditingController _joinCodeController = TextEditingController();
   bool _isChecking = false;
   EventShareState? _frozenShareState;
+  String? _conflictCodeError;
 
   @override
   void initState() {
@@ -45,6 +46,33 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
     super.dispose();
   }
 
+  Future<void> _submitJoinCode(
+    BuildContext context, {
+    bool showEmptyError = false,
+  }) async {
+    final code = _joinCodeController.text.trim().toUpperCase();
+    if (code.isEmpty) {
+      if (showEmptyError) {
+        setState(() {
+          _conflictCodeError = context.l10n.eventShareEnterCodeRequired;
+        });
+      }
+      return;
+    }
+    if (_conflictCodeError != null) {
+      setState(() => _conflictCodeError = null);
+    }
+    final success = await ref
+        .read(shareControllerProvider.notifier)
+        .joinShare(shareId: code, sku: widget.sku);
+    if (success && context.mounted) {
+      _joinCodeController.clear();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.eventShareJoinedSuccessSnackbar)),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final liveShareState = ref.watch(shareControllerProvider);
@@ -59,6 +87,7 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Container(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.9,
       ),
@@ -226,6 +255,7 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
               child: TextField(
                 controller: _joinCodeController,
                 textCapitalization: TextCapitalization.characters,
+                textInputAction: TextInputAction.done,
                 decoration: InputDecoration(
                   labelText: context.l10n.eventShareEnterCodeLabel,
                   hintText: context.l10n.eventShareEnterCodeHint,
@@ -233,6 +263,7 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
                   isDense: true,
                   prefixIcon: const Icon(Icons.pin),
                 ),
+                onSubmitted: (_) => _submitJoinCode(context),
               ),
             ),
             const SizedBox(width: 8),
@@ -240,18 +271,7 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
               style: ElevatedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
               ),
-              onPressed: () async {
-                final code = _joinCodeController.text.trim().toUpperCase();
-                if (code.isEmpty) return;
-                final success = await ref
-                    .read(shareControllerProvider.notifier)
-                    .joinShare(shareId: code, sku: widget.sku);
-                if (success && context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(context.l10n.eventShareJoinedSuccessSnackbar)),
-                  );
-                }
-              },
+              onPressed: () => _submitJoinCode(context),
               child: Text(context.l10n.eventShareJoinButton),
             ),
           ],
@@ -278,7 +298,10 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
           onPressed: _isChecking
               ? null
               : () async {
-                  setState(() => _isChecking = true);
+                  setState(() {
+                    _isChecking = true;
+                    _conflictCodeError = null;
+                  });
                   await ref.read(shareControllerProvider.notifier).createShare(widget.sku);
                   if (mounted) setState(() => _isChecking = false);
                 },
@@ -445,28 +468,47 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
             ),
             style: const TextStyle(fontSize: 13),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
+          Text(
+            context.l10n.eventShareConflictEnterCodePrompt(existing.adminRefereeName),
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+          ),
+          const SizedBox(height: 8),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.vividGreen,
-                    foregroundColor: Colors.white,
+                child: TextField(
+                  controller: _joinCodeController,
+                  textCapitalization: TextCapitalization.characters,
+                  textInputAction: TextInputAction.done,
+                  decoration: InputDecoration(
+                    labelText: context.l10n.eventShareEnterCodeLabel,
+                    hintText: context.l10n.eventShareEnterCodeHint,
+                    border: const OutlineInputBorder(),
+                    isDense: true,
+                    filled: true,
+                    fillColor: Theme.of(context).colorScheme.surface,
+                    prefixIcon: const Icon(Icons.pin),
+                    errorText: _conflictCodeError,
                   ),
-                  onPressed: () async {
-                    final success = await ref
-                        .read(shareControllerProvider.notifier)
-                        .joinShare(shareId: existing.id, sku: widget.sku);
-                    if (success && context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(context.l10n.eventShareJoinedAdminSessionSnackbar(existing.adminRefereeName))),
-                      );
+                  onChanged: (_) {
+                    if (_conflictCodeError != null) {
+                      setState(() => _conflictCodeError = null);
                     }
                   },
-                  icon: const Icon(Icons.group_add, size: 18),
-                  label: Text(context.l10n.eventShareJoinAdminButton(existing.adminRefereeName)),
+                  onSubmitted: (_) => _submitJoinCode(context, showEmptyError: true),
                 ),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.vividGreen,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                ),
+                onPressed: () => _submitJoinCode(context, showEmptyError: true),
+                child: Text(context.l10n.eventShareJoinButton),
               ),
             ],
           ),
@@ -476,12 +518,18 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
             children: [
               TextButton(
                 onPressed: () {
+                  if (_conflictCodeError != null) {
+                    setState(() => _conflictCodeError = null);
+                  }
                   ref.read(shareControllerProvider.notifier).loadEventShareState(widget.sku);
                 },
                 child: Text(context.l10n.commonCancel),
               ),
               TextButton(
                 onPressed: () async {
+                  if (_conflictCodeError != null) {
+                    setState(() => _conflictCodeError = null);
+                  }
                   await ref
                       .read(shareControllerProvider.notifier)
                       .createShare(widget.sku, force: true);
