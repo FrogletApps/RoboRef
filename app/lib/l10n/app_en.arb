@@ -1707,7 +1707,7 @@
   "@privacyCouldNotOpenLink": {
     "description": "Snackbar message when launching the web privacy policy throws an error"
   },
-  "eventShareTitle": "Event Sharing & Sync",
+  "eventShareTitle": "Event Sharing",
   "@eventShareTitle": {
     "description": "Header title of the Event Share modal bottom sheet"
   },
@@ -1715,7 +1715,7 @@
   "@eventShareBadgeLocalOnly": {
     "description": "Badge shown when event notes are stored strictly locally"
   },
-  "eventShareLocalOnlyTitle": "Notes are stored entirely locally on this device.",
+  "eventShareLocalOnlyTitle": "Notes are stored on this device",
   "@eventShareLocalOnlyTitle": {
     "description": "Heading in the local-only view of the Event Share sheet"
   },
@@ -1727,9 +1727,13 @@
   "@eventShareCheckingServerButton": {
     "description": "Button label while checking for existing share sessions"
   },
-  "eventShareOrJoinExisting": "OR JOIN AN EXISTING SHARE",
-  "@eventShareOrJoinExisting": {
-    "description": "Divider label between creating a share and joining via code"
+  "eventShareJoinExistingHeader": "Join an existing share",
+  "@eventShareJoinExistingHeader": {
+    "description": "Section header above the share code input and join button"
+  },
+  "eventShareStartNewHeader": "Start a new share",
+  "@eventShareStartNewHeader": {
+    "description": "Section header above the Share Event Online button"
   },
   "eventShareEnterCodeLabel": "Enter 6-Digit Share Code",
   "@eventShareEnterCodeLabel": {
@@ -1860,10 +1864,6 @@
       }
     }
   },
-  "eventShareNameHistoryTooltip": "Referee name history",
-  "@eventShareNameHistoryTooltip": {
-    "description": "Tooltip for viewing the referee name history dialog"
-  },
   "eventShareRefreshParticipantsTooltip": "Refresh participant list",
   "@eventShareRefreshParticipantsTooltip": {
     "description": "Tooltip for refreshing the connected participants list"
@@ -1885,7 +1885,7 @@
       }
     }
   },
-  "eventShareYourNameLabel": "Your Referee Name",
+  "eventShareYourNameLabel": "Your Name",
   "@eventShareYourNameLabel": {
     "description": "Label for the local user's referee name on the sharing screen"
   },
@@ -1949,9 +1949,9 @@
       }
     }
   },
-  "eventShareCloseAndDeleteButton": "Close & Delete Share Session",
+  "eventShareCloseAndDeleteButton": "Close Share Session",
   "@eventShareCloseAndDeleteButton": {
-    "description": "Button label for the admin to close and delete the share session"
+    "description": "Button label for the admin to close the share session"
   },
   "eventShareAdminCannotLeaveNote": "Note: The admin cannot leave until all other referees have left or been removed.",
   "@eventShareAdminCannotLeaveNote": {
@@ -1992,9 +1992,9 @@
       }
     }
   },
-  "eventShareCloseDeleteTitle": "Close & Delete Share?",
+  "eventShareCloseDeleteTitle": "Close Shared Session",
   "@eventShareCloseDeleteTitle": {
-    "description": "Dialog title when confirming closing and deleting a share session"
+    "description": "Dialog title when confirming closing a share session"
   },
   "eventShareCloseDeleteContent": "Closing the session will delete it from the sync server and purge cloud notes. Your local notes will remain safely on this device.",
   "@eventShareCloseDeleteContent": {
@@ -2004,9 +2004,9 @@
   "@eventShareClosedDeletedSnackbar": {
     "description": "Snackbar message after closing and deleting a share session"
   },
-  "eventShareCloseDeleteConfirmButton": "Close & Delete",
+  "eventShareCloseDeleteConfirmButton": "Close",
   "@eventShareCloseDeleteConfirmButton": {
-    "description": "Confirmation button label to close and delete a share session"
+    "description": "Confirmation button label to close a share session"
   },
   "eventShareLeaveEventTitle": "Leave Shared Event?",
   "@eventShareLeaveEventTitle": {
@@ -2044,18 +2044,6 @@
   "eventShareNoPreviousNamesForReferee": "No previous names recorded for this referee at this event.",
   "@eventShareNoPreviousNamesForReferee": {
     "description": "Empty state text when a referee has no previous names"
-  },
-  "eventShareAllNameHistoryDialogTitle": "Referee Name History",
-  "@eventShareAllNameHistoryDialogTitle": {
-    "description": "Dialog title for all connected referees' name histories"
-  },
-  "eventShareNoPreviousNamesForAny": "No previous names recorded for any referee at this event.",
-  "@eventShareNoPreviousNamesForAny": {
-    "description": "Empty state text when no referee has any previous names"
-  },
-  "eventShareNoPreviousNamesShort": "No previous names",
-  "@eventShareNoPreviousNamesShort": {
-    "description": "Short italic label when a participant has no previous names"
   },
   "errorSyncServerUrlNotConfigured": "Sync server URL is not configured",
   "@errorSyncServerUrlNotConfigured": {

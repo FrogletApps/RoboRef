@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -485,13 +486,100 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      expect(find.text('Event Sharing & Sync'), findsOneWidget);
+      expect(find.text('Event Sharing'), findsOneWidget);
+      expect(find.text('Event Sharing & Sync'), findsNothing);
       expect(find.text('RE-VRC-24-9999'), findsWidgets);
       expect(find.text('LOCAL ONLY'), findsOneWidget);
-      expect(find.text('Notes are stored entirely locally on this device.'), findsOneWidget);
-      expect(find.text('Share Event Online'), findsOneWidget);
+      expect(find.text('Notes are stored on this device'), findsOneWidget);
+      expect(find.text('Your Name'), findsOneWidget);
+      expect(find.text('Test Head Ref'), findsOneWidget);
+      expect(find.text('Join an existing share'), findsOneWidget);
       expect(find.text('Enter 6-Digit Share Code'), findsOneWidget);
       expect(find.text('Join'), findsOneWidget);
+      expect(find.text('Start a new share'), findsOneWidget);
+      expect(find.text('Share Event Online'), findsOneWidget);
+
+      // Verify vertical section order:
+      // Join an existing share -> Start a new share -> Your Name -> Local Only
+      final joinHeaderY = tester.getTopLeft(find.text('Join an existing share')).dy;
+      final codeInputY = tester.getTopLeft(find.text('Enter 6-Digit Share Code')).dy;
+      final joinButtonY = tester.getTopLeft(find.text('Join')).dy;
+      final startHeaderY = tester.getTopLeft(find.text('Start a new share')).dy;
+      final shareButtonY = tester.getTopLeft(find.text('Share Event Online')).dy;
+      final yourNameLabelY = tester.getTopLeft(find.text('Your Name')).dy;
+      final refereeNameValueY = tester.getTopLeft(find.text('Test Head Ref')).dy;
+      final localOnlyBadgeRect = tester.getRect(find.text('LOCAL ONLY'));
+      final localOnlyTitleRect = tester.getRect(find.text('Notes are stored on this device'));
+
+      expect(joinHeaderY, lessThan(codeInputY));
+      expect(codeInputY, lessThan(startHeaderY));
+      expect(joinButtonY, lessThan(startHeaderY));
+      expect(startHeaderY, lessThan(shareButtonY));
+      expect(shareButtonY, lessThan(yourNameLabelY));
+      expect(yourNameLabelY, lessThan(refereeNameValueY));
+      expect(refereeNameValueY, lessThan(localOnlyBadgeRect.top));
+
+      // Verify "Notes are stored on this device" sits to the right of the LOCAL ONLY pill on the same line
+      expect(localOnlyTitleRect.left, greaterThan(localOnlyBadgeRect.right));
+      expect((localOnlyTitleRect.center.dy - localOnlyBadgeRect.center.dy).abs(), lessThan(10));
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      container.dispose();
+      await tester.pump(Duration.zero);
+    });
+
+    testWidgets('Header places SKU to the left of Event Sharing title on same line and full event name on a new line below', (tester) async {
+      final seededEvent = await db.getEventBySku('RE-VRC-24-9999');
+      expect(seededEvent, isNotNull);
+
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(db),
+          activeEventProvider.overrideWith((ref) => Stream.value(seededEvent)),
+        ],
+      );
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            home: Scaffold(
+              body: EventShareSheet(sku: 'RE-VRC-24-9999'),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      final titleFinder = find.text('Event Sharing');
+      final skuFinder = find.text('RE-VRC-24-9999');
+      final nameFinder = find.text('2024 VEX National Championship');
+
+      expect(titleFinder, findsOneWidget);
+      expect(skuFinder, findsOneWidget);
+      expect(nameFinder, findsOneWidget);
+
+      final titleRect = tester.getRect(titleFinder);
+      final skuRect = tester.getRect(skuFinder);
+      final nameRect = tester.getRect(nameFinder);
+
+      // SKU code sits to the left of the "Event Sharing" title on the same line
+      expect((titleRect.center.dy - skuRect.center.dy).abs(), lessThan(10));
+      expect(skuRect.right, lessThan(titleRect.left));
+
+      // Full event name is on a new line below and starts at the leading edge (not indented under the title)
+      expect(nameRect.top, greaterThanOrEqualTo(titleRect.bottom));
+      expect(nameRect.top, greaterThanOrEqualTo(skuRect.bottom));
+      expect(nameRect.left, lessThan(titleRect.left));
+      expect(nameRect.left, closeTo(16.0, 1.0));
+
+      // Event name text widget should not clip to a single line
+      final nameWidget = tester.widget<Text>(nameFinder);
+      expect(nameWidget.maxLines, isNull);
+      expect(nameWidget.overflow, isNull);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
@@ -535,7 +623,8 @@ void main() {
       expect(find.byType(QrImageView), findsOneWidget);
       expect(find.text('CODE88'), findsOneWidget);
       expect(find.text('Copy Join Link'), findsOneWidget);
-      expect(find.text('Close & Delete Share Session'), findsOneWidget);
+      expect(find.text('Close Share Session'), findsOneWidget);
+      expect(find.text('Close & Delete Share Session'), findsNothing);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
@@ -543,7 +632,134 @@ void main() {
       await tester.pump(Duration.zero);
     });
 
-    testWidgets('EventShareSheet displays (i) button and opens name history popup', (tester) async {
+    testWidgets('Closing a shared session shows updated labels and dismisses sheet smoothly without flickering to local-only view', (tester) async {
+      await db.updateEventShareState(
+        'RE-VRC-24-9999',
+        isShared: true,
+        shareId: 'CODE88',
+        shareRole: 'admin',
+        adminRefereeName: 'Test Head Ref',
+        adminDeviceId: 'device-test-123',
+      );
+
+      final leaveCompleter = Completer<http.Response>();
+      final mockClient = MockClient((request) async {
+        if (request.url.path == '/api/share/status') {
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'session': {
+                'id': 'CODE88',
+                'sku': 'RE-VRC-24-9999',
+                'adminDeviceId': 'device-test-123',
+                'adminRefereeName': 'Test Head Ref',
+                'createdAt': 1000,
+                'updatedAt': 2000,
+                'participants': [
+                  {
+                    'deviceId': 'device-test-123',
+                    'refereeName': 'Test Head Ref',
+                    'role': 'admin',
+                    'joinedAt': 1000,
+                  },
+                ],
+              },
+            }),
+            200,
+          );
+        }
+        if (request.url.path == '/api/share/leave') {
+          return leaveCompleter.future;
+        }
+        return http.Response('{}', 404);
+      });
+
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(db),
+          activeEventProvider.overrideWith((ref) => Stream.value(null)),
+          syncSettingsHttpClientProvider.overrideWithValue(mockClient),
+        ],
+      );
+
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (ctx) => ElevatedButton(
+                  onPressed: () {
+                    showModalBottomSheet(
+                      context: ctx,
+                      isScrollControlled: true,
+                      builder: (_) => const EventShareSheet(sku: 'RE-VRC-24-9999'),
+                    );
+                  },
+                  child: const Text('Open Share Sheet'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open Share Sheet'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Close Share Session'), findsOneWidget);
+
+      await tester.tap(find.text('Close Share Session'));
+      await tester.pumpAndSettle();
+
+      // Dialog uses updated title and confirm button text
+      expect(find.text('Close Shared Session'), findsOneWidget);
+      expect(find.text('Close & Delete Share?'), findsNothing);
+      expect(find.widgetWithText(ElevatedButton, 'Close'), findsOneWidget);
+      expect(find.text('Close & Delete'), findsNothing);
+
+      // Tap Close and inspect intermediate frames while leaveShare is in flight
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Close'));
+      await tester.pump();
+
+      // Sheet remains frozen on Shared Online view (no flicker to local-only view)
+      expect(find.text('CODE88'), findsOneWidget);
+      expect(find.text('Join an existing share'), findsNothing);
+      expect(find.text('LOCAL ONLY'), findsNothing);
+
+      // Complete network call and step through dismissal animation frames
+      leaveCompleter.complete(
+        http.Response(jsonEncode({'success': true, 'deleted': true}), 200),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      // Even mid-dismissal animation, local-only view must never appear
+      expect(find.text('Join an existing share'), findsNothing);
+      expect(find.text('LOCAL ONLY'), findsNothing);
+
+      await tester.pumpAndSettle();
+
+      // Share sheet has slid away completely
+      expect(find.byType(EventShareSheet), findsNothing);
+      expect(find.text('Open Share Sheet'), findsOneWidget);
+      expect(find.text('Share session closed and cloud data deleted.'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      container.dispose();
+      await tester.pump(Duration.zero);
+    });
+
+    testWidgets('EventShareSheet omits header name history (i) button and opens per-referee name history popup', (tester) async {
       await db.updateEventShareState(
         'RE-VRC-24-9999',
         isShared: true,
@@ -617,27 +833,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Verify Connected Referees section header has info icon
-      final headerInfoBtn = find.byTooltip('Referee name history');
-      expect(headerInfoBtn, findsOneWidget);
+      // Verify Connected Referees section header does NOT have the Referee name history info icon
+      expect(find.byTooltip('Referee name history'), findsNothing);
 
-      // Tap the header info icon
-      await tester.tap(headerInfoBtn);
-      await tester.pumpAndSettle();
-
-      // Popup dialog appears
-      expect(find.text('Referee Name History'), findsOneWidget);
-      expect(find.text('Head Ref Current'), findsWidgets);
-      expect(find.text('Initial Ref'), findsOneWidget);
-      expect(find.text('Ref Level 1'), findsOneWidget);
-      expect(find.text('Close'), findsOneWidget);
-
-      // Close the popup
-      await tester.tap(find.text('Close'));
-      await tester.pumpAndSettle();
-      expect(find.text('Referee Name History'), findsNothing);
-
-      // Verify individual referee item has info icon
+      // Verify individual referee item still has info icon
       final refereeInfoBtn = find.byTooltip('Previous names for Head Ref Current');
       expect(refereeInfoBtn, findsOneWidget);
 
@@ -653,6 +852,25 @@ void main() {
       expect(find.text('Ref Level 1'), findsOneWidget);
 
       // Close individual dialog
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+      expect(find.text('Name History'), findsNothing);
+
+      // Tapping own row (not a button) opens Change Your Name dialog
+      await tester.tap(find.text('Head Ref Current'));
+      await tester.pumpAndSettle();
+      expect(find.text('Change Your Name'), findsOneWidget);
+
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.text('Change Your Name'), findsNothing);
+
+      // Tapping another participant's row (even as admin) opens Name History dialog
+      await tester.tap(find.text('Field Ref Bob'));
+      await tester.pumpAndSettle();
+      expect(find.text('Name History'), findsOneWidget);
+      expect(find.text('Current Name: Field Ref Bob'), findsOneWidget);
+
       await tester.tap(find.text('Close'));
       await tester.pumpAndSettle();
       expect(find.text('Name History'), findsNothing);
@@ -1145,8 +1363,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      expect(find.text('Your Name'), findsOneWidget);
       expect(find.text('Test Head Ref'), findsOneWidget);
-      expect(find.text('Your Referee Name'), findsOneWidget);
 
       await tester.tap(find.byTooltip('Change your name'));
       await tester.pumpAndSettle();

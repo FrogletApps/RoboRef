@@ -1,5 +1,9 @@
 # Change Log
 
+## 2026.11.29+313
+
+- **Event Sharing Screen Layout**: Improved the layout for better usability
+
 ## 2026.11.28+312
 
 - **Rename Referees from Sharing Screen**: Referees can now change their own name from the Event Sharing screen, and session admins can rename any connected referee.

@@ -1205,14 +1205,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get privacyCouldNotOpenLink => 'Could not open web link.';
 
   @override
-  String get eventShareTitle => 'Event Sharing & Sync';
+  String get eventShareTitle => 'Event Sharing';
 
   @override
   String get eventShareBadgeLocalOnly => 'LOCAL ONLY';
 
   @override
-  String get eventShareLocalOnlyTitle =>
-      'Notes are stored entirely locally on this device.';
+  String get eventShareLocalOnlyTitle => 'Notes are stored on this device';
 
   @override
   String get eventShareLocalOnlyDescription =>
@@ -1222,7 +1221,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get eventShareCheckingServerButton => 'Checking Server...';
 
   @override
-  String get eventShareOrJoinExisting => 'OR JOIN AN EXISTING SHARE';
+  String get eventShareJoinExistingHeader => 'Join an existing share';
+
+  @override
+  String get eventShareStartNewHeader => 'Start a new share';
 
   @override
   String get eventShareEnterCodeLabel => 'Enter 6-Digit Share Code';
@@ -1313,9 +1315,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get eventShareNameHistoryTooltip => 'Referee name history';
-
-  @override
   String get eventShareRefreshParticipantsTooltip => 'Refresh participant list';
 
   @override
@@ -1330,7 +1329,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get eventShareYourNameLabel => 'Your Referee Name';
+  String get eventShareYourNameLabel => 'Your Name';
 
   @override
   String get eventShareRenameSelfTooltip => 'Change your name';
@@ -1367,7 +1366,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get eventShareCloseAndDeleteButton => 'Close & Delete Share Session';
+  String get eventShareCloseAndDeleteButton => 'Close Share Session';
 
   @override
   String get eventShareAdminCannotLeaveNote =>
@@ -1395,7 +1394,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get eventShareCloseDeleteTitle => 'Close & Delete Share?';
+  String get eventShareCloseDeleteTitle => 'Close Shared Session';
 
   @override
   String get eventShareCloseDeleteContent =>
@@ -1406,7 +1405,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Share session closed and cloud data deleted.';
 
   @override
-  String get eventShareCloseDeleteConfirmButton => 'Close & Delete';
+  String get eventShareCloseDeleteConfirmButton => 'Close';
 
   @override
   String get eventShareLeaveEventTitle => 'Leave Shared Event?';
@@ -1435,16 +1434,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get eventShareNoPreviousNamesForReferee =>
       'No previous names recorded for this referee at this event.';
-
-  @override
-  String get eventShareAllNameHistoryDialogTitle => 'Referee Name History';
-
-  @override
-  String get eventShareNoPreviousNamesForAny =>
-      'No previous names recorded for any referee at this event.';
-
-  @override
-  String get eventShareNoPreviousNamesShort => 'No previous names';
 
   @override
   String get errorSyncServerUrlNotConfigured =>

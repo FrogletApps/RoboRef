@@ -2045,7 +2045,7 @@ abstract class AppLocalizations {
   /// Header title of the Event Share modal bottom sheet
   ///
   /// In en, this message translates to:
-  /// **'Event Sharing & Sync'**
+  /// **'Event Sharing'**
   String get eventShareTitle;
 
   /// Badge shown when event notes are stored strictly locally
@@ -2057,7 +2057,7 @@ abstract class AppLocalizations {
   /// Heading in the local-only view of the Event Share sheet
   ///
   /// In en, this message translates to:
-  /// **'Notes are stored entirely locally on this device.'**
+  /// **'Notes are stored on this device'**
   String get eventShareLocalOnlyTitle;
 
   /// Description in the local-only view of the Event Share sheet
@@ -2072,11 +2072,17 @@ abstract class AppLocalizations {
   /// **'Checking Server...'**
   String get eventShareCheckingServerButton;
 
-  /// Divider label between creating a share and joining via code
+  /// Section header above the share code input and join button
   ///
   /// In en, this message translates to:
-  /// **'OR JOIN AN EXISTING SHARE'**
-  String get eventShareOrJoinExisting;
+  /// **'Join an existing share'**
+  String get eventShareJoinExistingHeader;
+
+  /// Section header above the Share Event Online button
+  ///
+  /// In en, this message translates to:
+  /// **'Start a new share'**
+  String get eventShareStartNewHeader;
 
   /// Input label for entering a 6-digit share code
   ///
@@ -2198,12 +2204,6 @@ abstract class AppLocalizations {
   /// **'Connected Referees ({count})'**
   String eventShareConnectedRefereesTitle(int count);
 
-  /// Tooltip for viewing the referee name history dialog
-  ///
-  /// In en, this message translates to:
-  /// **'Referee name history'**
-  String get eventShareNameHistoryTooltip;
-
   /// Tooltip for refreshing the connected participants list
   ///
   /// In en, this message translates to:
@@ -2231,7 +2231,7 @@ abstract class AppLocalizations {
   /// Label for the local user's referee name on the sharing screen
   ///
   /// In en, this message translates to:
-  /// **'Your Referee Name'**
+  /// **'Your Name'**
   String get eventShareYourNameLabel;
 
   /// Tooltip for changing the current user's referee name from the sharing screen
@@ -2282,10 +2282,10 @@ abstract class AppLocalizations {
   /// **'Remove {refereeName}'**
   String eventShareRemoveParticipantTooltip(String refereeName);
 
-  /// Button label for the admin to close and delete the share session
+  /// Button label for the admin to close the share session
   ///
   /// In en, this message translates to:
-  /// **'Close & Delete Share Session'**
+  /// **'Close Share Session'**
   String get eventShareCloseAndDeleteButton;
 
   /// Warning note below the close button when other participants are still connected
@@ -2324,10 +2324,10 @@ abstract class AppLocalizations {
   /// **'You cannot leave or close this session while {count} other referees are connected. Please remove all participants first or wait for them to leave.'**
   String eventShareCannotLeaveContent(int count);
 
-  /// Dialog title when confirming closing and deleting a share session
+  /// Dialog title when confirming closing a share session
   ///
   /// In en, this message translates to:
-  /// **'Close & Delete Share?'**
+  /// **'Close Shared Session'**
   String get eventShareCloseDeleteTitle;
 
   /// Dialog body when confirming closing and deleting a share session
@@ -2342,10 +2342,10 @@ abstract class AppLocalizations {
   /// **'Share session closed and cloud data deleted.'**
   String get eventShareClosedDeletedSnackbar;
 
-  /// Confirmation button label to close and delete a share session
+  /// Confirmation button label to close a share session
   ///
   /// In en, this message translates to:
-  /// **'Close & Delete'**
+  /// **'Close'**
   String get eventShareCloseDeleteConfirmButton;
 
   /// Dialog title when a member confirms leaving a shared event
@@ -2395,24 +2395,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No previous names recorded for this referee at this event.'**
   String get eventShareNoPreviousNamesForReferee;
-
-  /// Dialog title for all connected referees' name histories
-  ///
-  /// In en, this message translates to:
-  /// **'Referee Name History'**
-  String get eventShareAllNameHistoryDialogTitle;
-
-  /// Empty state text when no referee has any previous names
-  ///
-  /// In en, this message translates to:
-  /// **'No previous names recorded for any referee at this event.'**
-  String get eventShareNoPreviousNamesForAny;
-
-  /// Short italic label when a participant has no previous names
-  ///
-  /// In en, this message translates to:
-  /// **'No previous names'**
-  String get eventShareNoPreviousNamesShort;
 
   /// Error message when attempting a server request with an empty server URL
   ///

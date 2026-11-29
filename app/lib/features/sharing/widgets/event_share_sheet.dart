@@ -27,6 +27,7 @@ class EventShareSheet extends ConsumerStatefulWidget {
 class _EventShareSheetState extends ConsumerState<EventShareSheet> {
   final TextEditingController _joinCodeController = TextEditingController();
   bool _isChecking = false;
+  EventShareState? _frozenShareState;
 
   @override
   void initState() {
@@ -46,7 +47,8 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final shareState = ref.watch(shareControllerProvider);
+    final liveShareState = ref.watch(shareControllerProvider);
+    final shareState = _frozenShareState ?? liveShareState;
     final settings = ref.watch(syncSettingsProvider);
     final activeEventAsync = ref.watch(activeEventProvider);
     final event = activeEventAsync.value;
@@ -82,48 +84,58 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
 
           // Header
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-            child: Row(
+            padding: const EdgeInsets.fromLTRB(16.0, 4.0, 8.0, 12.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: skuColor.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: skuColor.withValues(alpha: 0.4)),
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: skuColor.withValues(alpha: 0.15),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(color: skuColor.withValues(alpha: 0.4)),
+                            ),
+                            child: Text(
+                              widget.sku,
+                              style: TextStyle(
+                                color: skuColor,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                                fontFamily: 'monospace',
+                              ),
+                            ),
+                          ),
+                          Text(
+                            context.l10n.eventShareTitle,
+                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close),
+                      tooltip: context.l10n.commonClose,
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                  ],
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(right: 8.0),
                   child: Text(
-                    widget.sku,
+                    eventName,
                     style: TextStyle(
-                      color: skuColor,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 12,
-                      fontFamily: 'monospace',
+                      fontSize: 13,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        context.l10n.eventShareTitle,
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                      ),
-                      Text(
-                        eventName,
-                        style: const TextStyle(fontSize: 12, color: Colors.grey),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.close),
-                  tooltip: context.l10n.commonClose,
-                  onPressed: () => Navigator.of(context).pop(),
                 ),
               ],
             ),
@@ -201,161 +213,12 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Local Only Status Card
-        Container(
-          padding: const EdgeInsets.all(16.0),
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.4),
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.grey.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.lock_outline, size: 14, color: Colors.grey),
-                        const SizedBox(width: 4),
-                        Text(
-                          context.l10n.eventShareBadgeLocalOnly,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.grey,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Text(
-                context.l10n.eventShareLocalOnlyTitle,
-                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                context.l10n.eventShareLocalOnlyDescription,
-                style: const TextStyle(fontSize: 13, color: Colors.grey),
-              ),
-            ],
-          ),
+        // Join an existing share
+        Text(
+          context.l10n.eventShareJoinExistingHeader,
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
         ),
-        const SizedBox(height: 12),
-
-        // Current Referee Name Card (allow changing own name before sharing/joining)
-        Card(
-          margin: EdgeInsets.zero,
-          color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.25),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-            side: BorderSide(
-              color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.35),
-            ),
-          ),
-          child: ListTile(
-            dense: true,
-            leading: CircleAvatar(
-              radius: 14,
-              backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-              child: Icon(
-                Icons.person,
-                size: 16,
-                color: Theme.of(context).colorScheme.onPrimaryContainer,
-              ),
-            ),
-            title: Text(
-              localName,
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
-              overflow: TextOverflow.ellipsis,
-            ),
-            subtitle: Text(
-              context.l10n.eventShareYourNameLabel,
-              style: TextStyle(
-                fontSize: 12,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-            trailing: IconButton(
-              icon: const Icon(Icons.edit_outlined, size: 18),
-              tooltip: context.l10n.eventShareRenameSelfTooltip,
-              onPressed: () => _showRenameRefereeDialog(
-                context,
-                targetDeviceId: settings.deviceId,
-                currentBaseName: localName,
-                currentDisplayName: localName,
-                isMe: true,
-              ),
-            ),
-            onTap: () => _showRenameRefereeDialog(
-              context,
-              targetDeviceId: settings.deviceId,
-              currentBaseName: localName,
-              currentDisplayName: localName,
-              isMe: true,
-            ),
-          ),
-        ),
-        const SizedBox(height: 16),
-
-        // Prominent "Share Event Online" button
-        ElevatedButton.icon(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppTheme.vividGreen,
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          ),
-          onPressed: _isChecking
-              ? null
-              : () async {
-                  setState(() => _isChecking = true);
-                  await ref.read(shareControllerProvider.notifier).createShare(widget.sku);
-                  if (mounted) setState(() => _isChecking = false);
-                },
-          icon: _isChecking
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                )
-              : const Icon(Icons.share, size: 20),
-          label: Text(
-            _isChecking
-                ? context.l10n.eventShareCheckingServerButton
-                : context.l10n.commonShareEventOnline,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-          ),
-        ),
-        const SizedBox(height: 24),
-
-        // Or Join via Share Code
-        Row(
-          children: [
-            const Expanded(child: Divider()),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12.0),
-              child: Text(
-                context.l10n.eventShareOrJoinExisting,
-                style: const TextStyle(fontSize: 11, color: Colors.grey, fontWeight: FontWeight.bold),
-              ),
-            ),
-            const Expanded(child: Divider()),
-          ],
-        ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 10),
 
         Row(
           children: [
@@ -392,6 +255,158 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
               child: Text(context.l10n.eventShareJoinButton),
             ),
           ],
+        ),
+        const SizedBox(height: 20),
+        const Divider(height: 1),
+        const SizedBox(height: 16),
+
+        // Start a new share
+        Text(
+          context.l10n.eventShareStartNewHeader,
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 10),
+
+        // Prominent "Share Event Online" button
+        ElevatedButton.icon(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppTheme.vividGreen,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+          onPressed: _isChecking
+              ? null
+              : () async {
+                  setState(() => _isChecking = true);
+                  await ref.read(shareControllerProvider.notifier).createShare(widget.sku);
+                  if (mounted) setState(() => _isChecking = false);
+                },
+          icon: _isChecking
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                )
+              : const Icon(Icons.share, size: 20),
+          label: Text(
+            _isChecking
+                ? context.l10n.eventShareCheckingServerButton
+                : context.l10n.commonShareEventOnline,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+          ),
+        ),
+        const SizedBox(height: 20),
+
+        // Current Referee Name Card (allow changing own name before sharing/joining)
+        Card(
+          margin: EdgeInsets.zero,
+          color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.25),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+            side: BorderSide(
+              color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.35),
+            ),
+          ),
+          child: ListTile(
+            dense: true,
+            leading: CircleAvatar(
+              radius: 14,
+              backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+              child: Icon(
+                Icons.person,
+                size: 16,
+                color: Theme.of(context).colorScheme.onPrimaryContainer,
+              ),
+            ),
+            title: Text(
+              context.l10n.eventShareYourNameLabel,
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+            ),
+            subtitle: Text(
+              localName,
+              style: TextStyle(
+                fontSize: 12,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: IconButton(
+              icon: const Icon(Icons.edit_outlined, size: 18),
+              tooltip: context.l10n.eventShareRenameSelfTooltip,
+              onPressed: () => _showRenameRefereeDialog(
+                context,
+                targetDeviceId: settings.deviceId,
+                currentBaseName: localName,
+                currentDisplayName: localName,
+                isMe: true,
+              ),
+            ),
+            onTap: () => _showRenameRefereeDialog(
+              context,
+              targetDeviceId: settings.deviceId,
+              currentBaseName: localName,
+              currentDisplayName: localName,
+              isMe: true,
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // Local Only Status Card
+        Container(
+          padding: const EdgeInsets.all(16.0),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.4),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.grey.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.lock_outline, size: 14, color: Colors.grey),
+                        const SizedBox(width: 4),
+                        Text(
+                          context.l10n.eventShareBadgeLocalOnly,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.grey,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      context.l10n.eventShareLocalOnlyTitle,
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                context.l10n.eventShareLocalOnlyDescription,
+                style: const TextStyle(fontSize: 13, color: Colors.grey),
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -682,24 +697,9 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  context.l10n.eventShareConnectedRefereesTitle(participantCount),
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(width: 4),
-                IconButton(
-                  icon: const Icon(Icons.info_outline, size: 18),
-                  tooltip: context.l10n.eventShareNameHistoryTooltip,
-                  onPressed: () => _showAllPreviousNamesDialog(
-                    context,
-                    shareState.participants,
-                    participantDisplayNames,
-                  ),
-                ),
-              ],
+            Text(
+              context.l10n.eventShareConnectedRefereesTitle(participantCount),
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
             ),
             IconButton(
               icon: const Icon(Icons.refresh, size: 18),
@@ -734,7 +734,15 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
 
               return ListTile(
                 dense: true,
-                onTap: () => _showRefereePreviousNamesDialog(context, participant, displayName),
+                onTap: () => isMe
+                    ? _showRenameRefereeDialog(
+                        context,
+                        targetDeviceId: participant.deviceId,
+                        currentBaseName: currentBaseName,
+                        currentDisplayName: displayName,
+                        isMe: true,
+                      )
+                    : _showRefereePreviousNamesDialog(context, participant, displayName),
                 leading: CircleAvatar(
                   radius: 14,
                   backgroundColor: isItemAdmin ? Colors.green.shade700 : Colors.blue.shade700,
@@ -954,64 +962,116 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
 
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(ctx.l10n.eventShareCloseDeleteTitle),
-        content: Text(
-          ctx.l10n.eventShareCloseDeleteContent,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(ctx.l10n.commonCancel),
+      builder: (ctx) {
+        var isSubmitting = false;
+        return StatefulBuilder(
+          builder: (dialogContext, setDialogState) => PopScope(
+            canPop: !isSubmitting,
+            child: AlertDialog(
+              title: Text(dialogContext.l10n.eventShareCloseDeleteTitle),
+              content: Text(
+                dialogContext.l10n.eventShareCloseDeleteContent,
+              ),
+              actions: [
+                TextButton(
+                  onPressed: isSubmitting ? null : () => Navigator.of(dialogContext).pop(),
+                  child: Text(dialogContext.l10n.commonCancel),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
+                  onPressed: isSubmitting
+                      ? null
+                      : () async {
+                          final messenger = ScaffoldMessenger.of(context);
+                          final snackbarMessage = context.l10n.eventShareClosedDeletedSnackbar;
+                          setDialogState(() => isSubmitting = true);
+                          setState(() => _frozenShareState = ref.read(shareControllerProvider));
+                          final result = await ref.read(shareControllerProvider.notifier).leaveShare(widget.sku);
+                          if (dialogContext.mounted) {
+                            Navigator.of(dialogContext).pop();
+                          }
+                          if (result.success) {
+                            if (context.mounted && Navigator.of(context).canPop()) {
+                              Navigator.of(context).pop();
+                            }
+                            messenger.showSnackBar(
+                              SnackBar(content: Text(snackbarMessage)),
+                            );
+                          } else if (mounted) {
+                            setState(() => _frozenShareState = null);
+                          }
+                        },
+                  child: isSubmitting
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        )
+                      : Text(dialogContext.l10n.eventShareCloseDeleteConfirmButton),
+                ),
+              ],
+            ),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
-            onPressed: () async {
-              Navigator.of(ctx).pop();
-              final result = await ref.read(shareControllerProvider.notifier).leaveShare(widget.sku);
-              if (result.success && context.mounted) {
-                Navigator.of(context).pop();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(context.l10n.eventShareClosedDeletedSnackbar)),
-                );
-              }
-            },
-            child: Text(ctx.l10n.eventShareCloseDeleteConfirmButton),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 
   void _confirmMemberLeave(BuildContext context) {
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(ctx.l10n.eventShareLeaveEventTitle),
-        content: Text(
-          ctx.l10n.eventShareLeaveEventContent,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(ctx.l10n.commonCancel),
+      builder: (ctx) {
+        var isSubmitting = false;
+        return StatefulBuilder(
+          builder: (dialogContext, setDialogState) => PopScope(
+            canPop: !isSubmitting,
+            child: AlertDialog(
+              title: Text(dialogContext.l10n.eventShareLeaveEventTitle),
+              content: Text(
+                dialogContext.l10n.eventShareLeaveEventContent,
+              ),
+              actions: [
+                TextButton(
+                  onPressed: isSubmitting ? null : () => Navigator.of(dialogContext).pop(),
+                  child: Text(dialogContext.l10n.commonCancel),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
+                  onPressed: isSubmitting
+                      ? null
+                      : () async {
+                          final messenger = ScaffoldMessenger.of(context);
+                          final snackbarMessage = context.l10n.eventShareLeftEventSnackbar;
+                          setDialogState(() => isSubmitting = true);
+                          setState(() => _frozenShareState = ref.read(shareControllerProvider));
+                          final result = await ref.read(shareControllerProvider.notifier).leaveShare(widget.sku);
+                          if (dialogContext.mounted) {
+                            Navigator.of(dialogContext).pop();
+                          }
+                          if (result.success) {
+                            if (context.mounted && Navigator.of(context).canPop()) {
+                              Navigator.of(context).pop();
+                            }
+                            messenger.showSnackBar(
+                              SnackBar(content: Text(snackbarMessage)),
+                            );
+                          } else if (mounted) {
+                            setState(() => _frozenShareState = null);
+                          }
+                        },
+                  child: isSubmitting
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        )
+                      : Text(dialogContext.l10n.eventShareLeaveEventConfirmButton),
+                ),
+              ],
+            ),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
-            onPressed: () async {
-              Navigator.of(ctx).pop();
-              final result = await ref.read(shareControllerProvider.notifier).leaveShare(widget.sku);
-              if (result.success && context.mounted) {
-                Navigator.of(context).pop();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(context.l10n.eventShareLeftEventSnackbar)),
-                );
-              }
-            },
-            child: Text(ctx.l10n.eventShareLeaveEventConfirmButton),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -1100,128 +1160,6 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
                     ),
                   ],
               ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: Text(dialogContext.l10n.commonClose),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  void _showAllPreviousNamesDialog(
-    BuildContext context,
-    List<ShareParticipantModel> participants,
-    Map<String, String> participantDisplayNames,
-  ) {
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) {
-        final anyWithPrevious = participants.any((p) => p.previousNames.isNotEmpty);
-        return AlertDialog(
-          title: Row(
-            children: [
-              const Icon(Icons.history, size: 22),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  dialogContext.l10n.eventShareAllNameHistoryDialogTitle,
-                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-                ),
-              ),
-            ],
-          ),
-          content: SizedBox(
-            width: double.maxFinite,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (!anyWithPrevious)
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.info_outline, size: 16, color: Colors.grey),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              dialogContext.l10n.eventShareNoPreviousNamesForAny,
-                              style: const TextStyle(fontSize: 13, color: Colors.grey),
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                  else
-                    for (int i = 0; i < participants.length; i++) ...[
-                      if (i > 0) const Divider(height: 16),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  resolveRefereeName(
-                                    deviceId: participants[i].deviceId,
-                                    fallbackName: participants[i].refereeName,
-                                    refereeNames: participantDisplayNames,
-                                  ),
-                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              if (participants[i].role == ShareRole.admin) ...[
-                                const SizedBox(width: 6),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                                  decoration: BoxDecoration(
-                                    color: Colors.green.withValues(alpha: 0.2),
-                                    borderRadius: BorderRadius.circular(4),
-                                  ),
-                                  child: Text(
-                                    dialogContext.l10n.eventShareBadgeAdmin,
-                                    style: const TextStyle(fontSize: 9, color: Colors.green, fontWeight: FontWeight.bold),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          if (participants[i].previousNames.isEmpty)
-                            Text(
-                              dialogContext.l10n.eventShareNoPreviousNamesShort,
-                              style: const TextStyle(fontSize: 12, color: Colors.grey, fontStyle: FontStyle.italic),
-                            )
-                          else
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 4,
-                              children: participants[i].previousNames.map((name) {
-                                return Chip(
-                                  visualDensity: VisualDensity.compact,
-                                  padding: EdgeInsets.zero,
-                                  labelPadding: const EdgeInsets.symmetric(horizontal: 6),
-                                  label: Text(name, style: const TextStyle(fontSize: 11)),
-                                );
-                              }).toList(),
-                            ),
-                        ],
-                      ),
-                    ],
-                ],
-              ),
             ),
           ),
           actions: [
