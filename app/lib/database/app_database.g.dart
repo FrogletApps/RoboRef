@@ -1787,6 +1787,14 @@ class $IncidentNotesTable extends IncidentNotes
       type: DriftSqlType.string,
       requiredDuringInsert: false,
       defaultValue: const Constant('[]'));
+  static const VerificationMeta _photoIdsJsonMeta =
+      const VerificationMeta('photoIdsJson');
+  @override
+  late final GeneratedColumn<String> photoIdsJson = GeneratedColumn<String>(
+      'photo_ids_json', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('[]'));
   static const VerificationMeta _isDeletedMeta =
       const VerificationMeta('isDeleted');
   @override
@@ -1829,6 +1837,7 @@ class $IncidentNotesTable extends IncidentNotes
         createdAt,
         updatedAt,
         editHistoryJson,
+        photoIdsJson,
         isDeleted,
         version,
         isSynced
@@ -1918,6 +1927,12 @@ class $IncidentNotesTable extends IncidentNotes
           editHistoryJson.isAcceptableOrUnknown(
               data['edit_history_json']!, _editHistoryJsonMeta));
     }
+    if (data.containsKey('photo_ids_json')) {
+      context.handle(
+          _photoIdsJsonMeta,
+          photoIdsJson.isAcceptableOrUnknown(
+              data['photo_ids_json']!, _photoIdsJsonMeta));
+    }
     if (data.containsKey('is_deleted')) {
       context.handle(_isDeletedMeta,
           isDeleted.isAcceptableOrUnknown(data['is_deleted']!, _isDeletedMeta));
@@ -1963,6 +1978,8 @@ class $IncidentNotesTable extends IncidentNotes
           .read(DriftSqlType.int, data['${effectivePrefix}updated_at'])!,
       editHistoryJson: attachedDatabase.typeMapping.read(
           DriftSqlType.string, data['${effectivePrefix}edit_history_json'])!,
+      photoIdsJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}photo_ids_json'])!,
       isDeleted: attachedDatabase.typeMapping
           .read(DriftSqlType.bool, data['${effectivePrefix}is_deleted'])!,
       version: attachedDatabase.typeMapping
@@ -1991,6 +2008,7 @@ class IncidentNote extends DataClass implements Insertable<IncidentNote> {
   final int createdAt;
   final int updatedAt;
   final String editHistoryJson;
+  final String photoIdsJson;
   final bool isDeleted;
   final int version;
   final bool isSynced;
@@ -2007,6 +2025,7 @@ class IncidentNote extends DataClass implements Insertable<IncidentNote> {
       required this.createdAt,
       required this.updatedAt,
       required this.editHistoryJson,
+      required this.photoIdsJson,
       required this.isDeleted,
       required this.version,
       required this.isSynced});
@@ -2027,6 +2046,7 @@ class IncidentNote extends DataClass implements Insertable<IncidentNote> {
     map['created_at'] = Variable<int>(createdAt);
     map['updated_at'] = Variable<int>(updatedAt);
     map['edit_history_json'] = Variable<String>(editHistoryJson);
+    map['photo_ids_json'] = Variable<String>(photoIdsJson);
     map['is_deleted'] = Variable<bool>(isDeleted);
     map['version'] = Variable<int>(version);
     map['is_synced'] = Variable<bool>(isSynced);
@@ -2049,6 +2069,7 @@ class IncidentNote extends DataClass implements Insertable<IncidentNote> {
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
       editHistoryJson: Value(editHistoryJson),
+      photoIdsJson: Value(photoIdsJson),
       isDeleted: Value(isDeleted),
       version: Value(version),
       isSynced: Value(isSynced),
@@ -2071,6 +2092,7 @@ class IncidentNote extends DataClass implements Insertable<IncidentNote> {
       createdAt: serializer.fromJson<int>(json['createdAt']),
       updatedAt: serializer.fromJson<int>(json['updatedAt']),
       editHistoryJson: serializer.fromJson<String>(json['editHistoryJson']),
+      photoIdsJson: serializer.fromJson<String>(json['photoIdsJson']),
       isDeleted: serializer.fromJson<bool>(json['isDeleted']),
       version: serializer.fromJson<int>(json['version']),
       isSynced: serializer.fromJson<bool>(json['isSynced']),
@@ -2092,6 +2114,7 @@ class IncidentNote extends DataClass implements Insertable<IncidentNote> {
       'createdAt': serializer.toJson<int>(createdAt),
       'updatedAt': serializer.toJson<int>(updatedAt),
       'editHistoryJson': serializer.toJson<String>(editHistoryJson),
+      'photoIdsJson': serializer.toJson<String>(photoIdsJson),
       'isDeleted': serializer.toJson<bool>(isDeleted),
       'version': serializer.toJson<int>(version),
       'isSynced': serializer.toJson<bool>(isSynced),
@@ -2111,6 +2134,7 @@ class IncidentNote extends DataClass implements Insertable<IncidentNote> {
           int? createdAt,
           int? updatedAt,
           String? editHistoryJson,
+          String? photoIdsJson,
           bool? isDeleted,
           int? version,
           bool? isSynced}) =>
@@ -2127,6 +2151,7 @@ class IncidentNote extends DataClass implements Insertable<IncidentNote> {
         createdAt: createdAt ?? this.createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
         editHistoryJson: editHistoryJson ?? this.editHistoryJson,
+        photoIdsJson: photoIdsJson ?? this.photoIdsJson,
         isDeleted: isDeleted ?? this.isDeleted,
         version: version ?? this.version,
         isSynced: isSynced ?? this.isSynced,
@@ -2151,6 +2176,9 @@ class IncidentNote extends DataClass implements Insertable<IncidentNote> {
       editHistoryJson: data.editHistoryJson.present
           ? data.editHistoryJson.value
           : this.editHistoryJson,
+      photoIdsJson: data.photoIdsJson.present
+          ? data.photoIdsJson.value
+          : this.photoIdsJson,
       isDeleted: data.isDeleted.present ? data.isDeleted.value : this.isDeleted,
       version: data.version.present ? data.version.value : this.version,
       isSynced: data.isSynced.present ? data.isSynced.value : this.isSynced,
@@ -2172,6 +2200,7 @@ class IncidentNote extends DataClass implements Insertable<IncidentNote> {
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('editHistoryJson: $editHistoryJson, ')
+          ..write('photoIdsJson: $photoIdsJson, ')
           ..write('isDeleted: $isDeleted, ')
           ..write('version: $version, ')
           ..write('isSynced: $isSynced')
@@ -2193,6 +2222,7 @@ class IncidentNote extends DataClass implements Insertable<IncidentNote> {
       createdAt,
       updatedAt,
       editHistoryJson,
+      photoIdsJson,
       isDeleted,
       version,
       isSynced);
@@ -2212,6 +2242,7 @@ class IncidentNote extends DataClass implements Insertable<IncidentNote> {
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
           other.editHistoryJson == this.editHistoryJson &&
+          other.photoIdsJson == this.photoIdsJson &&
           other.isDeleted == this.isDeleted &&
           other.version == this.version &&
           other.isSynced == this.isSynced);
@@ -2230,6 +2261,7 @@ class IncidentNotesCompanion extends UpdateCompanion<IncidentNote> {
   final Value<int> createdAt;
   final Value<int> updatedAt;
   final Value<String> editHistoryJson;
+  final Value<String> photoIdsJson;
   final Value<bool> isDeleted;
   final Value<int> version;
   final Value<bool> isSynced;
@@ -2247,6 +2279,7 @@ class IncidentNotesCompanion extends UpdateCompanion<IncidentNote> {
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.editHistoryJson = const Value.absent(),
+    this.photoIdsJson = const Value.absent(),
     this.isDeleted = const Value.absent(),
     this.version = const Value.absent(),
     this.isSynced = const Value.absent(),
@@ -2265,6 +2298,7 @@ class IncidentNotesCompanion extends UpdateCompanion<IncidentNote> {
     required int createdAt,
     required int updatedAt,
     this.editHistoryJson = const Value.absent(),
+    this.photoIdsJson = const Value.absent(),
     this.isDeleted = const Value.absent(),
     this.version = const Value.absent(),
     this.isSynced = const Value.absent(),
@@ -2292,6 +2326,7 @@ class IncidentNotesCompanion extends UpdateCompanion<IncidentNote> {
     Expression<int>? createdAt,
     Expression<int>? updatedAt,
     Expression<String>? editHistoryJson,
+    Expression<String>? photoIdsJson,
     Expression<bool>? isDeleted,
     Expression<int>? version,
     Expression<bool>? isSynced,
@@ -2310,6 +2345,7 @@ class IncidentNotesCompanion extends UpdateCompanion<IncidentNote> {
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (editHistoryJson != null) 'edit_history_json': editHistoryJson,
+      if (photoIdsJson != null) 'photo_ids_json': photoIdsJson,
       if (isDeleted != null) 'is_deleted': isDeleted,
       if (version != null) 'version': version,
       if (isSynced != null) 'is_synced': isSynced,
@@ -2330,6 +2366,7 @@ class IncidentNotesCompanion extends UpdateCompanion<IncidentNote> {
       Value<int>? createdAt,
       Value<int>? updatedAt,
       Value<String>? editHistoryJson,
+      Value<String>? photoIdsJson,
       Value<bool>? isDeleted,
       Value<int>? version,
       Value<bool>? isSynced,
@@ -2347,6 +2384,7 @@ class IncidentNotesCompanion extends UpdateCompanion<IncidentNote> {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       editHistoryJson: editHistoryJson ?? this.editHistoryJson,
+      photoIdsJson: photoIdsJson ?? this.photoIdsJson,
       isDeleted: isDeleted ?? this.isDeleted,
       version: version ?? this.version,
       isSynced: isSynced ?? this.isSynced,
@@ -2393,6 +2431,9 @@ class IncidentNotesCompanion extends UpdateCompanion<IncidentNote> {
     if (editHistoryJson.present) {
       map['edit_history_json'] = Variable<String>(editHistoryJson.value);
     }
+    if (photoIdsJson.present) {
+      map['photo_ids_json'] = Variable<String>(photoIdsJson.value);
+    }
     if (isDeleted.present) {
       map['is_deleted'] = Variable<bool>(isDeleted.value);
     }
@@ -2423,6 +2464,7 @@ class IncidentNotesCompanion extends UpdateCompanion<IncidentNote> {
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('editHistoryJson: $editHistoryJson, ')
+          ..write('photoIdsJson: $photoIdsJson, ')
           ..write('isDeleted: $isDeleted, ')
           ..write('version: $version, ')
           ..write('isSynced: $isSynced, ')
@@ -2766,6 +2808,522 @@ class RefereeNamesCompanion extends UpdateCompanion<RefereeName> {
   }
 }
 
+class $NotePhotosTable extends NotePhotos
+    with TableInfo<$NotePhotosTable, NotePhoto> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $NotePhotosTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _noteIdMeta = const VerificationMeta('noteId');
+  @override
+  late final GeneratedColumn<String> noteId = GeneratedColumn<String>(
+      'note_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _skuMeta = const VerificationMeta('sku');
+  @override
+  late final GeneratedColumn<String> sku = GeneratedColumn<String>(
+      'sku', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _mimeTypeMeta =
+      const VerificationMeta('mimeType');
+  @override
+  late final GeneratedColumn<String> mimeType = GeneratedColumn<String>(
+      'mime_type', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('image/jpeg'));
+  static const VerificationMeta _bytesMeta = const VerificationMeta('bytes');
+  @override
+  late final GeneratedColumn<Uint8List> bytes = GeneratedColumn<Uint8List>(
+      'bytes', aliasedName, true,
+      type: DriftSqlType.blob, requiredDuringInsert: false);
+  static const VerificationMeta _sizeBytesMeta =
+      const VerificationMeta('sizeBytes');
+  @override
+  late final GeneratedColumn<int> sizeBytes = GeneratedColumn<int>(
+      'size_bytes', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+      'created_at', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _isDeletedMeta =
+      const VerificationMeta('isDeleted');
+  @override
+  late final GeneratedColumn<bool> isDeleted = GeneratedColumn<bool>(
+      'is_deleted', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("is_deleted" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _isSyncedMeta =
+      const VerificationMeta('isSynced');
+  @override
+  late final GeneratedColumn<bool> isSynced = GeneratedColumn<bool>(
+      'is_synced', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("is_synced" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _serverExpiredMeta =
+      const VerificationMeta('serverExpired');
+  @override
+  late final GeneratedColumn<bool> serverExpired = GeneratedColumn<bool>(
+      'server_expired', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("server_expired" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        noteId,
+        sku,
+        mimeType,
+        bytes,
+        sizeBytes,
+        createdAt,
+        isDeleted,
+        isSynced,
+        serverExpired
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'note_photos';
+  @override
+  VerificationContext validateIntegrity(Insertable<NotePhoto> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('note_id')) {
+      context.handle(_noteIdMeta,
+          noteId.isAcceptableOrUnknown(data['note_id']!, _noteIdMeta));
+    } else if (isInserting) {
+      context.missing(_noteIdMeta);
+    }
+    if (data.containsKey('sku')) {
+      context.handle(
+          _skuMeta, sku.isAcceptableOrUnknown(data['sku']!, _skuMeta));
+    } else if (isInserting) {
+      context.missing(_skuMeta);
+    }
+    if (data.containsKey('mime_type')) {
+      context.handle(_mimeTypeMeta,
+          mimeType.isAcceptableOrUnknown(data['mime_type']!, _mimeTypeMeta));
+    }
+    if (data.containsKey('bytes')) {
+      context.handle(
+          _bytesMeta, bytes.isAcceptableOrUnknown(data['bytes']!, _bytesMeta));
+    }
+    if (data.containsKey('size_bytes')) {
+      context.handle(_sizeBytesMeta,
+          sizeBytes.isAcceptableOrUnknown(data['size_bytes']!, _sizeBytesMeta));
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('is_deleted')) {
+      context.handle(_isDeletedMeta,
+          isDeleted.isAcceptableOrUnknown(data['is_deleted']!, _isDeletedMeta));
+    }
+    if (data.containsKey('is_synced')) {
+      context.handle(_isSyncedMeta,
+          isSynced.isAcceptableOrUnknown(data['is_synced']!, _isSyncedMeta));
+    }
+    if (data.containsKey('server_expired')) {
+      context.handle(
+          _serverExpiredMeta,
+          serverExpired.isAcceptableOrUnknown(
+              data['server_expired']!, _serverExpiredMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  NotePhoto map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return NotePhoto(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      noteId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}note_id'])!,
+      sku: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}sku'])!,
+      mimeType: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}mime_type'])!,
+      bytes: attachedDatabase.typeMapping
+          .read(DriftSqlType.blob, data['${effectivePrefix}bytes']),
+      sizeBytes: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}size_bytes'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}created_at'])!,
+      isDeleted: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}is_deleted'])!,
+      isSynced: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}is_synced'])!,
+      serverExpired: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}server_expired'])!,
+    );
+  }
+
+  @override
+  $NotePhotosTable createAlias(String alias) {
+    return $NotePhotosTable(attachedDatabase, alias);
+  }
+}
+
+class NotePhoto extends DataClass implements Insertable<NotePhoto> {
+  final String id;
+  final String noteId;
+  final String sku;
+  final String mimeType;
+  final Uint8List? bytes;
+  final int sizeBytes;
+  final int createdAt;
+  final bool isDeleted;
+  final bool isSynced;
+  final bool serverExpired;
+  const NotePhoto(
+      {required this.id,
+      required this.noteId,
+      required this.sku,
+      required this.mimeType,
+      this.bytes,
+      required this.sizeBytes,
+      required this.createdAt,
+      required this.isDeleted,
+      required this.isSynced,
+      required this.serverExpired});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['note_id'] = Variable<String>(noteId);
+    map['sku'] = Variable<String>(sku);
+    map['mime_type'] = Variable<String>(mimeType);
+    if (!nullToAbsent || bytes != null) {
+      map['bytes'] = Variable<Uint8List>(bytes);
+    }
+    map['size_bytes'] = Variable<int>(sizeBytes);
+    map['created_at'] = Variable<int>(createdAt);
+    map['is_deleted'] = Variable<bool>(isDeleted);
+    map['is_synced'] = Variable<bool>(isSynced);
+    map['server_expired'] = Variable<bool>(serverExpired);
+    return map;
+  }
+
+  NotePhotosCompanion toCompanion(bool nullToAbsent) {
+    return NotePhotosCompanion(
+      id: Value(id),
+      noteId: Value(noteId),
+      sku: Value(sku),
+      mimeType: Value(mimeType),
+      bytes:
+          bytes == null && nullToAbsent ? const Value.absent() : Value(bytes),
+      sizeBytes: Value(sizeBytes),
+      createdAt: Value(createdAt),
+      isDeleted: Value(isDeleted),
+      isSynced: Value(isSynced),
+      serverExpired: Value(serverExpired),
+    );
+  }
+
+  factory NotePhoto.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return NotePhoto(
+      id: serializer.fromJson<String>(json['id']),
+      noteId: serializer.fromJson<String>(json['noteId']),
+      sku: serializer.fromJson<String>(json['sku']),
+      mimeType: serializer.fromJson<String>(json['mimeType']),
+      bytes: serializer.fromJson<Uint8List?>(json['bytes']),
+      sizeBytes: serializer.fromJson<int>(json['sizeBytes']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      isDeleted: serializer.fromJson<bool>(json['isDeleted']),
+      isSynced: serializer.fromJson<bool>(json['isSynced']),
+      serverExpired: serializer.fromJson<bool>(json['serverExpired']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'noteId': serializer.toJson<String>(noteId),
+      'sku': serializer.toJson<String>(sku),
+      'mimeType': serializer.toJson<String>(mimeType),
+      'bytes': serializer.toJson<Uint8List?>(bytes),
+      'sizeBytes': serializer.toJson<int>(sizeBytes),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'isDeleted': serializer.toJson<bool>(isDeleted),
+      'isSynced': serializer.toJson<bool>(isSynced),
+      'serverExpired': serializer.toJson<bool>(serverExpired),
+    };
+  }
+
+  NotePhoto copyWith(
+          {String? id,
+          String? noteId,
+          String? sku,
+          String? mimeType,
+          Value<Uint8List?> bytes = const Value.absent(),
+          int? sizeBytes,
+          int? createdAt,
+          bool? isDeleted,
+          bool? isSynced,
+          bool? serverExpired}) =>
+      NotePhoto(
+        id: id ?? this.id,
+        noteId: noteId ?? this.noteId,
+        sku: sku ?? this.sku,
+        mimeType: mimeType ?? this.mimeType,
+        bytes: bytes.present ? bytes.value : this.bytes,
+        sizeBytes: sizeBytes ?? this.sizeBytes,
+        createdAt: createdAt ?? this.createdAt,
+        isDeleted: isDeleted ?? this.isDeleted,
+        isSynced: isSynced ?? this.isSynced,
+        serverExpired: serverExpired ?? this.serverExpired,
+      );
+  NotePhoto copyWithCompanion(NotePhotosCompanion data) {
+    return NotePhoto(
+      id: data.id.present ? data.id.value : this.id,
+      noteId: data.noteId.present ? data.noteId.value : this.noteId,
+      sku: data.sku.present ? data.sku.value : this.sku,
+      mimeType: data.mimeType.present ? data.mimeType.value : this.mimeType,
+      bytes: data.bytes.present ? data.bytes.value : this.bytes,
+      sizeBytes: data.sizeBytes.present ? data.sizeBytes.value : this.sizeBytes,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      isDeleted: data.isDeleted.present ? data.isDeleted.value : this.isDeleted,
+      isSynced: data.isSynced.present ? data.isSynced.value : this.isSynced,
+      serverExpired: data.serverExpired.present
+          ? data.serverExpired.value
+          : this.serverExpired,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NotePhoto(')
+          ..write('id: $id, ')
+          ..write('noteId: $noteId, ')
+          ..write('sku: $sku, ')
+          ..write('mimeType: $mimeType, ')
+          ..write('bytes: $bytes, ')
+          ..write('sizeBytes: $sizeBytes, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('isDeleted: $isDeleted, ')
+          ..write('isSynced: $isSynced, ')
+          ..write('serverExpired: $serverExpired')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+      id,
+      noteId,
+      sku,
+      mimeType,
+      $driftBlobEquality.hash(bytes),
+      sizeBytes,
+      createdAt,
+      isDeleted,
+      isSynced,
+      serverExpired);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is NotePhoto &&
+          other.id == this.id &&
+          other.noteId == this.noteId &&
+          other.sku == this.sku &&
+          other.mimeType == this.mimeType &&
+          $driftBlobEquality.equals(other.bytes, this.bytes) &&
+          other.sizeBytes == this.sizeBytes &&
+          other.createdAt == this.createdAt &&
+          other.isDeleted == this.isDeleted &&
+          other.isSynced == this.isSynced &&
+          other.serverExpired == this.serverExpired);
+}
+
+class NotePhotosCompanion extends UpdateCompanion<NotePhoto> {
+  final Value<String> id;
+  final Value<String> noteId;
+  final Value<String> sku;
+  final Value<String> mimeType;
+  final Value<Uint8List?> bytes;
+  final Value<int> sizeBytes;
+  final Value<int> createdAt;
+  final Value<bool> isDeleted;
+  final Value<bool> isSynced;
+  final Value<bool> serverExpired;
+  final Value<int> rowid;
+  const NotePhotosCompanion({
+    this.id = const Value.absent(),
+    this.noteId = const Value.absent(),
+    this.sku = const Value.absent(),
+    this.mimeType = const Value.absent(),
+    this.bytes = const Value.absent(),
+    this.sizeBytes = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.isDeleted = const Value.absent(),
+    this.isSynced = const Value.absent(),
+    this.serverExpired = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  NotePhotosCompanion.insert({
+    required String id,
+    required String noteId,
+    required String sku,
+    this.mimeType = const Value.absent(),
+    this.bytes = const Value.absent(),
+    this.sizeBytes = const Value.absent(),
+    required int createdAt,
+    this.isDeleted = const Value.absent(),
+    this.isSynced = const Value.absent(),
+    this.serverExpired = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        noteId = Value(noteId),
+        sku = Value(sku),
+        createdAt = Value(createdAt);
+  static Insertable<NotePhoto> custom({
+    Expression<String>? id,
+    Expression<String>? noteId,
+    Expression<String>? sku,
+    Expression<String>? mimeType,
+    Expression<Uint8List>? bytes,
+    Expression<int>? sizeBytes,
+    Expression<int>? createdAt,
+    Expression<bool>? isDeleted,
+    Expression<bool>? isSynced,
+    Expression<bool>? serverExpired,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (noteId != null) 'note_id': noteId,
+      if (sku != null) 'sku': sku,
+      if (mimeType != null) 'mime_type': mimeType,
+      if (bytes != null) 'bytes': bytes,
+      if (sizeBytes != null) 'size_bytes': sizeBytes,
+      if (createdAt != null) 'created_at': createdAt,
+      if (isDeleted != null) 'is_deleted': isDeleted,
+      if (isSynced != null) 'is_synced': isSynced,
+      if (serverExpired != null) 'server_expired': serverExpired,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  NotePhotosCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? noteId,
+      Value<String>? sku,
+      Value<String>? mimeType,
+      Value<Uint8List?>? bytes,
+      Value<int>? sizeBytes,
+      Value<int>? createdAt,
+      Value<bool>? isDeleted,
+      Value<bool>? isSynced,
+      Value<bool>? serverExpired,
+      Value<int>? rowid}) {
+    return NotePhotosCompanion(
+      id: id ?? this.id,
+      noteId: noteId ?? this.noteId,
+      sku: sku ?? this.sku,
+      mimeType: mimeType ?? this.mimeType,
+      bytes: bytes ?? this.bytes,
+      sizeBytes: sizeBytes ?? this.sizeBytes,
+      createdAt: createdAt ?? this.createdAt,
+      isDeleted: isDeleted ?? this.isDeleted,
+      isSynced: isSynced ?? this.isSynced,
+      serverExpired: serverExpired ?? this.serverExpired,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (noteId.present) {
+      map['note_id'] = Variable<String>(noteId.value);
+    }
+    if (sku.present) {
+      map['sku'] = Variable<String>(sku.value);
+    }
+    if (mimeType.present) {
+      map['mime_type'] = Variable<String>(mimeType.value);
+    }
+    if (bytes.present) {
+      map['bytes'] = Variable<Uint8List>(bytes.value);
+    }
+    if (sizeBytes.present) {
+      map['size_bytes'] = Variable<int>(sizeBytes.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (isDeleted.present) {
+      map['is_deleted'] = Variable<bool>(isDeleted.value);
+    }
+    if (isSynced.present) {
+      map['is_synced'] = Variable<bool>(isSynced.value);
+    }
+    if (serverExpired.present) {
+      map['server_expired'] = Variable<bool>(serverExpired.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NotePhotosCompanion(')
+          ..write('id: $id, ')
+          ..write('noteId: $noteId, ')
+          ..write('sku: $sku, ')
+          ..write('mimeType: $mimeType, ')
+          ..write('bytes: $bytes, ')
+          ..write('sizeBytes: $sizeBytes, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('isDeleted: $isDeleted, ')
+          ..write('isSynced: $isSynced, ')
+          ..write('serverExpired: $serverExpired, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -2774,12 +3332,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $MatchesTable matches = $MatchesTable(this);
   late final $IncidentNotesTable incidentNotes = $IncidentNotesTable(this);
   late final $RefereeNamesTable refereeNames = $RefereeNamesTable(this);
+  late final $NotePhotosTable notePhotos = $NotePhotosTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
   List<DatabaseSchemaEntity> get allSchemaEntities =>
-      [events, teams, matches, incidentNotes, refereeNames];
+      [events, teams, matches, incidentNotes, refereeNames, notePhotos];
 }
 
 typedef $$EventsTableCreateCompanionBuilder = EventsCompanion Function({
@@ -3594,6 +4153,7 @@ typedef $$IncidentNotesTableCreateCompanionBuilder = IncidentNotesCompanion
   required int createdAt,
   required int updatedAt,
   Value<String> editHistoryJson,
+  Value<String> photoIdsJson,
   Value<bool> isDeleted,
   Value<int> version,
   Value<bool> isSynced,
@@ -3613,6 +4173,7 @@ typedef $$IncidentNotesTableUpdateCompanionBuilder = IncidentNotesCompanion
   Value<int> createdAt,
   Value<int> updatedAt,
   Value<String> editHistoryJson,
+  Value<String> photoIdsJson,
   Value<bool> isDeleted,
   Value<int> version,
   Value<bool> isSynced,
@@ -3664,6 +4225,9 @@ class $$IncidentNotesTableFilterComposer
   ColumnFilters<String> get editHistoryJson => $composableBuilder(
       column: $table.editHistoryJson,
       builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get photoIdsJson => $composableBuilder(
+      column: $table.photoIdsJson, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<bool> get isDeleted => $composableBuilder(
       column: $table.isDeleted, builder: (column) => ColumnFilters(column));
@@ -3722,6 +4286,10 @@ class $$IncidentNotesTableOrderingComposer
       column: $table.editHistoryJson,
       builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get photoIdsJson => $composableBuilder(
+      column: $table.photoIdsJson,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<bool> get isDeleted => $composableBuilder(
       column: $table.isDeleted, builder: (column) => ColumnOrderings(column));
 
@@ -3777,6 +4345,9 @@ class $$IncidentNotesTableAnnotationComposer
   GeneratedColumn<String> get editHistoryJson => $composableBuilder(
       column: $table.editHistoryJson, builder: (column) => column);
 
+  GeneratedColumn<String> get photoIdsJson => $composableBuilder(
+      column: $table.photoIdsJson, builder: (column) => column);
+
   GeneratedColumn<bool> get isDeleted =>
       $composableBuilder(column: $table.isDeleted, builder: (column) => column);
 
@@ -3825,6 +4396,7 @@ class $$IncidentNotesTableTableManager extends RootTableManager<
             Value<int> createdAt = const Value.absent(),
             Value<int> updatedAt = const Value.absent(),
             Value<String> editHistoryJson = const Value.absent(),
+            Value<String> photoIdsJson = const Value.absent(),
             Value<bool> isDeleted = const Value.absent(),
             Value<int> version = const Value.absent(),
             Value<bool> isSynced = const Value.absent(),
@@ -3843,6 +4415,7 @@ class $$IncidentNotesTableTableManager extends RootTableManager<
             createdAt: createdAt,
             updatedAt: updatedAt,
             editHistoryJson: editHistoryJson,
+            photoIdsJson: photoIdsJson,
             isDeleted: isDeleted,
             version: version,
             isSynced: isSynced,
@@ -3861,6 +4434,7 @@ class $$IncidentNotesTableTableManager extends RootTableManager<
             required int createdAt,
             required int updatedAt,
             Value<String> editHistoryJson = const Value.absent(),
+            Value<String> photoIdsJson = const Value.absent(),
             Value<bool> isDeleted = const Value.absent(),
             Value<int> version = const Value.absent(),
             Value<bool> isSynced = const Value.absent(),
@@ -3879,6 +4453,7 @@ class $$IncidentNotesTableTableManager extends RootTableManager<
             createdAt: createdAt,
             updatedAt: updatedAt,
             editHistoryJson: editHistoryJson,
+            photoIdsJson: photoIdsJson,
             isDeleted: isDeleted,
             version: version,
             isSynced: isSynced,
@@ -4089,6 +4664,251 @@ typedef $$RefereeNamesTableProcessedTableManager = ProcessedTableManager<
     ),
     RefereeName,
     PrefetchHooks Function()>;
+typedef $$NotePhotosTableCreateCompanionBuilder = NotePhotosCompanion Function({
+  required String id,
+  required String noteId,
+  required String sku,
+  Value<String> mimeType,
+  Value<Uint8List?> bytes,
+  Value<int> sizeBytes,
+  required int createdAt,
+  Value<bool> isDeleted,
+  Value<bool> isSynced,
+  Value<bool> serverExpired,
+  Value<int> rowid,
+});
+typedef $$NotePhotosTableUpdateCompanionBuilder = NotePhotosCompanion Function({
+  Value<String> id,
+  Value<String> noteId,
+  Value<String> sku,
+  Value<String> mimeType,
+  Value<Uint8List?> bytes,
+  Value<int> sizeBytes,
+  Value<int> createdAt,
+  Value<bool> isDeleted,
+  Value<bool> isSynced,
+  Value<bool> serverExpired,
+  Value<int> rowid,
+});
+
+class $$NotePhotosTableFilterComposer
+    extends Composer<_$AppDatabase, $NotePhotosTable> {
+  $$NotePhotosTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get noteId => $composableBuilder(
+      column: $table.noteId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get sku => $composableBuilder(
+      column: $table.sku, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get mimeType => $composableBuilder(
+      column: $table.mimeType, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<Uint8List> get bytes => $composableBuilder(
+      column: $table.bytes, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get sizeBytes => $composableBuilder(
+      column: $table.sizeBytes, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get isDeleted => $composableBuilder(
+      column: $table.isDeleted, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get isSynced => $composableBuilder(
+      column: $table.isSynced, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get serverExpired => $composableBuilder(
+      column: $table.serverExpired, builder: (column) => ColumnFilters(column));
+}
+
+class $$NotePhotosTableOrderingComposer
+    extends Composer<_$AppDatabase, $NotePhotosTable> {
+  $$NotePhotosTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get noteId => $composableBuilder(
+      column: $table.noteId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get sku => $composableBuilder(
+      column: $table.sku, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get mimeType => $composableBuilder(
+      column: $table.mimeType, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<Uint8List> get bytes => $composableBuilder(
+      column: $table.bytes, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get sizeBytes => $composableBuilder(
+      column: $table.sizeBytes, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get isDeleted => $composableBuilder(
+      column: $table.isDeleted, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get isSynced => $composableBuilder(
+      column: $table.isSynced, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get serverExpired => $composableBuilder(
+      column: $table.serverExpired,
+      builder: (column) => ColumnOrderings(column));
+}
+
+class $$NotePhotosTableAnnotationComposer
+    extends Composer<_$AppDatabase, $NotePhotosTable> {
+  $$NotePhotosTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get noteId =>
+      $composableBuilder(column: $table.noteId, builder: (column) => column);
+
+  GeneratedColumn<String> get sku =>
+      $composableBuilder(column: $table.sku, builder: (column) => column);
+
+  GeneratedColumn<String> get mimeType =>
+      $composableBuilder(column: $table.mimeType, builder: (column) => column);
+
+  GeneratedColumn<Uint8List> get bytes =>
+      $composableBuilder(column: $table.bytes, builder: (column) => column);
+
+  GeneratedColumn<int> get sizeBytes =>
+      $composableBuilder(column: $table.sizeBytes, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get isDeleted =>
+      $composableBuilder(column: $table.isDeleted, builder: (column) => column);
+
+  GeneratedColumn<bool> get isSynced =>
+      $composableBuilder(column: $table.isSynced, builder: (column) => column);
+
+  GeneratedColumn<bool> get serverExpired => $composableBuilder(
+      column: $table.serverExpired, builder: (column) => column);
+}
+
+class $$NotePhotosTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $NotePhotosTable,
+    NotePhoto,
+    $$NotePhotosTableFilterComposer,
+    $$NotePhotosTableOrderingComposer,
+    $$NotePhotosTableAnnotationComposer,
+    $$NotePhotosTableCreateCompanionBuilder,
+    $$NotePhotosTableUpdateCompanionBuilder,
+    (NotePhoto, BaseReferences<_$AppDatabase, $NotePhotosTable, NotePhoto>),
+    NotePhoto,
+    PrefetchHooks Function()> {
+  $$NotePhotosTableTableManager(_$AppDatabase db, $NotePhotosTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$NotePhotosTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$NotePhotosTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$NotePhotosTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> noteId = const Value.absent(),
+            Value<String> sku = const Value.absent(),
+            Value<String> mimeType = const Value.absent(),
+            Value<Uint8List?> bytes = const Value.absent(),
+            Value<int> sizeBytes = const Value.absent(),
+            Value<int> createdAt = const Value.absent(),
+            Value<bool> isDeleted = const Value.absent(),
+            Value<bool> isSynced = const Value.absent(),
+            Value<bool> serverExpired = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              NotePhotosCompanion(
+            id: id,
+            noteId: noteId,
+            sku: sku,
+            mimeType: mimeType,
+            bytes: bytes,
+            sizeBytes: sizeBytes,
+            createdAt: createdAt,
+            isDeleted: isDeleted,
+            isSynced: isSynced,
+            serverExpired: serverExpired,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String noteId,
+            required String sku,
+            Value<String> mimeType = const Value.absent(),
+            Value<Uint8List?> bytes = const Value.absent(),
+            Value<int> sizeBytes = const Value.absent(),
+            required int createdAt,
+            Value<bool> isDeleted = const Value.absent(),
+            Value<bool> isSynced = const Value.absent(),
+            Value<bool> serverExpired = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              NotePhotosCompanion.insert(
+            id: id,
+            noteId: noteId,
+            sku: sku,
+            mimeType: mimeType,
+            bytes: bytes,
+            sizeBytes: sizeBytes,
+            createdAt: createdAt,
+            isDeleted: isDeleted,
+            isSynced: isSynced,
+            serverExpired: serverExpired,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$NotePhotosTable, NotePhoto>(table),
+                    BaseReferences<_$AppDatabase, $NotePhotosTable, NotePhoto>(
+                        db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$NotePhotosTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $NotePhotosTable,
+    NotePhoto,
+    $$NotePhotosTableFilterComposer,
+    $$NotePhotosTableOrderingComposer,
+    $$NotePhotosTableAnnotationComposer,
+    $$NotePhotosTableCreateCompanionBuilder,
+    $$NotePhotosTableUpdateCompanionBuilder,
+    (NotePhoto, BaseReferences<_$AppDatabase, $NotePhotosTable, NotePhoto>),
+    NotePhoto,
+    PrefetchHooks Function()>;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -4103,4 +4923,6 @@ class $AppDatabaseManager {
       $$IncidentNotesTableTableManager(_db, _db.incidentNotes);
   $$RefereeNamesTableTableManager get refereeNames =>
       $$RefereeNamesTableTableManager(_db, _db.refereeNames);
+  $$NotePhotosTableTableManager get notePhotos =>
+      $$NotePhotosTableTableManager(_db, _db.notePhotos);
 }

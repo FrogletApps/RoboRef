@@ -4,12 +4,14 @@ import 'tables/events_table.dart';
 import 'tables/teams_table.dart';
 import 'tables/matches_table.dart';
 import 'tables/incident_notes_table.dart';
+import 'tables/note_photos_table.dart';
 import 'tables/referee_names_table.dart';
 import 'connection/connection.dart' as impl;
 import '../core/utils/sku_utils.dart';
 import '../core/utils/team_utils.dart';
 import '../core/utils/match_utils.dart';
 import '../features/incidents/models/note_edit_entry.dart';
+import '../features/incidents/services/photo_constants.dart';
 
 part 'app_database.g.dart';
 
@@ -21,7 +23,7 @@ typedef RefereeNameObservation = ({
   int? joinedAt,
 });
 
-@DriftDatabase(tables: [Events, Teams, Matches, IncidentNotes, RefereeNames])
+@DriftDatabase(tables: [Events, Teams, Matches, IncidentNotes, RefereeNames, NotePhotos])
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(impl.connect());
 
@@ -34,7 +36,7 @@ class AppDatabase extends _$AppDatabase {
         );
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   Future<Set<String>> _getTableColumns(String tableName) async {
     final rows = await customSelect('PRAGMA table_info("$tableName")').get();
@@ -84,6 +86,17 @@ class AppDatabase extends _$AppDatabase {
       await customStatement(
         'UPDATE "${incidentNotes.actualTableName}" SET "edit_history_json" = \'[]\' WHERE "edit_history_json" IS NULL',
       );
+      if (!noteCols.contains('photo_ids_json')) {
+        await m.addColumn(incidentNotes, incidentNotes.photoIdsJson);
+      }
+      await customStatement(
+        'UPDATE "${incidentNotes.actualTableName}" SET "photo_ids_json" = \'[]\' WHERE "photo_ids_json" IS NULL',
+      );
+    }
+
+    final photoCols = await _getTableColumns(notePhotos.actualTableName);
+    if (photoCols.isEmpty) {
+      await m.createTable(notePhotos);
     }
 
     final refereeNameCols = await _getTableColumns(refereeNames.actualTableName);
@@ -173,7 +186,7 @@ class AppDatabase extends _$AppDatabase {
           await m.createAll();
         },
         onUpgrade: (m, from, to) async {
-          if (from < 6) {
+          if (from < 7) {
             await _migrateAndRepairSchema(m);
           }
         },
@@ -479,6 +492,157 @@ class AppDatabase extends _$AppDatabase {
     return row?.read(maxVer) ?? 0;
   }
 
+  // --- Note Photos DAO Methods ---
+
+  Stream<List<NotePhoto>> watchPhotosForNote(String noteId) {
+    return (select(notePhotos)
+          ..where((tbl) => tbl.noteId.equals(noteId) & tbl.isDeleted.equals(false))
+          ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]))
+        .watch();
+  }
+
+  Future<List<NotePhoto>> getPhotosForNote(String noteId) {
+    return (select(notePhotos)
+          ..where((tbl) => tbl.noteId.equals(noteId) & tbl.isDeleted.equals(false))
+          ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]))
+        .get();
+  }
+
+  Future<List<NotePhoto>> getUnsyncedPhotosForSku(String sku) {
+    return (select(notePhotos)
+          ..where((tbl) => tbl.sku.equals(sku) & tbl.isSynced.equals(false))
+          ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]))
+        .get();
+  }
+
+  Future<List<NotePhoto>> getPendingDownloadPhotosForSku(String sku) {
+    return (select(notePhotos)
+          ..where((tbl) =>
+              tbl.sku.equals(sku) &
+              tbl.isDeleted.equals(false) &
+              tbl.serverExpired.equals(false) &
+              tbl.bytes.isNull())
+          ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]))
+        .get();
+  }
+
+  Future<void> insertLocalPhotos(List<NotePhotosCompanion> entries) async {
+    if (entries.isEmpty) return;
+    await batch((b) {
+      b.insertAllOnConflictUpdate(notePhotos, entries);
+    });
+  }
+
+  Future<void> markPhotoSynced(String id) async {
+    await (update(notePhotos)..where((tbl) => tbl.id.equals(id))).write(
+      const NotePhotosCompanion(isSynced: Value(true)),
+    );
+  }
+
+  Future<void> markPhotosDeletedLocally(List<String> ids) async {
+    if (ids.isEmpty) return;
+    await (update(notePhotos)..where((tbl) => tbl.id.isIn(ids))).write(
+      const NotePhotosCompanion(
+        isDeleted: Value(true),
+        isSynced: Value(false),
+        bytes: Value(null),
+      ),
+    );
+  }
+
+  Future<void> markPhotosDeletedForNote(String noteId) async {
+    await (update(notePhotos)..where((tbl) => tbl.noteId.equals(noteId))).write(
+      const NotePhotosCompanion(
+        isDeleted: Value(true),
+        isSynced: Value(false),
+        bytes: Value(null),
+      ),
+    );
+  }
+
+  Future<void> saveDownloadedPhotoBytes({
+    required String id,
+    required Uint8List bytes,
+    String mimeType = 'image/jpeg',
+  }) async {
+    await (update(notePhotos)..where((tbl) => tbl.id.equals(id))).write(
+      NotePhotosCompanion(
+        bytes: Value(bytes),
+        sizeBytes: Value(bytes.lengthInBytes),
+        mimeType: Value(mimeType),
+        isSynced: const Value(true),
+        serverExpired: const Value(false),
+      ),
+    );
+  }
+
+  Future<void> markPhotoServerExpired(String id) async {
+    await (update(notePhotos)..where((tbl) => tbl.id.equals(id))).write(
+      const NotePhotosCompanion(
+        serverExpired: Value(true),
+        isSynced: Value(true),
+      ),
+    );
+  }
+
+  Future<void> reconcileRemoteNotePhotos({
+    required String noteId,
+    required String sku,
+    required List<String> photoIds,
+    required int createdAt,
+    required bool noteIsDeleted,
+  }) async {
+    final existing = await (select(notePhotos)..where((t) => t.noteId.equals(noteId))).get();
+    final existingById = {for (final p in existing) p.id: p};
+
+    if (noteIsDeleted) {
+      await (update(notePhotos)..where((t) => t.noteId.equals(noteId))).write(
+        const NotePhotosCompanion(isDeleted: Value(true), isSynced: Value(true), bytes: Value(null)),
+      );
+      return;
+    }
+
+    final activeSet = photoIds.take(kMaxPhotosPerNote).toSet();
+    final toInsert = <NotePhotosCompanion>[];
+    for (final pid in activeSet) {
+      final row = existingById[pid];
+      if (row == null) {
+        toInsert.add(
+          NotePhotosCompanion.insert(
+            id: pid,
+            noteId: noteId,
+            sku: sku,
+            createdAt: createdAt,
+            isSynced: const Value(true),
+            isDeleted: const Value(false),
+            serverExpired: const Value(false),
+          ),
+        );
+      } else if (row.isDeleted && row.isSynced) {
+        await (update(notePhotos)..where((t) => t.id.equals(pid))).write(
+          const NotePhotosCompanion(isDeleted: Value(false)),
+        );
+      }
+    }
+
+    if (toInsert.isNotEmpty) {
+      await batch((b) {
+        b.insertAll(notePhotos, toInsert, mode: InsertMode.insertOrIgnore);
+      });
+    }
+
+    // Mark synced local photos that are no longer in the note's photoIds as deleted
+    final removedIds = existing
+        .where((p) => !activeSet.contains(p.id) && p.isSynced && !p.isDeleted)
+        .map((p) => p.id)
+        .toList();
+    if (removedIds.isNotEmpty) {
+      await (update(notePhotos)..where((t) => t.id.isIn(removedIds))).write(
+        const NotePhotosCompanion(isDeleted: Value(true), bytes: Value(null)),
+      );
+    }
+  }
+
   // --- Events DAO Methods ---
 
   // Stream of recent visible events
@@ -580,9 +744,12 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
-  // Delete an event record
-  Future<void> deleteEvent(String sku) {
-    return (delete(events)..where((tbl) => tbl.sku.equals(sku))).go();
+  // Delete an event record and associated cached photos
+  Future<void> deleteEvent(String sku) async {
+    await transaction(() async {
+      await (delete(notePhotos)..where((tbl) => tbl.sku.equals(sku))).go();
+      await (delete(events)..where((tbl) => tbl.sku.equals(sku))).go();
+    });
   }
 
   // --- Teams DAO Methods ---

@@ -29,6 +29,10 @@ void main() {
       expect(content, contains('Data Synchronization'));
       expect(content, contains('What We Do NOT Collect'));
       expect(content, contains('RoboRef cloud servers'));
+      expect(content, contains('60 days'));
+      expect(content, contains('EXIF metadata'));
+      expect(content, contains('Camera'));
+      expect(content, contains('Photo Library'));
       expect(content, contains('Global Robotics & Science Foundation'));
       expect(content, contains('dev@roboref.app'));
     });
@@ -56,7 +60,11 @@ void main() {
       expect(find.textContaining('Global Robotics & Science Foundation'), findsOneWidget);
 
       // Scroll down to check bottom web link
-      await tester.drag(find.byType(ListView), const Offset(0, -1000));
+      await tester.scrollUntilVisible(
+        find.textContaining('View on roboref.app/privacy'),
+        400,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.pumpAndSettle();
       expect(find.textContaining('View on roboref.app/privacy'), findsOneWidget);
     });

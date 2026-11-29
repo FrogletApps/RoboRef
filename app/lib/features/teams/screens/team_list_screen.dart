@@ -7,6 +7,7 @@ import '../../incidents/models/note_edit_entry.dart';
 import '../../incidents/state/incident_controller.dart';
 import '../../incidents/screens/incident_logger_screen.dart';
 import '../../incidents/widgets/note_edit_history_sheet.dart';
+import '../../incidents/widgets/note_photo_strip.dart';
 import '../../incidents/widgets/severity_badge.dart';
 import '../state/team_controller.dart';
 import '../../event_data/screens/event_import_sheet.dart';
@@ -653,6 +654,7 @@ class _TeamListScreenState extends State<TeamListScreen> {
                               const SizedBox(height: 4),
                               Text(note.notes),
                             ],
+                            NotePhotoStrip(note: note, thumbnailSize: 56),
                             const SizedBox(height: 4),
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,

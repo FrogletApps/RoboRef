@@ -74,6 +74,7 @@ void main() {
       createdAt: 1000,
       updatedAt: 1000,
       editHistoryJson: '[]',
+      photoIdsJson: '[]',
       isDeleted: false,
       version: 0,
       isSynced: true,

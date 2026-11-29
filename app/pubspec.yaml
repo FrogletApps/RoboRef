@@ -53,6 +53,9 @@ dependencies:
   url_launcher: ^6.3.0
   flutter_markdown_plus: ^1.0.12
   material_symbols_icons: ^4.2960.0
+  image_picker: ^1.2.4
+  image: ^4.13.1
+  web: ^1.1.2
 
 dev_dependencies:
   flutter_test:

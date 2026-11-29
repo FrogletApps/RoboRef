@@ -1147,6 +1147,19 @@
   "@incidentsEditHistoryFieldNotes": {
     "description": "Field label for free-text referee notes changes in Edit History"
   },
+  "incidentsEditHistoryFieldPhotos": "Photos",
+  "@incidentsEditHistoryFieldPhotos": {
+    "description": "Field label for photo attachment changes in Edit History"
+  },
+  "incidentsEditHistoryPhotosCount": "{count, plural, =0{0 photos} =1{1 photo} other{{count} photos}}",
+  "@incidentsEditHistoryPhotosCount": {
+    "description": "Formatted photo count in Edit History",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "incidentsEditHistoryValueNone": "None",
   "@incidentsEditHistoryValueNone": {
     "description": "Placeholder text when an optional field like match or rules had no value"
@@ -1218,6 +1231,75 @@
   "incidentsRefereeNotesHint": "Describe details, warnings given, or match conditions...",
   "@incidentsRefereeNotesHint": {
     "description": "Input hint for free-text referee notes"
+  },
+  "incidentsPhotosLabel": "Photos",
+  "@incidentsPhotosLabel": {
+    "description": "Section label for incident note photo attachments"
+  },
+  "incidentsPhotosCountBadge": "{count}/{max}",
+  "@incidentsPhotosCountBadge": {
+    "description": "Badge showing attached photo count out of maximum allowed",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "incidentsAddPhotoButton": "Add Photo",
+  "@incidentsAddPhotoButton": {
+    "description": "Button label to attach a photo to an incident note"
+  },
+  "incidentsTakePhotoOption": "Take Photo",
+  "@incidentsTakePhotoOption": {
+    "description": "Option to capture a photo using the device camera"
+  },
+  "incidentsChooseFromLibraryOption": "Choose from Library",
+  "@incidentsChooseFromLibraryOption": {
+    "description": "Option to select one or more photos from the photo library"
+  },
+  "incidentsPhotoLimitReached": "Maximum of {max} photos per note reached",
+  "@incidentsPhotoLimitReached": {
+    "description": "Message shown when the per-note photo limit is reached",
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "incidentsPhotoProcessingError": "Could not process selected photo",
+  "@incidentsPhotoProcessingError": {
+    "description": "Error message when compressing or reading a photo fails"
+  },
+  "incidentsPhotoRemoveTooltip": "Remove photo",
+  "@incidentsPhotoRemoveTooltip": {
+    "description": "Tooltip for removing an attached photo thumbnail"
+  },
+  "incidentsPhotoExpiredLabel": "Expired",
+  "@incidentsPhotoExpiredLabel": {
+    "description": "Label shown on a photo thumbnail that expired on the server after retention period"
+  },
+  "incidentsPhotoTapToRetry": "Tap to load",
+  "@incidentsPhotoTapToRetry": {
+    "description": "Label shown on a synced remote photo waiting to be downloaded"
+  },
+  "incidentsPhotoViewerTitle": "Photo {current} of {total}",
+  "@incidentsPhotoViewerTitle": {
+    "description": "Title in full-screen photo viewer",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "incidentsPhotoCompressing": "Preparing photo...",
+  "@incidentsPhotoCompressing": {
+    "description": "Progress indicator text while compressing a selected photo"
   },
   "incidentsEnterTeamValidation": "Please enter a team number",
   "@incidentsEnterTeamValidation": {

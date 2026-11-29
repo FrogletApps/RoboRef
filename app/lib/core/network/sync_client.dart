@@ -1,9 +1,27 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import '../l10n/l10n.dart';
 import '../../database/app_database.dart';
 import '../../features/incidents/models/note_edit_entry.dart';
+import '../../features/incidents/services/photo_constants.dart';
 import '../../features/settings/state/sync_settings_controller.dart';
+
+class PhotoDownloadResult {
+  final bool success;
+  final bool expired;
+  final bool notFound;
+  final Uint8List? bytes;
+  final String mimeType;
+
+  const PhotoDownloadResult({
+    required this.success,
+    this.expired = false,
+    this.notFound = false,
+    this.bytes,
+    this.mimeType = 'image/jpeg',
+  });
+}
 
 class SyncResult {
   final bool success;
@@ -105,6 +123,7 @@ class SyncClient {
           'createdAt': n.createdAt,
           'updatedAt': n.updatedAt,
           'editHistory': parseNoteEditHistory(n.editHistoryJson).map((e) => e.toJson()).toList(),
+          'photoIds': parsePhotoIdsList(n.photoIdsJson),
           'isDeleted': n.isDeleted,
           'version': n.version,
         }).toList(),
@@ -146,6 +165,123 @@ class SyncClient {
         syncedCount: 0,
         errorMessage: e.toString(),
       );
+    }
+  }
+
+  /// Upload a compressed photo blob to the sync server for an active share session.
+  Future<bool> uploadPhoto({
+    required String id,
+    required String noteId,
+    required String sku,
+    required String shareId,
+    required Uint8List bytes,
+    String mimeType = 'image/jpeg',
+  }) async {
+    if (baseUrl.isEmpty || bytes.isEmpty) return false;
+    final cleanShareId = shareId.trim().toUpperCase();
+    final cleanDeviceId = deviceId.trim();
+    if (cleanShareId.isEmpty || cleanDeviceId.isEmpty) return false;
+
+    try {
+      final uri = Uri.parse('$baseUrl/api/photos/upload').replace(
+        queryParameters: {
+          'id': id,
+          'noteId': noteId,
+          'sku': sku,
+          'shareId': cleanShareId,
+          'deviceId': cleanDeviceId,
+        },
+      );
+      final response = await (_httpClient != null
+              ? _httpClient.post(
+                  uri,
+                  headers: {'Content-Type': mimeType},
+                  body: bytes,
+                )
+              : http.post(
+                  uri,
+                  headers: {'Content-Type': mimeType},
+                  body: bytes,
+                ))
+          .timeout(const Duration(seconds: 15));
+
+      return response.statusCode == 200;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Download a compressed photo blob from the sync server.
+  Future<PhotoDownloadResult> downloadPhoto({
+    required String id,
+    required String sku,
+    required String shareId,
+  }) async {
+    if (baseUrl.isEmpty) {
+      return const PhotoDownloadResult(success: false);
+    }
+    final cleanShareId = shareId.trim().toUpperCase();
+    final cleanDeviceId = deviceId.trim();
+    if (cleanShareId.isEmpty || cleanDeviceId.isEmpty) {
+      return const PhotoDownloadResult(success: false);
+    }
+
+    try {
+      final uri = Uri.parse('$baseUrl/api/photos/${Uri.encodeComponent(id)}').replace(
+        queryParameters: {
+          'sku': sku,
+          'shareId': cleanShareId,
+          'deviceId': cleanDeviceId,
+        },
+      );
+      final response = await (_httpClient != null ? _httpClient.get(uri) : http.get(uri))
+          .timeout(const Duration(seconds: 15));
+
+      if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
+        final contentType = response.headers['content-type']?.split(';').first.trim();
+        return PhotoDownloadResult(
+          success: true,
+          bytes: response.bodyBytes,
+          mimeType: (contentType != null && contentType.isNotEmpty) ? contentType : 'image/jpeg',
+        );
+      }
+      if (response.statusCode == 410) {
+        return const PhotoDownloadResult(success: false, expired: true);
+      }
+      if (response.statusCode == 404) {
+        return const PhotoDownloadResult(success: false, notFound: true);
+      }
+      return const PhotoDownloadResult(success: false);
+    } catch (_) {
+      return const PhotoDownloadResult(success: false);
+    }
+  }
+
+  /// Delete an incident photo from the sync server.
+  Future<bool> deletePhoto({
+    required String id,
+    required String sku,
+    required String shareId,
+  }) async {
+    if (baseUrl.isEmpty) return false;
+    final cleanShareId = shareId.trim().toUpperCase();
+    final cleanDeviceId = deviceId.trim();
+    if (cleanShareId.isEmpty || cleanDeviceId.isEmpty) return false;
+
+    try {
+      final uri = Uri.parse('$baseUrl/api/photos/${Uri.encodeComponent(id)}').replace(
+        queryParameters: {
+          'sku': sku,
+          'shareId': cleanShareId,
+          'deviceId': cleanDeviceId,
+        },
+      );
+      final response = await (_httpClient != null ? _httpClient.delete(uri) : http.delete(uri))
+          .timeout(const Duration(seconds: 8));
+
+      return response.statusCode == 200 || response.statusCode == 404;
+    } catch (_) {
+      return false;
     }
   }
 }

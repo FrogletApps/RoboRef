@@ -781,6 +781,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get incidentsEditHistoryFieldNotes => 'Notes';
 
   @override
+  String get incidentsEditHistoryFieldPhotos => 'Photos';
+
+  @override
+  String incidentsEditHistoryPhotosCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count photos',
+      one: '1 photo',
+      zero: '0 photos',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get incidentsEditHistoryValueNone => 'None';
 
   @override
@@ -835,6 +850,49 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get incidentsRefereeNotesHint =>
       'Describe details, warnings given, or match conditions...';
+
+  @override
+  String get incidentsPhotosLabel => 'Photos';
+
+  @override
+  String incidentsPhotosCountBadge(int count, int max) {
+    return '$count/$max';
+  }
+
+  @override
+  String get incidentsAddPhotoButton => 'Add Photo';
+
+  @override
+  String get incidentsTakePhotoOption => 'Take Photo';
+
+  @override
+  String get incidentsChooseFromLibraryOption => 'Choose from Library';
+
+  @override
+  String incidentsPhotoLimitReached(int max) {
+    return 'Maximum of $max photos per note reached';
+  }
+
+  @override
+  String get incidentsPhotoProcessingError =>
+      'Could not process selected photo';
+
+  @override
+  String get incidentsPhotoRemoveTooltip => 'Remove photo';
+
+  @override
+  String get incidentsPhotoExpiredLabel => 'Expired';
+
+  @override
+  String get incidentsPhotoTapToRetry => 'Tap to load';
+
+  @override
+  String incidentsPhotoViewerTitle(int current, int total) {
+    return 'Photo $current of $total';
+  }
+
+  @override
+  String get incidentsPhotoCompressing => 'Preparing photo...';
 
   @override
   String get incidentsEnterTeamValidation => 'Please enter a team number';

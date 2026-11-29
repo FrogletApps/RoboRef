@@ -7,6 +7,21 @@ import '../../../database/app_database.dart';
 import '../../../core/network/sync_client.dart';
 import '../../settings/state/sync_settings_controller.dart';
 import '../models/note_edit_entry.dart';
+import '../services/photo_constants.dart';
+
+class PendingPhotoAttachment {
+  final String id;
+  final Uint8List bytes;
+  final String mimeType;
+  final bool isExisting;
+
+  const PendingPhotoAttachment({
+    required this.id,
+    required this.bytes,
+    this.mimeType = 'image/jpeg',
+    this.isExisting = false,
+  });
+}
 
 final syncClientHttpClientProvider = Provider<http.Client?>((ref) => null);
 
@@ -27,6 +42,17 @@ final activeTournamentNotesProvider = StreamProvider.autoDispose<List<IncidentNo
   }
 });
 
+// Stream of active (non-deleted) photos for a single incident note
+final notePhotosProvider =
+    StreamProvider.autoDispose.family<List<NotePhoto>, String>((ref, noteId) {
+  try {
+    final db = ref.watch(databaseProvider);
+    return db.watchPhotosForNote(noteId).handleError((_) => <NotePhoto>[]);
+  } catch (_) {
+    return Stream.value(<NotePhoto>[]);
+  }
+});
+
 class IncidentController extends Notifier<AsyncValue<void>> {
   @override
   AsyncValue<void> build() => const AsyncValue.data(null);
@@ -41,9 +67,12 @@ class IncidentController extends Notifier<AsyncValue<void>> {
     required List<String> ruleCodes,
     required String severity,
     required String notes,
+    List<PendingPhotoAttachment> photos = const [],
   }) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     final noteId = const Uuid().v4();
+    final cappedPhotos = photos.take(kMaxPhotosPerNote).toList();
+    final photoIds = cappedPhotos.map((p) => p.id).toList();
 
     await _db.into(_db.incidentNotes).insert(
       IncidentNotesCompanion(
@@ -58,11 +87,35 @@ class IncidentController extends Notifier<AsyncValue<void>> {
         deviceId: Value(_settings.deviceId),
         createdAt: Value(now),
         updatedAt: Value(now),
+        photoIdsJson: Value(jsonEncode(photoIds)),
         isDeleted: const Value(false),
         version: const Value(0),
         isSynced: const Value(false),
       ),
     );
+
+    if (cappedPhotos.isNotEmpty) {
+      final photoCompanions = <NotePhotosCompanion>[];
+      for (int i = 0; i < cappedPhotos.length; i++) {
+        final photo = cappedPhotos[i];
+        photoCompanions.add(
+          NotePhotosCompanion.insert(
+            id: photo.id,
+            noteId: noteId,
+            sku: _settings.currentSku,
+            mimeType: Value(photo.mimeType),
+            bytes: Value(photo.bytes),
+            sizeBytes: Value(photo.bytes.lengthInBytes),
+            createdAt: now + i,
+            isDeleted: const Value(false),
+            isSynced: const Value(false),
+            serverExpired: const Value(false),
+          ),
+        );
+      }
+      await _db.insertLocalPhotos(photoCompanions);
+    }
+
     await _db.upsertRefereeName(
       deviceId: _settings.deviceId,
       refereeName: _settings.refereeName,
@@ -82,6 +135,8 @@ class IncidentController extends Notifier<AsyncValue<void>> {
     required List<String> ruleCodes,
     required String severity,
     required String notes,
+    List<String>? keepPhotoIds,
+    List<PendingPhotoAttachment> addedPhotos = const [],
   }) async {
     final existing = await (_db.select(_db.incidentNotes)..where((tbl) => tbl.id.equals(id))).getSingleOrNull();
     if (existing == null) return;
@@ -93,6 +148,20 @@ class IncidentController extends Notifier<AsyncValue<void>> {
     final cleanSeverity = severity.trim().toLowerCase();
     final cleanNotes = notes.trim();
     final existingRuleCodes = parseRuleCodesList(existing.ruleCodesJson);
+    final existingPhotoIds = parsePhotoIdsList(existing.photoIdsJson);
+
+    final bool updatingPhotos = keepPhotoIds != null || addedPhotos.isNotEmpty;
+    final List<String> retainedIds = updatingPhotos
+        ? (keepPhotoIds ?? existingPhotoIds).where((pid) => pid.trim().isNotEmpty).toList()
+        : existingPhotoIds;
+    final int remainingSlots = (kMaxPhotosPerNote - retainedIds.length).clamp(0, kMaxPhotosPerNote);
+    final List<PendingPhotoAttachment> newPhotosToAdd = updatingPhotos
+        ? addedPhotos.where((p) => !retainedIds.contains(p.id)).take(remainingSlots).toList()
+        : const [];
+    final List<String> nextPhotoIds = [
+      ...retainedIds,
+      ...newPhotosToAdd.map((p) => p.id),
+    ].take(kMaxPhotosPerNote).toList();
 
     final changes = computeNoteEditChanges(
       oldTeamNumber: existing.teamNumber,
@@ -105,6 +174,8 @@ class IncidentController extends Notifier<AsyncValue<void>> {
       newRuleCodes: ruleCodes,
       oldNotes: existing.notes,
       newNotes: cleanNotes,
+      oldPhotoIds: updatingPhotos ? existingPhotoIds : null,
+      newPhotoIds: updatingPhotos ? nextPhotoIds : null,
     );
 
     if (changes.isEmpty) {
@@ -124,6 +195,34 @@ class IncidentController extends Notifier<AsyncValue<void>> {
       ),
     ];
 
+    if (updatingPhotos) {
+      final removedIds = existingPhotoIds.where((pid) => !nextPhotoIds.contains(pid)).toList();
+      if (removedIds.isNotEmpty) {
+        await _db.markPhotosDeletedLocally(removedIds);
+      }
+      if (newPhotosToAdd.isNotEmpty) {
+        final photoCompanions = <NotePhotosCompanion>[];
+        for (int i = 0; i < newPhotosToAdd.length; i++) {
+          final photo = newPhotosToAdd[i];
+          photoCompanions.add(
+            NotePhotosCompanion.insert(
+              id: photo.id,
+              noteId: id,
+              sku: existing.sku,
+              mimeType: Value(photo.mimeType),
+              bytes: Value(photo.bytes),
+              sizeBytes: Value(photo.bytes.lengthInBytes),
+              createdAt: updatedAt + i,
+              isDeleted: const Value(false),
+              isSynced: const Value(false),
+              serverExpired: const Value(false),
+            ),
+          );
+        }
+        await _db.insertLocalPhotos(photoCompanions);
+      }
+    }
+
     await (_db.update(_db.incidentNotes)..where((tbl) => tbl.id.equals(id))).write(
       IncidentNotesCompanion(
         teamNumber: Value(cleanTeamNumber),
@@ -133,6 +232,7 @@ class IncidentController extends Notifier<AsyncValue<void>> {
         notes: Value(cleanNotes),
         updatedAt: Value(updatedAt),
         editHistoryJson: Value(encodeNoteEditHistory(updatedHistory)),
+        photoIdsJson: updatingPhotos ? Value(jsonEncode(nextPhotoIds)) : const Value.absent(),
         isSynced: const Value(false),
       ),
     );
@@ -159,14 +259,64 @@ class IncidentController extends Notifier<AsyncValue<void>> {
         isSynced: const Value(false),
       ),
     );
+    await _db.markPhotosDeletedForNote(id);
 
     triggerSync();
+  }
+
+  /// Attempt an immediate download for a single remote photo that is not yet cached locally.
+  Future<bool> retryDownloadPhoto(String photoId) async {
+    if (!ref.mounted) return false;
+    final settings = ref.read(syncSettingsProvider);
+    final event = await _db.getEventBySku(settings.currentSku);
+    if (!ref.mounted) return false;
+    final shareId = event?.shareId?.trim().toUpperCase();
+    if (event == null || !event.isShared || shareId == null || shareId.isEmpty) {
+      return false;
+    }
+
+    final client = SyncClient(
+      baseUrl: settings.serverUrl,
+      deviceId: settings.deviceId,
+      httpClient: ref.read(syncClientHttpClientProvider),
+    );
+
+    final result = await client.downloadPhoto(
+      id: photoId,
+      sku: settings.currentSku,
+      shareId: shareId,
+    );
+    if (!ref.mounted) return false;
+
+    if (result.success && result.bytes != null) {
+      await _db.saveDownloadedPhotoBytes(
+        id: photoId,
+        bytes: result.bytes!,
+        mimeType: result.mimeType,
+      );
+      return true;
+    }
+    if (result.expired) {
+      await _db.markPhotoServerExpired(photoId);
+    }
+    return false;
+  }
+
+  static const int _photoRetentionMs = 60 * 24 * 60 * 60 * 1000;
+
+  bool _isPhotoLikelyExpired(NotePhoto photo, PhotoDownloadResult result) {
+    if (result.expired) return true;
+    if (result.notFound) {
+      final ageMs = DateTime.now().millisecondsSinceEpoch - photo.createdAt;
+      return ageMs >= _photoRetentionMs;
+    }
+    return false;
   }
 
   Future<void>? _activeSyncFuture;
   bool _pendingSync = false;
 
-  // Sync with remote server (push local changes, pull remote changes)
+  // Sync with remote server (push local changes, pull remote changes, then sync photos)
   Future<void> triggerSync({bool quiet = false}) async {
     if (_activeSyncFuture != null) {
       _pendingSync = true;
@@ -206,7 +356,14 @@ class IncidentController extends Notifier<AsyncValue<void>> {
     );
 
     try {
-      // 1. Push dirty local records for the active shared event SKU only
+      // 1. Upload locally added photos first so peers can download them immediately upon pulling notes
+      await _uploadUnsyncedPhotosForSku(
+        client: client,
+        sku: settings.currentSku,
+        shareId: shareId,
+      );
+
+      // 2. Push dirty local records for the active shared event SKU only
       final unsynced = (await _db.getUnsyncedNotes())
           .where((n) => n.sku == settings.currentSku)
           .toList();
@@ -222,7 +379,7 @@ class IncidentController extends Notifier<AsyncValue<void>> {
         }
       }
 
-      // 2. Pull remote records since local latest version
+      // 3. Pull remote records since local latest version
       final latestLocalVersion = await _db.getLatestNoteVersion(settings.currentSku);
       final remoteNotes = await client.pullChanges(
         sku: settings.currentSku,
@@ -231,34 +388,76 @@ class IncidentController extends Notifier<AsyncValue<void>> {
       );
 
       if (remoteNotes.isNotEmpty) {
-        final companions = remoteNotes.map((r) {
+        final companions = <IncidentNotesCompanion>[];
+        final photoReconciles = <({String noteId, String sku, List<String> photoIds, int createdAt, bool isDeleted})>[];
+
+        for (final r in remoteNotes) {
           final hasEditHistory = r.containsKey('editHistory') && r['editHistory'] != null;
           final parsedEditHistory = hasEditHistory
               ? encodeNoteEditHistory(parseNoteEditHistoryDynamic(r['editHistory']))
               : null;
-          return IncidentNotesCompanion(
-            id: Value(r['id'] as String),
-            sku: Value(r['sku'] as String),
-            teamNumber: Value(r['teamNumber'] as String),
-            matchId: Value(r['matchId'] as String?),
-            ruleCodesJson: Value(jsonEncode(r['ruleCodes'] ?? [])),
-            severity: Value(r['severity'] as String),
-            notes: Value(r['notes'] as String),
-            refereeName: Value(r['refereeName'] as String),
-            deviceId: Value(r['deviceId'] as String),
-            createdAt: Value(r['createdAt'] as int),
-            updatedAt: Value(r['updatedAt'] as int),
-            editHistoryJson: parsedEditHistory != null
-                ? Value(parsedEditHistory)
-                : const Value.absent(),
-            isDeleted: Value(r['isDeleted'] as bool? ?? false),
-            version: Value(r['version'] as int? ?? 0),
-            isSynced: const Value(true),
+          final hasPhotoIds = r.containsKey('photoIds') && r['photoIds'] != null;
+          final parsedPhotoIds = hasPhotoIds ? parsePhotoIdsDynamic(r['photoIds']) : null;
+          final noteId = r['id'] as String;
+          final noteSku = r['sku'] as String;
+          final createdAt = r['createdAt'] as int;
+          final isDeleted = r['isDeleted'] as bool? ?? false;
+
+          companions.add(
+            IncidentNotesCompanion(
+              id: Value(noteId),
+              sku: Value(noteSku),
+              teamNumber: Value(r['teamNumber'] as String),
+              matchId: Value(r['matchId'] as String?),
+              ruleCodesJson: Value(jsonEncode(r['ruleCodes'] ?? [])),
+              severity: Value(r['severity'] as String),
+              notes: Value(r['notes'] as String),
+              refereeName: Value(r['refereeName'] as String),
+              deviceId: Value(r['deviceId'] as String),
+              createdAt: Value(createdAt),
+              updatedAt: Value(r['updatedAt'] as int),
+              editHistoryJson: parsedEditHistory != null
+                  ? Value(parsedEditHistory)
+                  : const Value.absent(),
+              photoIdsJson: parsedPhotoIds != null
+                  ? Value(jsonEncode(parsedPhotoIds))
+                  : const Value.absent(),
+              isDeleted: Value(isDeleted),
+              version: Value(r['version'] as int? ?? 0),
+              isSynced: const Value(true),
+            ),
           );
-        }).toList();
+
+          if (parsedPhotoIds != null || isDeleted) {
+            photoReconciles.add((
+              noteId: noteId,
+              sku: noteSku,
+              photoIds: parsedPhotoIds ?? const [],
+              createdAt: createdAt,
+              isDeleted: isDeleted,
+            ));
+          }
+        }
 
         await _db.upsertRemoteNotes(companions);
+
+        for (final item in photoReconciles) {
+          await _db.reconcileRemoteNotePhotos(
+            noteId: item.noteId,
+            sku: item.sku,
+            photoIds: item.photoIds,
+            createdAt: item.createdAt,
+            noteIsDeleted: item.isDeleted,
+          );
+        }
       }
+
+      // 4. Delete removed photos on server and download missing remote photos locally
+      await _deleteAndDownloadPhotosForSku(
+        client: client,
+        sku: settings.currentSku,
+        shareId: shareId,
+      );
 
       if (ref.mounted) {
         notifier.setSyncing(false);
@@ -271,6 +470,73 @@ class IncidentController extends Notifier<AsyncValue<void>> {
       if (_pendingSync && ref.mounted) {
         _pendingSync = false;
         await _performSync(quiet: quiet);
+      }
+    }
+  }
+
+  Future<void> _uploadUnsyncedPhotosForSku({
+    required SyncClient client,
+    required String sku,
+    required String shareId,
+  }) async {
+    final unsyncedPhotos = await _db.getUnsyncedPhotosForSku(sku);
+    for (final photo in unsyncedPhotos) {
+      if (!ref.mounted) return;
+      if (!photo.isDeleted && photo.bytes != null && photo.bytes!.isNotEmpty) {
+        final uploaded = await client.uploadPhoto(
+          id: photo.id,
+          noteId: photo.noteId,
+          sku: sku,
+          shareId: shareId,
+          bytes: photo.bytes!,
+          mimeType: photo.mimeType,
+        );
+        if (uploaded && ref.mounted) {
+          await _db.markPhotoSynced(photo.id);
+        }
+      }
+    }
+  }
+
+  Future<void> _deleteAndDownloadPhotosForSku({
+    required SyncClient client,
+    required String sku,
+    required String shareId,
+  }) async {
+    // 4a. Push local photo deletions
+    final unsyncedPhotos = await _db.getUnsyncedPhotosForSku(sku);
+    for (final photo in unsyncedPhotos) {
+      if (!ref.mounted) return;
+      if (photo.isDeleted) {
+        final deleted = await client.deletePhoto(
+          id: photo.id,
+          sku: sku,
+          shareId: shareId,
+        );
+        if (deleted && ref.mounted) {
+          await _db.markPhotoSynced(photo.id);
+        }
+      }
+    }
+
+    // 4b. Download missing remote photos so they are cached offline locally
+    final pendingDownloads = await _db.getPendingDownloadPhotosForSku(sku);
+    for (final photo in pendingDownloads) {
+      if (!ref.mounted) return;
+      final download = await client.downloadPhoto(
+        id: photo.id,
+        sku: sku,
+        shareId: shareId,
+      );
+      if (!ref.mounted) return;
+      if (download.success && download.bytes != null) {
+        await _db.saveDownloadedPhotoBytes(
+          id: photo.id,
+          bytes: download.bytes!,
+          mimeType: download.mimeType,
+        );
+      } else if (_isPhotoLikelyExpired(photo, download)) {
+        await _db.markPhotoServerExpired(photo.id);
       }
     }
   }

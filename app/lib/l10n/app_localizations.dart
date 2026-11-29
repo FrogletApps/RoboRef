@@ -1286,6 +1286,18 @@ abstract class AppLocalizations {
   /// **'Notes'**
   String get incidentsEditHistoryFieldNotes;
 
+  /// Field label for photo attachment changes in Edit History
+  ///
+  /// In en, this message translates to:
+  /// **'Photos'**
+  String get incidentsEditHistoryFieldPhotos;
+
+  /// Formatted photo count in Edit History
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{0 photos} =1{1 photo} other{{count} photos}}'**
+  String incidentsEditHistoryPhotosCount(int count);
+
   /// Placeholder text when an optional field like match or rules had no value
   ///
   /// In en, this message translates to:
@@ -1393,6 +1405,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Describe details, warnings given, or match conditions...'**
   String get incidentsRefereeNotesHint;
+
+  /// Section label for incident note photo attachments
+  ///
+  /// In en, this message translates to:
+  /// **'Photos'**
+  String get incidentsPhotosLabel;
+
+  /// Badge showing attached photo count out of maximum allowed
+  ///
+  /// In en, this message translates to:
+  /// **'{count}/{max}'**
+  String incidentsPhotosCountBadge(int count, int max);
+
+  /// Button label to attach a photo to an incident note
+  ///
+  /// In en, this message translates to:
+  /// **'Add Photo'**
+  String get incidentsAddPhotoButton;
+
+  /// Option to capture a photo using the device camera
+  ///
+  /// In en, this message translates to:
+  /// **'Take Photo'**
+  String get incidentsTakePhotoOption;
+
+  /// Option to select one or more photos from the photo library
+  ///
+  /// In en, this message translates to:
+  /// **'Choose from Library'**
+  String get incidentsChooseFromLibraryOption;
+
+  /// Message shown when the per-note photo limit is reached
+  ///
+  /// In en, this message translates to:
+  /// **'Maximum of {max} photos per note reached'**
+  String incidentsPhotoLimitReached(int max);
+
+  /// Error message when compressing or reading a photo fails
+  ///
+  /// In en, this message translates to:
+  /// **'Could not process selected photo'**
+  String get incidentsPhotoProcessingError;
+
+  /// Tooltip for removing an attached photo thumbnail
+  ///
+  /// In en, this message translates to:
+  /// **'Remove photo'**
+  String get incidentsPhotoRemoveTooltip;
+
+  /// Label shown on a photo thumbnail that expired on the server after retention period
+  ///
+  /// In en, this message translates to:
+  /// **'Expired'**
+  String get incidentsPhotoExpiredLabel;
+
+  /// Label shown on a synced remote photo waiting to be downloaded
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to load'**
+  String get incidentsPhotoTapToRetry;
+
+  /// Title in full-screen photo viewer
+  ///
+  /// In en, this message translates to:
+  /// **'Photo {current} of {total}'**
+  String incidentsPhotoViewerTitle(int current, int total);
+
+  /// Progress indicator text while compressing a selected photo
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing photo...'**
+  String get incidentsPhotoCompressing;
 
   /// Snackbar message when attempting to save a note without a team number
   ///

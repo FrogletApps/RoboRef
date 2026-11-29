@@ -30,6 +30,7 @@ class NoteEditChanges {
   final NoteValueChange<String>? severity;
   final NoteValueChange<List<String>>? ruleCodes;
   final NoteValueChange<String>? notes;
+  final NoteValueChange<int>? photoCount;
 
   const NoteEditChanges({
     this.teamNumber,
@@ -37,6 +38,7 @@ class NoteEditChanges {
     this.severity,
     this.ruleCodes,
     this.notes,
+    this.photoCount,
   });
 
   bool get isEmpty =>
@@ -44,7 +46,8 @@ class NoteEditChanges {
       matchId == null &&
       severity == null &&
       ruleCodes == null &&
-      notes == null;
+      notes == null &&
+      photoCount == null;
 
   bool get isNotEmpty => !isEmpty;
 
@@ -64,6 +67,9 @@ class NoteEditChanges {
     }
     if (notes != null) {
       map['notes'] = {'from': notes!.from, 'to': notes!.to};
+    }
+    if (photoCount != null) {
+      map['photoCount'] = {'from': photoCount!.from, 'to': photoCount!.to};
     }
     return map;
   }
@@ -100,12 +106,23 @@ class NoteEditChanges {
       );
     }
 
+    NoteValueChange<int>? parseIntChange(dynamic raw) {
+      if (raw is! Map) return null;
+      int parseInt(dynamic v) =>
+          v is num ? v.toInt() : int.tryParse(v?.toString() ?? '') ?? 0;
+      return NoteValueChange<int>(
+        from: parseInt(raw['from']),
+        to: parseInt(raw['to']),
+      );
+    }
+
     return NoteEditChanges(
       teamNumber: parseStringChange(json['teamNumber']),
       matchId: parseNullableStringChange(json['matchId']),
       severity: parseStringChange(json['severity']),
       ruleCodes: parseRuleCodesChange(json['ruleCodes']),
       notes: parseStringChange(json['notes']),
+      photoCount: parseIntChange(json['photoCount']),
     );
   }
 }
@@ -199,6 +216,8 @@ NoteEditChanges computeNoteEditChanges({
   required List<String> newRuleCodes,
   required String oldNotes,
   required String newNotes,
+  List<String>? oldPhotoIds,
+  List<String>? newPhotoIds,
 }) {
   final cleanOldTeam = oldTeamNumber.trim().toUpperCase();
   final cleanNewTeam = newTeamNumber.trim().toUpperCase();
@@ -219,6 +238,16 @@ NoteEditChanges computeNoteEditChanges({
   final cleanOldNotes = oldNotes.trim();
   final cleanNewNotes = newNotes.trim();
 
+  NoteValueChange<int>? photoChange;
+  if (oldPhotoIds != null && newPhotoIds != null) {
+    final oldSet = oldPhotoIds.map((e) => e.trim()).where((e) => e.isNotEmpty).toSet();
+    final newSet = newPhotoIds.map((e) => e.trim()).where((e) => e.isNotEmpty).toSet();
+    final photosChanged = oldSet.length != newSet.length || !oldSet.containsAll(newSet);
+    if (photosChanged) {
+      photoChange = NoteValueChange<int>(from: oldSet.length, to: newSet.length);
+    }
+  }
+
   return NoteEditChanges(
     teamNumber: cleanOldTeam != cleanNewTeam
         ? NoteValueChange<String>(from: cleanOldTeam, to: cleanNewTeam)
@@ -235,6 +264,7 @@ NoteEditChanges computeNoteEditChanges({
     notes: cleanOldNotes != cleanNewNotes
         ? NoteValueChange<String>(from: cleanOldNotes, to: cleanNewNotes)
         : null,
+    photoCount: photoChange,
   );
 }
 

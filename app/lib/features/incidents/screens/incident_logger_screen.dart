@@ -1,11 +1,17 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
 import '../../../database/app_database.dart';
 import '../models/note_edit_entry.dart';
+import '../services/photo_constants.dart';
+import '../services/photo_picker_service.dart';
 import '../state/incident_controller.dart';
 import '../widgets/note_edit_history_sheet.dart';
+import '../widgets/note_photo_strip.dart';
+import '../widgets/note_photo_viewer_dialog.dart';
 import '../widgets/severity_badge.dart';
 import '../widgets/rule_selection_sheet.dart';
 import '../../settings/state/sync_settings_controller.dart';
@@ -270,6 +276,7 @@ class _IncidentLoggerScreenState extends State<IncidentLoggerScreen> {
                                 note.notes,
                                 style: const TextStyle(fontSize: 14),
                               ),
+                            NotePhotoStrip(note: note),
                             const SizedBox(height: 8),
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -368,7 +375,23 @@ class _IncidentLoggerScreenState extends State<IncidentLoggerScreen> {
   }
 }
 
-class AddIncidentSheet extends StatefulWidget {
+class _EditablePhotoItem {
+  final String id;
+  final Uint8List? bytes;
+  final String mimeType;
+  final bool isExisting;
+  final bool serverExpired;
+
+  const _EditablePhotoItem({
+    required this.id,
+    this.bytes,
+    this.mimeType = 'image/jpeg',
+    this.isExisting = false,
+    this.serverExpired = false,
+  });
+}
+
+class AddIncidentSheet extends ConsumerStatefulWidget {
   final String? initialMatch;
   final String? initialTeam;
   final IncidentNote? existingNote;
@@ -381,16 +404,19 @@ class AddIncidentSheet extends StatefulWidget {
   });
 
   @override
-  State<AddIncidentSheet> createState() => _AddIncidentSheetState();
+  ConsumerState<AddIncidentSheet> createState() => _AddIncidentSheetState();
 }
 
-class _AddIncidentSheetState extends State<AddIncidentSheet> {
+class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
   late final TextEditingController _teamController;
   late final TextEditingController _matchController;
   late final TextEditingController _notesController;
 
   String _severity = 'general';
   final Set<String> _selectedRules = {};
+  final List<_EditablePhotoItem> _photos = [];
+  bool _photosDirty = false;
+  bool _isProcessingPhoto = false;
 
   @override
   void initState() {
@@ -422,6 +448,174 @@ class _AddIncidentSheetState extends State<AddIncidentSheet> {
           }
         }
       } catch (_) {}
+
+      final existingPhotoIds = parsePhotoIdsList(existing.photoIdsJson);
+      if (existingPhotoIds.isNotEmpty) {
+        for (final pid in existingPhotoIds) {
+          _photos.add(_EditablePhotoItem(id: pid, isExisting: true));
+        }
+        Future.microtask(() => _loadExistingPhotos(existing.id, existingPhotoIds));
+      }
+    }
+  }
+
+  Future<void> _loadExistingPhotos(String noteId, List<String> orderedIds) async {
+    try {
+      final db = ref.read(databaseProvider);
+      final rows = await db.getPhotosForNote(noteId);
+      if (!mounted) return;
+      final byId = {for (final r in rows) r.id: r};
+      setState(() {
+        for (int i = 0; i < _photos.length; i++) {
+          final current = _photos[i];
+          if (!current.isExisting) continue;
+          final row = byId[current.id];
+          if (row != null) {
+            _photos[i] = _EditablePhotoItem(
+              id: current.id,
+              bytes: row.bytes,
+              mimeType: row.mimeType,
+              isExisting: true,
+              serverExpired: row.serverExpired,
+            );
+          }
+        }
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _handleAddPhotoTap() async {
+    final remaining = kMaxPhotosPerNote - _photos.length;
+    if (remaining <= 0) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.l10n.incidentsPhotoLimitReached(kMaxPhotosPerNote))),
+        );
+      }
+      return;
+    }
+
+    if (kIsWeb) {
+      await _pickFromGallery(remaining);
+      return;
+    }
+
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.photo_camera_outlined),
+                title: Text(sheetCtx.l10n.incidentsTakePhotoOption),
+                onTap: () => Navigator.pop(sheetCtx, 'camera'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library_outlined),
+                title: Text(sheetCtx.l10n.incidentsChooseFromLibraryOption),
+                onTap: () => Navigator.pop(sheetCtx, 'gallery'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (!mounted || choice == null) return;
+    if (choice == 'camera') {
+      await _pickFromCamera();
+    } else if (choice == 'gallery') {
+      await _pickFromGallery(remaining);
+    }
+  }
+
+  Future<void> _pickFromCamera() async {
+    setState(() => _isProcessingPhoto = true);
+    try {
+      final picker = ref.read(photoPickerServiceProvider);
+      final picked = await picker.pickFromCamera();
+      if (!mounted) return;
+      if (picked != null && _photos.length < kMaxPhotosPerNote) {
+        setState(() {
+          _photos.add(
+            _EditablePhotoItem(
+              id: const Uuid().v4(),
+              bytes: picked.bytes,
+              mimeType: picked.mimeType,
+              isExisting: false,
+            ),
+          );
+          _photosDirty = true;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.l10n.incidentsPhotoProcessingError)),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isProcessingPhoto = false);
+      }
+    }
+  }
+
+  Future<void> _pickFromGallery(int maxCount) async {
+    setState(() => _isProcessingPhoto = true);
+    try {
+      final picker = ref.read(photoPickerServiceProvider);
+      final pickedList = await picker.pickFromGallery(maxCount: maxCount);
+      if (!mounted) return;
+      if (pickedList.isNotEmpty) {
+        setState(() {
+          for (final picked in pickedList) {
+            if (_photos.length >= kMaxPhotosPerNote) break;
+            _photos.add(
+              _EditablePhotoItem(
+                id: const Uuid().v4(),
+                bytes: picked.bytes,
+                mimeType: picked.mimeType,
+                isExisting: false,
+              ),
+            );
+          }
+          _photosDirty = true;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.l10n.incidentsPhotoProcessingError)),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isProcessingPhoto = false);
+      }
+    }
+  }
+
+  void _openPreviewForPhoto(String photoId) {
+    final loadedBytes = <Uint8List>[];
+    int targetIndex = 0;
+    for (final item in _photos) {
+      final bytes = item.bytes;
+      if (bytes != null && bytes.isNotEmpty) {
+        if (item.id == photoId) {
+          targetIndex = loadedBytes.length;
+        }
+        loadedBytes.add(bytes);
+      }
+    }
+    if (loadedBytes.isNotEmpty) {
+      NotePhotoViewerDialog.show(context, photos: loadedBytes, initialIndex: targetIndex);
     }
   }
 
@@ -435,13 +629,11 @@ class _AddIncidentSheetState extends State<AddIncidentSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Consumer(
-      builder: (context, ref, child) {
-        final registeredTeams = ref.watch(activeTournamentTeamsProvider).value ?? [];
-        final tournamentMatches = ref.watch(activeTournamentMatchesProvider).value ?? [];
-        final tournamentNotes = ref.watch(activeTournamentNotesProvider).value ?? [];
-        final settings = ref.watch(syncSettingsProvider);
-        final activeEventAsync = ref.watch(activeEventProvider);
+    final registeredTeams = ref.watch(activeTournamentTeamsProvider).value ?? [];
+    final tournamentMatches = ref.watch(activeTournamentMatchesProvider).value ?? [];
+    final tournamentNotes = ref.watch(activeTournamentNotesProvider).value ?? [];
+    final settings = ref.watch(syncSettingsProvider);
+    final activeEventAsync = ref.watch(activeEventProvider);
 
         final program = activeEventAsync.value?.program ?? getSkuProgram(settings.currentSku);
         final season = activeEventAsync.value?.season ?? '2026-2027';
@@ -801,6 +993,156 @@ class _AddIncidentSheetState extends State<AddIncidentSheet> {
                     border: const OutlineInputBorder(),
                   ),
                 ),
+                const SizedBox(height: 16),
+                // Photos Section (M3)
+                SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            context.l10n.incidentsPhotosLabel,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              context.l10n.incidentsPhotosCountBadge(_photos.length, kMaxPhotosPerNote),
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      OutlinedButton.icon(
+                        key: const ValueKey('add_photo_button'),
+                        icon: const Icon(Icons.add_a_photo_outlined, size: 18),
+                        label: Text(context.l10n.incidentsAddPhotoButton),
+                        onPressed: (_isProcessingPhoto || _photos.length >= kMaxPhotosPerNote)
+                            ? null
+                            : _handleAddPhotoTap,
+                      ),
+                    ],
+                  ),
+                ),
+                if (_isProcessingPhoto) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        context.l10n.incidentsPhotoCompressing,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                if (_photos.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    height: 80,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _photos.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 8),
+                      itemBuilder: (context, idx) {
+                        final item = _photos[idx];
+                        final colorScheme = Theme.of(context).colorScheme;
+                        return Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            InkWell(
+                              borderRadius: BorderRadius.circular(10),
+                              onTap: item.bytes != null
+                                  ? () => _openPreviewForPhoto(item.id)
+                                  : null,
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(10),
+                                child: Container(
+                                  width: 74,
+                                  height: 74,
+                                  decoration: BoxDecoration(
+                                    color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                                    border: Border.all(
+                                      color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+                                    ),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: item.bytes != null && item.bytes!.isNotEmpty
+                                      ? Image.memory(
+                                          item.bytes!,
+                                          fit: BoxFit.cover,
+                                          gaplessPlayback: true,
+                                        )
+                                      : Center(
+                                          child: Icon(
+                                            item.serverExpired
+                                                ? Icons.image_not_supported_outlined
+                                                : Icons.cloud_download_outlined,
+                                            size: 20,
+                                            color: colorScheme.onSurfaceVariant,
+                                          ),
+                                        ),
+                                ),
+                              ),
+                            ),
+                            Positioned(
+                              top: 2,
+                              right: 2,
+                              child: Material(
+                                color: Colors.black.withValues(alpha: 0.7),
+                                shape: const CircleBorder(),
+                                child: InkWell(
+                                  key: ValueKey('remove_photo_${item.id}'),
+                                  customBorder: const CircleBorder(),
+                                  onTap: () {
+                                    setState(() {
+                                      _photos.removeAt(idx);
+                                      _photosDirty = true;
+                                    });
+                                  },
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(3),
+                                    child: Tooltip(
+                                      message: context.l10n.incidentsPhotoRemoveTooltip,
+                                      child: const Icon(
+                                        Icons.close,
+                                        size: 14,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 20),
                 SizedBox(
                   width: double.infinity,
@@ -810,39 +1152,73 @@ class _AddIncidentSheetState extends State<AddIncidentSheet> {
                       backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                     ),
-                    onPressed: () {
-                      final team = _teamController.text.trim();
-                      if (team.isEmpty) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(context.l10n.incidentsEnterTeamValidation)),
-                        );
-                        return;
-                      }
+                    onPressed: _isProcessingPhoto
+                        ? null
+                        : () {
+                            final team = _teamController.text.trim();
+                            if (team.isEmpty) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text(context.l10n.incidentsEnterTeamValidation)),
+                              );
+                              return;
+                            }
 
-                      final matchText = _matchController.text.trim();
-                      final matchId = matchText.isEmpty ? null : matchText;
+                            final matchText = _matchController.text.trim();
+                            final matchId = matchText.isEmpty ? null : matchText;
 
-                      if (widget.existingNote != null) {
-                        ref.read(incidentControllerProvider.notifier).updateNote(
-                          id: widget.existingNote!.id,
-                          teamNumber: team,
-                          matchId: matchId,
-                          ruleCodes: _selectedRules.toList(),
-                          severity: _severity,
-                          notes: _notesController.text.trim(),
-                        );
-                      } else {
-                        ref.read(incidentControllerProvider.notifier).addNote(
-                          teamNumber: team,
-                          matchId: matchId,
-                          ruleCodes: _selectedRules.toList(),
-                          severity: _severity,
-                          notes: _notesController.text.trim(),
-                        );
-                      }
+                            if (widget.existingNote != null) {
+                              final keepIds = _photosDirty
+                                  ? _photos.where((p) => p.isExisting).map((p) => p.id).toList()
+                                  : null;
+                              final addedPhotos = _photosDirty
+                                  ? _photos
+                                      .where((p) => !p.isExisting && p.bytes != null)
+                                      .map(
+                                        (p) => PendingPhotoAttachment(
+                                          id: p.id,
+                                          bytes: p.bytes!,
+                                          mimeType: p.mimeType,
+                                          isExisting: false,
+                                        ),
+                                      )
+                                      .toList()
+                                  : const <PendingPhotoAttachment>[];
 
-                      Navigator.pop(context);
-                    },
+                              ref.read(incidentControllerProvider.notifier).updateNote(
+                                id: widget.existingNote!.id,
+                                teamNumber: team,
+                                matchId: matchId,
+                                ruleCodes: _selectedRules.toList(),
+                                severity: _severity,
+                                notes: _notesController.text.trim(),
+                                keepPhotoIds: keepIds,
+                                addedPhotos: addedPhotos,
+                              );
+                            } else {
+                              final newPhotos = _photos
+                                  .where((p) => p.bytes != null)
+                                  .map(
+                                    (p) => PendingPhotoAttachment(
+                                      id: p.id,
+                                      bytes: p.bytes!,
+                                      mimeType: p.mimeType,
+                                      isExisting: false,
+                                    ),
+                                  )
+                                  .toList();
+
+                              ref.read(incidentControllerProvider.notifier).addNote(
+                                teamNumber: team,
+                                matchId: matchId,
+                                ruleCodes: _selectedRules.toList(),
+                                severity: _severity,
+                                notes: _notesController.text.trim(),
+                                photos: newPhotos,
+                              );
+                            }
+
+                            Navigator.pop(context);
+                          },
                     child: Text(context.l10n.commonSaveNote, style: const TextStyle(fontSize: 16)),
                   ),
                 ),
@@ -850,7 +1226,5 @@ class _AddIncidentSheetState extends State<AddIncidentSheet> {
             ),
           ),
         );
-      },
-    );
   }
 }

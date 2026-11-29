@@ -33,6 +33,7 @@ void main() {
       createdAt: DateTime.now().millisecondsSinceEpoch,
       updatedAt: DateTime.now().millisecondsSinceEpoch,
       editHistoryJson: '[]',
+      photoIdsJson: '[]',
     );
 
     await tester.pumpWidget(
@@ -287,6 +288,7 @@ void main() {
         createdAt: DateTime.now().millisecondsSinceEpoch,
         updatedAt: DateTime.now().millisecondsSinceEpoch,
         editHistoryJson: '[]',
+        photoIdsJson: '[]',
       ),
       IncidentNote(
         id: 'note-2',
@@ -304,6 +306,7 @@ void main() {
         createdAt: DateTime.now().millisecondsSinceEpoch,
         updatedAt: DateTime.now().millisecondsSinceEpoch,
         editHistoryJson: '[]',
+        photoIdsJson: '[]',
       ),
     ];
 
@@ -411,6 +414,7 @@ void main() {
       createdAt: createdAt,
       updatedAt: createdAt,
       editHistoryJson: '[]',
+      photoIdsJson: '[]',
       isDeleted: false,
       version: 1,
       isSynced: true,
@@ -455,6 +459,7 @@ void main() {
           ),
         ),
       ]),
+      photoIdsJson: '[]',
       isDeleted: false,
       version: 3,
       isSynced: true,
@@ -549,6 +554,7 @@ void main() {
           ),
         ),
       ]),
+      photoIdsJson: '[]',
       isDeleted: false,
       version: 2,
       isSynced: true,
@@ -623,6 +629,7 @@ void main() {
           ),
         ),
       ]),
+      photoIdsJson: '[]',
       isDeleted: false,
       version: 2,
       isSynced: true,
