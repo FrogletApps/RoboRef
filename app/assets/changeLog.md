@@ -1,6 +1,6 @@
 # Change Log
 
-## 2026.11.30+319
+## 2026.11.30+323
 
 - **Photo Attachments**: Attach up to 20 compressed photos per incident note (works offline and syncs across shared event devices, with EXIF metadata stripped and automatic 60-day server cleanup).
 - **Privacy Policy**: Updated the privacy policy for optional camera/photo library access and 60-day photo retention.
