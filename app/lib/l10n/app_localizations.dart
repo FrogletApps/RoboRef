@@ -338,7 +338,7 @@ abstract class AppLocalizations {
   /// Instruction text above the QR code on the Share RoboRef screen
   ///
   /// In en, this message translates to:
-  /// **'Scan the QR code below or share the link with head referees, alliance referees, and scorekeepers.'**
+  /// **'Share the app with other referees to synchronise notes in real time.'**
   String get shareDescription;
 
   /// Snackbar message when the RoboRef app URL is copied
@@ -2147,7 +2147,7 @@ abstract class AppLocalizations {
   /// Description in the local-only view of the Event Share sheet
   ///
   /// In en, this message translates to:
-  /// **'To collaborate with alliance referees and scorekeepers, share this event online to synchronize notes in real time.'**
+  /// **'Share this event online to synchronise notes with other referees in real time.'**
   String get eventShareLocalOnlyDescription;
 
   /// Button label while checking for existing share sessions

@@ -185,7 +185,7 @@
   "@shareTitle": {
     "description": "AppBar title on the Share RoboRef screen"
   },
-  "shareDescription": "Scan the QR code below or share the link with head referees, alliance referees, and scorekeepers.",
+  "shareDescription": "Share the app with other referees to synchronise notes in real time.",
   "@shareDescription": {
     "description": "Instruction text above the QR code on the Share RoboRef screen"
   },
@@ -1801,7 +1801,7 @@
   "@eventShareLocalOnlyTitle": {
     "description": "Heading in the local-only view of the Event Share sheet"
   },
-  "eventShareLocalOnlyDescription": "To collaborate with alliance referees and scorekeepers, share this event online to synchronize notes in real time.",
+  "eventShareLocalOnlyDescription": "Share this event online to synchronise notes with other referees in real time.",
   "@eventShareLocalOnlyDescription": {
     "description": "Description in the local-only view of the Event Share sheet"
   },

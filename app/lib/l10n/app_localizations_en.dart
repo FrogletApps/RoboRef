@@ -144,7 +144,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get shareDescription =>
-      'Scan the QR code below or share the link with head referees, alliance referees, and scorekeepers.';
+      'Share the app with other referees to synchronise notes in real time.';
 
   @override
   String get shareLinkCopied => 'RoboRef link copied to clipboard!';
@@ -1273,7 +1273,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get eventShareLocalOnlyDescription =>
-      'To collaborate with alliance referees and scorekeepers, share this event online to synchronize notes in real time.';
+      'Share this event online to synchronise notes with other referees in real time.';
 
   @override
   String get eventShareCheckingServerButton => 'Checking Server...';
