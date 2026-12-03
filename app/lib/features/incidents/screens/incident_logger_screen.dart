@@ -67,7 +67,7 @@ class _IncidentLoggerScreenState extends State<IncidentLoggerScreen> {
               ? AppBar(
                   title: Column(
                     children: [
-                      Text(context.l10n.appTitle, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+                      Text(context.l10n.workspaceTitleNotes, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
                       Text(
                         settings.currentSku,
                         style: const TextStyle(fontSize: 12, fontWeight: FontWeight.normal, color: Colors.white70),

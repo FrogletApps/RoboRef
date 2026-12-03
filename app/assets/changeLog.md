@@ -1,5 +1,10 @@
 # Change Log
 
+## 2026.12.3+327
+
+- **Minimisable Event Search & Filters**: Added independent Search and Filters toggle buttons in the Pick An Event top bar so each section can be shown or hidden separately on smaller screens (with search hidden and filters shown by default).
+- **Search Prompts & Page Titles**: Simplified search bar prompts across Events, Matches, Teams, Notes, and Rules, and updated the Teams and Notes page titles to "Teams" and "Notes".
+
 ## 2026.11.30+323
 
 - **Photo Attachments**: Attach up to 20 compressed photos per incident note (works offline and syncs across shared event devices, with EXIF metadata stripped and automatic 60-day server cleanup).

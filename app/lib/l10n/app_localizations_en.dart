@@ -190,8 +190,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get eventSelectionReloadTooltip => 'Reload Events';
 
   @override
-  String get eventSelectionSearchHint =>
-      'Search by SKU (RE-... / VE-...) or event name';
+  String get eventSelectionSearchHint => 'Search for events';
 
   @override
   String get eventSelectionAllRegions => 'All Regions';
@@ -399,10 +398,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get workspaceTitleMatchSchedule => 'Match Schedule';
 
   @override
-  String get workspaceTitleTeamHistories => 'Team Histories';
+  String get workspaceTitleTeamHistories => 'Teams';
 
   @override
-  String get workspaceTitleNotes => 'RoboRef';
+  String get workspaceTitleNotes => 'Notes';
 
   @override
   String get workspaceTitleRules => 'Game Rules Summary';
@@ -541,7 +540,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get matchScheduleSearchHint => 'Search by match (e.g. Q12) or team...';
+  String get matchScheduleSearchHint => 'Search for matches';
 
   @override
   String matchScheduleErrorLoading(String error) {
@@ -606,7 +605,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get teamListSearchHint => 'Search by team, name, or school...';
+  String get teamListSearchHint => 'Search for teams';
 
   @override
   String get teamListSortByLabel => 'Sort';
@@ -697,7 +696,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get incidentsSyncingNetwork => 'Syncing with referee network...';
 
   @override
-  String get incidentsSearchHint => 'Search by team number, rule, or notes...';
+  String get incidentsSearchHint => 'Search for notes';
 
   @override
   String incidentsErrorLoading(String error) {
@@ -967,8 +966,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rulesOfficialQa => 'Official Q&A';
 
   @override
-  String get rulesSearchHint =>
-      'Search rules (e.g. G12, SG6, Pinning, Autonomous)';
+  String get rulesSearchHint => 'Search for rules';
 
   @override
   String get rulesNoMatchingRules => 'No matching rules found.';
@@ -1655,4 +1653,16 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get errorRemovedFromSharedSession =>
       'You were removed from this shared event session.';
+
+  @override
+  String get filtersMinimiseTooltip => 'Minimise filters';
+
+  @override
+  String get filtersShowTooltip => 'Show filters';
+
+  @override
+  String get searchMinimiseTooltip => 'Minimise search';
+
+  @override
+  String get searchShowTooltip => 'Show search';
 }

@@ -3,8 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/routing/app_router.dart';
+import '../../../core/state/filter_visibility_controller.dart';
 import '../../../core/utils/event_regions.dart';
 import '../../../core/utils/sku_utils.dart';
+import '../../../core/widgets/collapsible_filter_controls.dart';
 import '../models/event_model.dart';
 import '../services/event_cache_service.dart';
 import '../state/event_controller.dart';
@@ -20,6 +22,7 @@ class EventSelectionScreen extends ConsumerStatefulWidget {
 
 class _EventSelectionScreenState extends ConsumerState<EventSelectionScreen> {
   final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocusNode = FocusNode();
   String _searchQuery = '';
   Timer? _debounceTimer;
 
@@ -67,6 +70,7 @@ class _EventSelectionScreenState extends ConsumerState<EventSelectionScreen> {
   void dispose() {
     _debounceTimer?.cancel();
     _searchController.dispose();
+    _searchFocusNode.dispose();
     super.dispose();
   }
 
@@ -313,8 +317,16 @@ class _EventSelectionScreenState extends ConsumerState<EventSelectionScreen> {
     final selectedPrograms = filters.programs;
     final selectedRegions = filters.regions;
     final selectedDivisions = filters.divisions;
+    final headerVisibility = ref.watch(eventHeaderVisibilityProvider);
+    final isSearchMinimized = headerVisibility.isSearchMinimized;
+    final isFiltersMinimized = headerVisibility.isFiltersMinimized;
+    final isEntireHeaderMinimized = isSearchMinimized && isFiltersMinimized;
 
     final cleanQuery = _searchQuery.trim().toUpperCase();
+    final chipFilterCount = selectedPrograms.length +
+        selectedRegions.length +
+        selectedDivisions.length;
+    final hasActiveSearch = cleanQuery.isNotEmpty;
     final isCustomSkuValid = isValidSku(cleanQuery);
 
     // Client-side text filter over API results if query is typed
@@ -393,8 +405,44 @@ class _EventSelectionScreenState extends ConsumerState<EventSelectionScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(context.l10n.eventSelectionTitle),
+        title: Text(
+          context.l10n.eventSelectionTitle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
         actions: [
+          FilterVisibilityToggleButton(
+            buttonKey: const ValueKey('toggle_search_event_selection'),
+            isMinimized: isSearchMinimized,
+            activeFilterCount: hasActiveSearch ? 1 : 0,
+            showCountBadge: false,
+            expandIcon: Icons.search,
+            collapseIcon: Icons.search_off,
+            showTooltip: context.l10n.searchShowTooltip,
+            hideTooltip: context.l10n.searchMinimiseTooltip,
+            onToggle: () {
+              final wasMinimized =
+                  ref.read(eventHeaderVisibilityProvider).isSearchMinimized;
+              ref.read(eventHeaderVisibilityProvider.notifier).toggleSearch();
+              if (wasMinimized) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) _searchFocusNode.requestFocus();
+                });
+              }
+            },
+          ),
+          FilterVisibilityToggleButton(
+            buttonKey: const ValueKey('toggle_filters_event_selection'),
+            isMinimized: isFiltersMinimized,
+            activeFilterCount: chipFilterCount,
+            showCountBadge: true,
+            expandIcon: Icons.filter_list,
+            collapseIcon: Icons.filter_list_off,
+            showTooltip: context.l10n.filtersShowTooltip,
+            hideTooltip: context.l10n.filtersMinimiseTooltip,
+            onToggle: () =>
+                ref.read(eventHeaderVisibilityProvider.notifier).toggleFilters(),
+          ),
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: context.l10n.eventSelectionReloadTooltip,
@@ -405,51 +453,73 @@ class _EventSelectionScreenState extends ConsumerState<EventSelectionScreen> {
       body: Column(
         children: [
           // Search & Filters Header
-          Container(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surface,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.05),
-                  blurRadius: 4,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Search Input Field
-                TextField(
-                  controller: _searchController,
-                  autofocus: false,
-                  decoration: InputDecoration(
-                    hintText: context.l10n.eventSelectionSearchHint,
-                    prefixIcon: const Icon(Icons.search),
-                    suffixIcon: _searchQuery.isNotEmpty
-                        ? IconButton(
-                            icon: const Icon(Icons.clear),
-                            tooltip: context.l10n.commonClearSearch,
-                            onPressed: () {
-                              _searchController.clear();
-                              _onSearchChanged('');
-                            },
-                          )
-                        : null,
-                    isDense: true,
-                    filled: true,
-                    fillColor: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide.none,
+          CollapsibleFilterContainer(
+            isMinimized: isEntireHeaderMinimized,
+            child: Container(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                12,
+                16,
+                isFiltersMinimized ? 12 : 8,
+              ),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surface,
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.05),
+                    blurRadius: 4,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Search Input Field
+                  CollapsibleFilterContainer(
+                    isMinimized: isSearchMinimized,
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        bottom: isFiltersMinimized ? 0 : 10,
+                      ),
+                      child: TextField(
+                        controller: _searchController,
+                        focusNode: _searchFocusNode,
+                        autofocus: false,
+                        decoration: InputDecoration(
+                          hintText: context.l10n.eventSelectionSearchHint,
+                          prefixIcon: const Icon(Icons.search),
+                          suffixIcon: _searchQuery.isNotEmpty
+                              ? IconButton(
+                                  icon: const Icon(Icons.clear),
+                                  tooltip: context.l10n.commonClearSearch,
+                                  onPressed: () {
+                                    _searchController.clear();
+                                    _onSearchChanged('');
+                                  },
+                                )
+                              : null,
+                          isDense: true,
+                          filled: true,
+                          fillColor: Theme.of(context)
+                              .colorScheme
+                              .surfaceContainerHighest
+                              .withValues(alpha: 0.4),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
+                        onChanged: _onSearchChanged,
+                      ),
                     ),
                   ),
-                  onChanged: _onSearchChanged,
-                ),
-                const SizedBox(height: 10),
-                EventFiltersBar(onFiltersChanged: _fetchEvents),
-              ],
+                  CollapsibleFilterContainer(
+                    isMinimized: isFiltersMinimized,
+                    child: EventFiltersBar(onFiltersChanged: _fetchEvents),
+                  ),
+                ],
+              ),
             ),
           ),
 
@@ -567,7 +637,25 @@ class _EventSelectionScreenState extends ConsumerState<EventSelectionScreen> {
                             const SizedBox(height: 16),
                             Wrap(
                               spacing: 8,
+                              runSpacing: 8,
+                              alignment: WrapAlignment.center,
                               children: [
+                                if (isSearchMinimized && hasActiveSearch)
+                                  OutlinedButton.icon(
+                                    onPressed: () => ref
+                                        .read(eventHeaderVisibilityProvider.notifier)
+                                        .setSearchMinimized(false),
+                                    icon: const Icon(Icons.search, size: 16),
+                                    label: Text(context.l10n.searchShowTooltip),
+                                  ),
+                                if (isFiltersMinimized && chipFilterCount > 0)
+                                  OutlinedButton.icon(
+                                    onPressed: () => ref
+                                        .read(eventHeaderVisibilityProvider.notifier)
+                                        .setFiltersMinimized(false),
+                                    icon: const Icon(Icons.filter_list, size: 16),
+                                    label: Text(context.l10n.filtersShowTooltip),
+                                  ),
                                 OutlinedButton.icon(
                                   onPressed: _loadMoreEvents,
                                   icon: const Icon(Icons.date_range, size: 16),

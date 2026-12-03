@@ -775,6 +775,10 @@ void main() {
 
       await tester.pumpAndSettle();
 
+      // Expand search bar (hidden by default)
+      await tester.tap(find.byKey(const ValueKey('toggle_search_event_selection')));
+      await tester.pumpAndSettle();
+
       // Enter VE-IQ SKU
       final searchField = find.byType(TextField);
       await tester.enterText(searchField, 'VE-IQ-26-65627');

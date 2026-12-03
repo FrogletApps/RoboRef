@@ -251,7 +251,7 @@
   "@eventSelectionReloadTooltip": {
     "description": "Tooltip for the reload events button"
   },
-  "eventSelectionSearchHint": "Search by SKU (RE-... / VE-...) or event name",
+  "eventSelectionSearchHint": "Search for events",
   "@eventSelectionSearchHint": {
     "description": "Search field hint on the event selection screen"
   },
@@ -565,11 +565,11 @@
   "@workspaceTitleMatchSchedule": {
     "description": "AppBar title for the Match Schedule tab"
   },
-  "workspaceTitleTeamHistories": "Team Histories",
+  "workspaceTitleTeamHistories": "Teams",
   "@workspaceTitleTeamHistories": {
     "description": "AppBar title for the Team Histories tab"
   },
-  "workspaceTitleNotes": "RoboRef",
+  "workspaceTitleNotes": "Notes",
   "@workspaceTitleNotes": {
     "description": "AppBar title for the Incident Notes tab"
   },
@@ -767,7 +767,7 @@
       }
     }
   },
-  "matchScheduleSearchHint": "Search by match (e.g. Q12) or team...",
+  "matchScheduleSearchHint": "Search for matches",
   "@matchScheduleSearchHint": {
     "description": "Search input hint on the Match Schedule screen"
   },
@@ -873,7 +873,7 @@
       }
     }
   },
-  "teamListSearchHint": "Search by team, name, or school...",
+  "teamListSearchHint": "Search for teams",
   "@teamListSearchHint": {
     "description": "Search input hint on the Team Histories screen"
   },
@@ -1012,7 +1012,7 @@
   "@incidentsSyncingNetwork": {
     "description": "Snackbar message when syncing notes from the Incident Logger screen"
   },
-  "incidentsSearchHint": "Search by team number, rule, or notes...",
+  "incidentsSearchHint": "Search for notes",
   "@incidentsSearchHint": {
     "description": "Search input hint on the Incident Logger screen"
   },
@@ -1397,7 +1397,7 @@
   "@rulesOfficialQa": {
     "description": "Button on the Rules screen to open the official Q&A system"
   },
-  "rulesSearchHint": "Search rules (e.g. G12, SG6, Pinning, Autonomous)",
+  "rulesSearchHint": "Search for rules",
   "@rulesSearchHint": {
     "description": "Search input hint on the Game Rules Summary screen"
   },
@@ -2356,5 +2356,21 @@
   "errorRemovedFromSharedSession": "You were removed from this shared event session.",
   "@errorRemovedFromSharedSession": {
     "description": "Message shown to a participant who was kicked/removed by the admin"
+  },
+  "filtersMinimiseTooltip": "Minimise filters",
+  "@filtersMinimiseTooltip": {
+    "description": "Tooltip for button that minimises the search and filter controls"
+  },
+  "filtersShowTooltip": "Show filters",
+  "@filtersShowTooltip": {
+    "description": "Tooltip and button label to expand minimised search and filter controls"
+  },
+  "searchMinimiseTooltip": "Minimise search",
+  "@searchMinimiseTooltip": {
+    "description": "Tooltip for button that minimises the search bar"
+  },
+  "searchShowTooltip": "Show search",
+  "@searchShowTooltip": {
+    "description": "Tooltip and button label to expand a minimised search bar"
   }
 }

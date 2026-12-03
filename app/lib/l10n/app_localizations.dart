@@ -422,7 +422,7 @@ abstract class AppLocalizations {
   /// Search field hint on the event selection screen
   ///
   /// In en, this message translates to:
-  /// **'Search by SKU (RE-... / VE-...) or event name'**
+  /// **'Search for events'**
   String get eventSelectionSearchHint;
 
   /// Filter chip and list item label for all regions
@@ -695,13 +695,13 @@ abstract class AppLocalizations {
   /// AppBar title for the Team Histories tab
   ///
   /// In en, this message translates to:
-  /// **'Team Histories'**
+  /// **'Teams'**
   String get workspaceTitleTeamHistories;
 
   /// AppBar title for the Incident Notes tab
   ///
   /// In en, this message translates to:
-  /// **'RoboRef'**
+  /// **'Notes'**
   String get workspaceTitleNotes;
 
   /// AppBar title for the Game Rules Summary tab
@@ -941,7 +941,7 @@ abstract class AppLocalizations {
   /// Search input hint on the Match Schedule screen
   ///
   /// In en, this message translates to:
-  /// **'Search by match (e.g. Q12) or team...'**
+  /// **'Search for matches'**
   String get matchScheduleSearchHint;
 
   /// Error text when matches stream fails
@@ -1043,7 +1043,7 @@ abstract class AppLocalizations {
   /// Search input hint on the Team Histories screen
   ///
   /// In en, this message translates to:
-  /// **'Search by team, name, or school...'**
+  /// **'Search for teams'**
   String get teamListSearchHint;
 
   /// Accessible label prefix for team list sort options
@@ -1169,7 +1169,7 @@ abstract class AppLocalizations {
   /// Search input hint on the Incident Logger screen
   ///
   /// In en, this message translates to:
-  /// **'Search by team number, rule, or notes...'**
+  /// **'Search for notes'**
   String get incidentsSearchHint;
 
   /// Error message when incident notes fail to load
@@ -1601,7 +1601,7 @@ abstract class AppLocalizations {
   /// Search input hint on the Game Rules Summary screen
   ///
   /// In en, this message translates to:
-  /// **'Search rules (e.g. G12, SG6, Pinning, Autonomous)'**
+  /// **'Search for rules'**
   String get rulesSearchHint;
 
   /// Empty state heading on the Game Rules Summary screen
@@ -2713,6 +2713,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'You were removed from this shared event session.'**
   String get errorRemovedFromSharedSession;
+
+  /// Tooltip for button that minimises the search and filter controls
+  ///
+  /// In en, this message translates to:
+  /// **'Minimise filters'**
+  String get filtersMinimiseTooltip;
+
+  /// Tooltip and button label to expand minimised search and filter controls
+  ///
+  /// In en, this message translates to:
+  /// **'Show filters'**
+  String get filtersShowTooltip;
+
+  /// Tooltip for button that minimises the search bar
+  ///
+  /// In en, this message translates to:
+  /// **'Minimise search'**
+  String get searchMinimiseTooltip;
+
+  /// Tooltip and button label to expand a minimised search bar
+  ///
+  /// In en, this message translates to:
+  /// **'Show search'**
+  String get searchShowTooltip;
 }
 
 class _AppLocalizationsDelegate

@@ -102,7 +102,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Pick An Event'), findsOneWidget);
-    expect(find.text('Search by SKU (RE-... / VE-...) or event name'), findsOneWidget);
+    expect(find.byKey(const ValueKey('toggle_search_event_selection')), findsOneWidget);
+    expect(find.text('Search for events'), findsNothing);
 
     // Test selecting a live event
     expect(find.text('RE-V5RC-26-4487'), findsOneWidget);

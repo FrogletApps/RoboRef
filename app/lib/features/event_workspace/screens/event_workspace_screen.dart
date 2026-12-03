@@ -197,7 +197,7 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
     final titles = [
       context.l10n.workspaceTitleMatchSchedule,
       context.l10n.workspaceTitleTeamHistories,
-      context.l10n.appTitle,
+      context.l10n.workspaceTitleNotes,
       context.l10n.workspaceTitleRules,
       context.l10n.workspaceTitleManage,
     ];
