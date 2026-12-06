@@ -391,18 +391,21 @@
   "@eventSelectionEventsHeader": {
     "description": "Section header for the events list"
   },
-  "eventSelectionFoundEventsSummary": "{count, plural, =1{Found 1 event between {startDate} and {endDate}} other{Found {count} events between {startDate} and {endDate}}}",
-  "@eventSelectionFoundEventsSummary": {
-    "description": "Summary count of events found in the active date window",
+  "eventSelectionFoundEventsCount": "{count, plural, =1{Found 1 event} other{Found {count} events}}",
+  "@eventSelectionFoundEventsCount": {
+    "description": "Summary count of events found",
     "placeholders": {
       "count": {
         "type": "int"
-      },
-      "startDate": {
-        "type": "String"
-      },
-      "endDate": {
-        "type": "String"
+      }
+    }
+  },
+  "eventSelectionFoundEventsCountPlus": "Found {count}+ events",
+  "@eventSelectionFoundEventsCountPlus": {
+    "description": "Summary count of events found when additional pages are available",
+    "placeholders": {
+      "count": {
+        "type": "int"
       }
     }
   },
@@ -2441,17 +2444,5 @@
   "eventSelectionChangeDateRange": "Change Date Range",
   "@eventSelectionChangeDateRange": {
     "description": "Button label in empty state to open the date range filter sheet"
-  },
-  "eventSelectionFoundEventsFromSummary": "{count, plural, =1{Found 1 event from {startDate}} other{Found {count} events from {startDate}}}",
-  "@eventSelectionFoundEventsFromSummary": {
-    "description": "Summary count of events found when no end date is set",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "startDate": {
-        "type": "String"
-      }
-    }
   }
 }

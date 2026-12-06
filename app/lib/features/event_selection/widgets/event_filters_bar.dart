@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/l10n/l10n.dart';
@@ -67,166 +68,139 @@ class EventFiltersBar extends ConsumerWidget {
         .toList();
     final hasActiveFilters = filters.hasActiveFilters;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final programsGroup = Wrap(
+      spacing: 8.0,
+      runSpacing: 6.0,
+      alignment: WrapAlignment.center,
+      children: programs.map((program) {
+        final isSelected = program == 'All'
+            ? selectedPrograms.isEmpty
+            : selectedPrograms.contains(program);
+        final displayLabel =
+            program == 'All' ? context.l10n.commonAll : program;
+        return FilterChip(
+          label: Text(displayLabel),
+          selected: isSelected,
+          onSelected: (_) {
+            final notifier = ref.read(eventFiltersProvider.notifier);
+            if (program == 'All') {
+              notifier.setPrograms(const {});
+            } else {
+              notifier.toggleProgram(program);
+            }
+            onFiltersChanged();
+          },
+          showCheckmark: program != 'All',
+          checkmarkColor: Colors.white,
+          backgroundColor: Theme.of(context)
+              .colorScheme
+              .surfaceContainerHighest
+              .withValues(alpha: 0.3),
+          selectedColor: _programChipColor(context, program),
+          labelStyle: TextStyle(
+            color: isSelected ? Colors.white : null,
+            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+          ),
+        );
+      }).toList(),
+    );
+
+    final regionDivisionGroup = Wrap(
+      spacing: 8.0,
+      runSpacing: 6.0,
+      alignment: WrapAlignment.center,
       children: [
-        // Program Filter Chips (Multi-Select)
-        Center(
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: programs.map((program) {
-                final isSelected = program == 'All'
-                    ? selectedPrograms.isEmpty
-                    : selectedPrograms.contains(program);
-                final displayLabel =
-                    program == 'All' ? context.l10n.commonAll : program;
-                return Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4.0),
-                  child: FilterChip(
-                    label: Text(displayLabel),
-                    selected: isSelected,
-                    onSelected: (_) {
-                      final notifier = ref.read(eventFiltersProvider.notifier);
-                      if (program == 'All') {
-                        notifier.setPrograms(const {});
-                      } else {
-                        notifier.toggleProgram(program);
-                      }
-                      onFiltersChanged();
-                    },
-                    showCheckmark: program != 'All',
-                    checkmarkColor: Colors.white,
-                    backgroundColor: Theme.of(context)
-                        .colorScheme
-                        .surfaceContainerHighest
-                        .withValues(alpha: 0.3),
-                    selectedColor: _programChipColor(context, program),
-                    labelStyle: TextStyle(
-                      color: isSelected ? Colors.white : null,
-                      fontWeight:
-                          isSelected ? FontWeight.bold : FontWeight.normal,
-                    ),
+        FilterChip(
+          avatar: Icon(
+            selectedRegions.isEmpty ? Icons.public_outlined : Icons.public,
+            size: 16,
+            color: selectedRegions.isNotEmpty
+                ? Theme.of(context).colorScheme.onPrimary
+                : Theme.of(context).colorScheme.primary,
+          ),
+          label: Text(
+            selectedRegions.isEmpty
+                ? context.l10n.eventSelectionAllRegions
+                : selectedRegions.length == 1
+                    ? context.l10n.eventSelectionRegionSelected(
+                        selectedRegions.first,
+                      )
+                    : context.l10n.eventSelectionRegionsSelected(
+                        selectedRegions.length,
+                      ),
+          ),
+          selected: selectedRegions.isNotEmpty,
+          showCheckmark: false,
+          onSelected: (_) => _showRegionPickerModal(
+            context,
+            ref,
+            selectedRegions,
+          ),
+          deleteIcon: selectedRegions.isNotEmpty
+              ? Icon(
+                  Icons.close,
+                  size: 16,
+                  color: Theme.of(context).colorScheme.onPrimary,
+                )
+              : const Icon(Icons.arrow_drop_down, size: 18),
+          onDeleted: selectedRegions.isNotEmpty
+              ? () {
+                  ref.read(eventFiltersProvider.notifier).setRegions(const {});
+                  onFiltersChanged();
+                }
+              : () => _showRegionPickerModal(
+                    context,
+                    ref,
+                    selectedRegions,
                   ),
-                );
-              }).toList(),
-            ),
+          backgroundColor: Theme.of(context)
+              .colorScheme
+              .surfaceContainerHighest
+              .withValues(alpha: 0.3),
+          selectedColor: Theme.of(context).colorScheme.primary,
+          labelStyle: TextStyle(
+            color: selectedRegions.isNotEmpty
+                ? Theme.of(context).colorScheme.onPrimary
+                : null,
+            fontWeight: selectedRegions.isNotEmpty
+                ? FontWeight.bold
+                : FontWeight.normal,
           ),
         ),
-        const SizedBox(height: 8),
+        for (final divisionConfig in activeDivisionConfigs)
+          _buildDivisionChip(
+            context,
+            ref,
+            divisionConfig,
+            selectedDivisions,
+          ),
+      ],
+    );
 
-        // Region & Division Filter Chips + Reset Button
-        Row(
-          children: [
-            Expanded(
-              child: Center(
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      FilterChip(
-                        avatar: Icon(
-                          selectedRegions.isEmpty
-                              ? Icons.public_outlined
-                              : Icons.public,
-                          size: 16,
-                          color: selectedRegions.isNotEmpty
-                              ? Theme.of(context).colorScheme.onPrimary
-                              : Theme.of(context).colorScheme.primary,
-                        ),
-                        label: Text(
-                          selectedRegions.isEmpty
-                              ? context.l10n.eventSelectionAllRegions
-                              : selectedRegions.length == 1
-                                  ? context.l10n.eventSelectionRegionSelected(
-                                      selectedRegions.first,
-                                    )
-                                  : context.l10n.eventSelectionRegionsSelected(
-                                      selectedRegions.length,
-                                    ),
-                        ),
-                        selected: selectedRegions.isNotEmpty,
-                        showCheckmark: false,
-                        onSelected: (_) => _showRegionPickerModal(
-                          context,
-                          ref,
-                          selectedRegions,
-                        ),
-                        deleteIcon: selectedRegions.isNotEmpty
-                            ? Icon(
-                                Icons.close,
-                                size: 16,
-                                color: Theme.of(context).colorScheme.onPrimary,
-                              )
-                            : const Icon(Icons.arrow_drop_down, size: 18),
-                        onDeleted: selectedRegions.isNotEmpty
-                            ? () {
-                                ref
-                                    .read(eventFiltersProvider.notifier)
-                                    .setRegions(const {});
-                                onFiltersChanged();
-                              }
-                            : () => _showRegionPickerModal(
-                                  context,
-                                  ref,
-                                  selectedRegions,
-                                ),
-                        backgroundColor: Theme.of(context)
-                            .colorScheme
-                            .surfaceContainerHighest
-                            .withValues(alpha: 0.3),
-                        selectedColor: Theme.of(context).colorScheme.primary,
-                        labelStyle: TextStyle(
-                          color: selectedRegions.isNotEmpty
-                              ? Theme.of(context).colorScheme.onPrimary
-                              : null,
-                          fontWeight: selectedRegions.isNotEmpty
-                              ? FontWeight.bold
-                              : FontWeight.normal,
-                        ),
-                      ),
-                      for (final divisionConfig in activeDivisionConfigs) ...[
-                        const SizedBox(width: 8),
-                        _buildDivisionChip(
-                          context,
-                          ref,
-                          divisionConfig,
-                          selectedDivisions,
-                        ),
-                      ],
-                      const SizedBox(width: 8),
-                      _buildDateFilterChip(context, ref, filters),
-                    ],
-                  ),
-                ),
-              ),
+    final dateGroup = _buildDateFilterChip(context, ref, filters);
+
+    return ResponsiveFiltersLayout(
+      key: const ValueKey('event_filters_responsive_layout'),
+      separatorColor: Theme.of(context).colorScheme.outlineVariant,
+      separatorGap: 17.0,
+      separatorHeight: 22.0,
+      verticalSpacing: 8.0,
+      children: [
+        programsGroup,
+        regionDivisionGroup,
+        dateGroup,
+        if (hasActiveFilters)
+          TextButton.icon(
+            onPressed: () {
+              ref.read(eventFiltersProvider.notifier).resetFilters();
+              onFiltersChanged();
+            },
+            icon: const Icon(Icons.clear_all, size: 16),
+            label: Text(
+              context.l10n.eventSelectionResetFilters,
+              style: const TextStyle(fontSize: 12),
             ),
-            if (hasActiveFilters) ...[
-              const SizedBox(width: 8),
-              TextButton.icon(
-                onPressed: () {
-                  ref.read(eventFiltersProvider.notifier).resetFilters();
-                  onFiltersChanged();
-                },
-                icon: const Icon(Icons.clear_all, size: 16),
-                label: Text(
-                  context.l10n.eventSelectionResetFilters,
-                  style: const TextStyle(fontSize: 12),
-                ),
-                style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-              ),
-            ],
-          ],
-        ),
+          ),
       ],
     );
   }
@@ -1224,5 +1198,213 @@ class _EventDateRangePickerSheetState extends State<EventDateRangePickerSheet> {
         ),
       ),
     );
+  }
+}
+
+/// Lays out filter groups on a single centered horizontal line with vertical
+/// separators when space permits, or stacks every group onto its own line.
+class ResponsiveFiltersLayout extends MultiChildRenderObjectWidget {
+  final Color separatorColor;
+  final double separatorGap;
+  final double separatorHeight;
+  final double verticalSpacing;
+
+  const ResponsiveFiltersLayout({
+    super.key,
+    required this.separatorColor,
+    this.separatorGap = 17.0,
+    this.separatorHeight = 22.0,
+    this.verticalSpacing = 8.0,
+    required super.children,
+  });
+
+  @override
+  RenderResponsiveFiltersLayout createRenderObject(BuildContext context) {
+    return RenderResponsiveFiltersLayout(
+      separatorColor: separatorColor,
+      separatorGap: separatorGap,
+      separatorHeight: separatorHeight,
+      verticalSpacing: verticalSpacing,
+    );
+  }
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    RenderResponsiveFiltersLayout renderObject,
+  ) {
+    renderObject
+      ..separatorColor = separatorColor
+      ..separatorGap = separatorGap
+      ..separatorHeight = separatorHeight
+      ..verticalSpacing = verticalSpacing;
+  }
+}
+
+class _ResponsiveFiltersParentData extends ContainerBoxParentData<RenderBox> {}
+
+/// RenderObject for [ResponsiveFiltersLayout].
+class RenderResponsiveFiltersLayout extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _ResponsiveFiltersParentData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _ResponsiveFiltersParentData> {
+  Color _separatorColor;
+  double _separatorGap;
+  double _separatorHeight;
+  double _verticalSpacing;
+
+  bool _isSingleLine = false;
+  final List<double> _separatorXPositions = [];
+
+  RenderResponsiveFiltersLayout({
+    required Color separatorColor,
+    required double separatorGap,
+    required double separatorHeight,
+    required double verticalSpacing,
+  })  : _separatorColor = separatorColor,
+        _separatorGap = separatorGap,
+        _separatorHeight = separatorHeight,
+        _verticalSpacing = verticalSpacing;
+
+  Color get separatorColor => _separatorColor;
+  set separatorColor(Color value) {
+    if (_separatorColor == value) return;
+    _separatorColor = value;
+    markNeedsPaint();
+  }
+
+  double get separatorGap => _separatorGap;
+  set separatorGap(double value) {
+    if (_separatorGap == value) return;
+    _separatorGap = value;
+    markNeedsLayout();
+  }
+
+  double get separatorHeight => _separatorHeight;
+  set separatorHeight(double value) {
+    if (_separatorHeight == value) return;
+    _separatorHeight = value;
+    markNeedsPaint();
+  }
+
+  double get verticalSpacing => _verticalSpacing;
+  set verticalSpacing(double value) {
+    if (_verticalSpacing == value) return;
+    _verticalSpacing = value;
+    markNeedsLayout();
+  }
+
+  bool get isSingleLine => _isSingleLine;
+  List<double> get separatorXPositions =>
+      List.unmodifiable(_separatorXPositions);
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _ResponsiveFiltersParentData) {
+      child.parentData = _ResponsiveFiltersParentData();
+    }
+  }
+
+  @override
+  void performLayout() {
+    _separatorXPositions.clear();
+    if (childCount == 0) {
+      _isSingleLine = false;
+      size = constraints.constrain(Size.zero);
+      return;
+    }
+
+    final maxWidth = constraints.maxWidth;
+    final childConstraints = BoxConstraints(minWidth: 0, maxWidth: maxWidth);
+
+    double totalChildWidth = 0.0;
+    double maxChildWidth = 0.0;
+    double maxChildHeight = 0.0;
+
+    RenderBox? child = firstChild;
+    while (child != null) {
+      child.layout(childConstraints, parentUsesSize: true);
+      totalChildWidth += child.size.width;
+      if (child.size.width > maxChildWidth) {
+        maxChildWidth = child.size.width;
+      }
+      if (child.size.height > maxChildHeight) {
+        maxChildHeight = child.size.height;
+      }
+      child = childAfter(child);
+    }
+
+    final totalSingleLineWidth =
+        totalChildWidth + (childCount - 1) * _separatorGap;
+    _isSingleLine = maxWidth.isFinite && totalSingleLineWidth <= maxWidth;
+
+    if (_isSingleLine) {
+      final rowHeight = maxChildHeight;
+      double x = ((maxWidth - totalSingleLineWidth) / 2)
+          .clamp(0.0, double.infinity);
+
+      child = firstChild;
+      while (child != null) {
+        final parentData = child.parentData! as _ResponsiveFiltersParentData;
+        parentData.offset = Offset(x, (rowHeight - child.size.height) / 2);
+        final next = childAfter(child);
+        if (next != null) {
+          _separatorXPositions.add(x + child.size.width + _separatorGap / 2);
+          x += child.size.width + _separatorGap;
+        }
+        child = next;
+      }
+
+      size = constraints.constrain(Size(maxWidth, rowHeight));
+    } else {
+      double y = 0.0;
+      child = firstChild;
+      while (child != null) {
+        final parentData = child.parentData! as _ResponsiveFiltersParentData;
+        final double x = maxWidth.isFinite
+            ? ((maxWidth - child.size.width) / 2).clamp(0.0, double.infinity)
+            : 0.0;
+        parentData.offset = Offset(x, y);
+        final next = childAfter(child);
+        y += child.size.height;
+        if (next != null) {
+          y += _verticalSpacing;
+        }
+        child = next;
+      }
+
+      size = constraints.constrain(
+        Size(maxWidth.isFinite ? maxWidth : maxChildWidth, y),
+      );
+    }
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    defaultPaint(context, offset);
+    if (_isSingleLine && _separatorXPositions.isNotEmpty) {
+      final lineHeight = _separatorHeight.clamp(
+        0.0,
+        (size.height - 4.0).clamp(0.0, double.infinity),
+      );
+      final top = offset.dy + (size.height - lineHeight) / 2;
+      final paint = Paint()
+        ..color = _separatorColor
+        ..strokeWidth = 1.0;
+
+      for (final sepX in _separatorXPositions) {
+        final x = offset.dx + sepX;
+        context.canvas.drawLine(
+          Offset(x, top),
+          Offset(x, top + lineHeight),
+          paint,
+        );
+      }
+    }
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
+    return defaultHitTestChildren(result, position: position);
   }
 }

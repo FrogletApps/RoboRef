@@ -478,46 +478,11 @@ class _EventSelectionScreenState extends ConsumerState<EventSelectionScreen> {
     }
 
     final displayEvents = filteredApiEvents;
-
-    DateTime? firstDate;
-    DateTime? lastDate;
-
-    if (displayEvents.isNotEmpty) {
-      for (final e in displayEvents) {
-        final start = DateTime.tryParse(e.startDate);
-        final end = DateTime.tryParse(e.endDate) ?? start;
-        if (start != null) {
-          if (firstDate == null || start.isBefore(firstDate)) {
-            firstDate = start;
-          }
-        }
-        if (end != null) {
-          if (lastDate == null || end.isAfter(lastDate)) {
-            lastDate = end;
-          }
-        }
-      }
-    }
-
-    firstDate ??= filters.effectiveStartDate();
-    lastDate ??= filters.endDate;
-
     final locale = getUserLocale(context);
-    final yDateStr = formatEventDate(firstDate.toIso8601String(), locale);
-    final String searchSummary;
-    if (lastDate != null) {
-      final zDateStr = formatEventDate(lastDate.toIso8601String(), locale);
-      searchSummary = context.l10n.eventSelectionFoundEventsSummary(
-        displayEvents.length,
-        yDateStr,
-        zDateStr,
-      );
-    } else {
-      searchSummary = context.l10n.eventSelectionFoundEventsFromSummary(
-        displayEvents.length,
-        yDateStr,
-      );
-    }
+    final hasMoreEvents = _hasMorePages && displayEvents.isNotEmpty;
+    final searchSummary = hasMoreEvents
+        ? context.l10n.eventSelectionFoundEventsCountPlus(displayEvents.length)
+        : context.l10n.eventSelectionFoundEventsCount(displayEvents.length);
 
     return Scaffold(
       appBar: AppBar(

@@ -156,7 +156,7 @@ void main() {
 
       // Verify Events title and search summary label
       expect(find.text('Events'), findsOneWidget);
-      expect(find.text('Found 3 events between Apr 25, 2026 and May 5, 2026'), findsOneWidget);
+      expect(find.text('Found 3 events'), findsOneWidget);
 
       // Verify preloaded list contains V5RC and VIQRC events
       expect(find.text('RE-V5RC-24-8909'), findsOneWidget);
@@ -1021,6 +1021,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(requestedPages, equals(['1']));
+      expect(find.text('Found 50+ events'), findsOneWidget);
 
       final loadMoreFinder = find.widgetWithText(OutlinedButton, 'Load More Events');
       await tester.scrollUntilVisible(
@@ -1041,6 +1042,15 @@ void main() {
         scrollable: find.byType(Scrollable).last,
       );
       expect(find.text('RE-V5RC-26-9999'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('Events'),
+        -1000,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Found 51 events'), findsOneWidget);
+      expect(find.text('Found 50+ events'), findsNothing);
     });
 
     testWidgets('EventDateRangePickerSheet meets accessibility guidelines in light & dark themes and scales at 200% without overflow', (WidgetTester tester) async {

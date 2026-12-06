@@ -480,4 +480,102 @@ void main() {
       expect(filterChangeCount, equals(4));
     });
   });
+
+  group('ResponsiveFiltersLayout Widget Tests', () {
+    testWidgets('places all filter groups on one line with vertical separators on wide viewports and stacks all on narrow viewports', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+
+      // 1. Wide viewport: single line with separators
+      tester.view.physicalSize = const Size(1800, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          key: const ValueKey('wide_filters'),
+          overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: EventFiltersBar(onFiltersChanged: () {}),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final layoutFinder = find.byKey(const ValueKey('event_filters_responsive_layout'));
+      var renderLayout = tester.renderObject<RenderResponsiveFiltersLayout>(layoutFinder);
+      expect(renderLayout.isSingleLine, isTrue);
+      expect(renderLayout.separatorXPositions.length, equals(2));
+
+      final allChipCenterY = tester.getCenter(find.widgetWithText(FilterChip, 'All')).dy;
+      final regionChipCenterY = tester.getCenter(find.text('All Regions')).dy;
+      final dateChipCenterY = tester.getCenter(find.text('From Today')).dy;
+      expect((allChipCenterY - regionChipCenterY).abs(), lessThanOrEqualTo(1.0));
+      expect((regionChipCenterY - dateChipCenterY).abs(), lessThanOrEqualTo(1.0));
+
+      // Activate a filter so Reset Filters appears on the same line on wide viewport
+      await tester.tap(find.widgetWithText(FilterChip, 'V5RC'));
+      await tester.pumpAndSettle();
+
+      renderLayout = tester.renderObject<RenderResponsiveFiltersLayout>(layoutFinder);
+      expect(renderLayout.isSingleLine, isTrue);
+      expect(renderLayout.separatorXPositions.length, equals(3));
+      final resetCenterY = tester.getCenter(find.text('Reset Filters')).dy;
+      expect((allChipCenterY - resetCenterY).abs(), lessThanOrEqualTo(1.0));
+
+      // 2. Narrow viewport: all groups stack onto separate lines (including Reset Filters)
+      tester.view.physicalSize = const Size(390, 844);
+      await tester.pumpAndSettle();
+
+      renderLayout = tester.renderObject<RenderResponsiveFiltersLayout>(layoutFinder);
+      expect(renderLayout.isSingleLine, isFalse);
+      expect(renderLayout.separatorXPositions, isEmpty);
+
+      final stackedProgramY = tester.getCenter(find.widgetWithText(FilterChip, 'All')).dy;
+      final stackedRegionY = tester.getCenter(find.text('All Regions')).dy;
+      final stackedDateY = tester.getCenter(find.text('From Today')).dy;
+      final stackedResetY = tester.getCenter(find.text('Reset Filters')).dy;
+
+      expect(stackedProgramY, lessThan(stackedRegionY));
+      expect(stackedRegionY, lessThan(stackedDateY));
+      expect(stackedDateY, lessThan(stackedResetY));
+
+      // 3. 200% text scaling on narrow viewport with active filters: no overflow or overlap
+      await tester.pumpWidget(
+        ProviderScope(
+          key: const ValueKey('narrow_200_filters'),
+          overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: const TextScaler.linear(2.0),
+              ),
+              child: child!,
+            ),
+            home: Scaffold(
+              body: EventFiltersBar(onFiltersChanged: () {}),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      final scaledRegionRect = tester.getRect(find.text('All Regions'));
+      final scaledDateRect = tester.getRect(find.text('From Today'));
+      final scaledResetRect = tester.getRect(find.text('Reset Filters'));
+      expect(scaledRegionRect.overlaps(scaledDateRect), isFalse);
+      expect(scaledDateRect.overlaps(scaledResetRect), isFalse);
+      expect(scaledRegionRect.overlaps(scaledResetRect), isFalse);
+    });
+  });
 }

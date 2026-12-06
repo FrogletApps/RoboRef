@@ -530,12 +530,17 @@ abstract class AppLocalizations {
   /// **'Events'**
   String get eventSelectionEventsHeader;
 
-  /// Summary count of events found in the active date window
+  /// Summary count of events found
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{Found 1 event between {startDate} and {endDate}} other{Found {count} events between {startDate} and {endDate}}}'**
-  String eventSelectionFoundEventsSummary(
-      int count, String startDate, String endDate);
+  /// **'{count, plural, =1{Found 1 event} other{Found {count} events}}'**
+  String eventSelectionFoundEventsCount(int count);
+
+  /// Summary count of events found when additional pages are available
+  ///
+  /// In en, this message translates to:
+  /// **'Found {count}+ events'**
+  String eventSelectionFoundEventsCountPlus(int count);
 
   /// Loading text when fetching events from the VEX Events API
   ///
@@ -2830,12 +2835,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Change Date Range'**
   String get eventSelectionChangeDateRange;
-
-  /// Summary count of events found when no end date is set
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{Found 1 event from {startDate}} other{Found {count} events from {startDate}}}'**
-  String eventSelectionFoundEventsFromSummary(int count, String startDate);
 }
 
 class _AppLocalizationsDelegate

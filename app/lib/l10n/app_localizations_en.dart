@@ -269,15 +269,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get eventSelectionEventsHeader => 'Events';
 
   @override
-  String eventSelectionFoundEventsSummary(
-      int count, String startDate, String endDate) {
+  String eventSelectionFoundEventsCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Found $count events between $startDate and $endDate',
-      one: 'Found 1 event between $startDate and $endDate',
+      other: 'Found $count events',
+      one: 'Found 1 event',
     );
     return '$_temp0';
+  }
+
+  @override
+  String eventSelectionFoundEventsCountPlus(int count) {
+    return 'Found $count+ events';
   }
 
   @override
@@ -1715,15 +1719,4 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get eventSelectionChangeDateRange => 'Change Date Range';
-
-  @override
-  String eventSelectionFoundEventsFromSummary(int count, String startDate) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Found $count events from $startDate',
-      one: 'Found 1 event from $startDate',
-    );
-    return '$_temp0';
-  }
 }
