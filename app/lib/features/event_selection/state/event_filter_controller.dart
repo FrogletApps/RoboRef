@@ -47,8 +47,17 @@ class EventFiltersState {
   DateTime effectiveStartDate([DateTime? now]) =>
       startDate ?? dateOnly(now ?? DateTime.now());
 
-  /// Start timestamp in UTC at 00:00:00Z for the effective calendar day.
+  /// Start timestamp for the VEX Events API.
+  /// VEX Events treats `start` as a strict `>` boundary on event dates, so
+  /// sending 23:59:59Z of the previous calendar day makes the chosen start date inclusive.
   DateTime apiStartDate([DateTime? now]) {
+    final d = effectiveStartDate(now);
+    return DateTime.utc(d.year, d.month, d.day)
+        .subtract(const Duration(seconds: 1));
+  }
+
+  /// Inclusive start boundary at 00:00:00Z for local cache filtering and pruning.
+  DateTime cacheWindowStart([DateTime? now]) {
     final d = effectiveStartDate(now);
     return DateTime.utc(d.year, d.month, d.day);
   }

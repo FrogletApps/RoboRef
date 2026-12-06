@@ -290,7 +290,8 @@ void main() {
       expect(initialState.startDate, isNull);
       expect(initialState.endDate, isNull);
       expect(initialState.effectiveStartDate(refNow), equals(DateTime(2026, 12, 6)));
-      expect(initialState.apiStartDate(refNow), equals(DateTime.utc(2026, 12, 6)));
+      expect(initialState.apiStartDate(refNow), equals(DateTime.utc(2026, 12, 5, 23, 59, 59)));
+      expect(initialState.cacheWindowStart(refNow), equals(DateTime.utc(2026, 12, 6)));
       expect(initialState.apiEndDate, isNull);
       expect(initialState.hasCustomDateRangeAt(refNow), isFalse);
       expect(initialState.hasActiveFilters, isFalse);
@@ -306,7 +307,8 @@ void main() {
       var state = container.read(eventFiltersProvider);
       expect(state.startDate, equals(DateTime(2026, 11, 1)));
       expect(state.endDate, isNull);
-      expect(state.apiStartDate(refNow), equals(DateTime.utc(2026, 11, 1)));
+      expect(state.apiStartDate(refNow), equals(DateTime.utc(2026, 10, 31, 23, 59, 59)));
+      expect(state.cacheWindowStart(refNow), equals(DateTime.utc(2026, 11, 1)));
       expect(state.apiEndDate, isNull);
       expect(state.hasCustomDateRangeAt(refNow), isTrue);
       expect(state.hasActiveFilters, isTrue);
@@ -321,7 +323,7 @@ void main() {
       state = container.read(eventFiltersProvider);
       expect(state.startDate, equals(DateTime(2026, 11, 1)));
       expect(state.endDate, equals(DateTime(2026, 11, 15)));
-      expect(state.apiStartDate(refNow), equals(DateTime.utc(2026, 11, 1)));
+      expect(state.apiStartDate(refNow), equals(DateTime.utc(2026, 10, 31, 23, 59, 59)));
       expect(state.apiEndDate, equals(DateTime.utc(2026, 11, 15, 23, 59, 59)));
 
       // Clamps endDate if endDate < startDate

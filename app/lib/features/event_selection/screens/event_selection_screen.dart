@@ -97,7 +97,7 @@ class _EventSelectionScreenState extends ConsumerState<EventSelectionScreen> {
     try {
       final filters = ref.read(eventFiltersProvider);
       final cached = _getFilteredCachedEvents(
-        filters.apiStartDate(),
+        filters.cacheWindowStart(),
         filters.apiEndDate,
       );
       if (cached.isNotEmpty) {
@@ -201,7 +201,7 @@ class _EventSelectionScreenState extends ConsumerState<EventSelectionScreen> {
             programs: filters.programs,
             regions: filters.regions,
             divisions: filters.divisions,
-            windowStart: apiStart,
+            windowStart: isDirectSku ? null : filters.cacheWindowStart(),
             windowEnd: cacheWindowEnd,
           );
         }
@@ -320,7 +320,10 @@ class _EventSelectionScreenState extends ConsumerState<EventSelectionScreen> {
       _lastFetchedEndDate = nextEnd;
       List<EventModel> cachedForWindow = const [];
       try {
-        cachedForWindow = _getFilteredCachedEvents(nextStart, nextEnd);
+        cachedForWindow = _getFilteredCachedEvents(
+          filters.cacheWindowStart(),
+          nextEnd,
+        );
       } catch (_) {}
       setState(() {
         _sessionVisibleSkus.clear();

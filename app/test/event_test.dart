@@ -825,8 +825,12 @@ void main() {
       addTearDown(() async => testDb.close());
 
       final now = DateTime.now();
-      final todayUtc = DateTime.utc(now.year, now.month, now.day);
-      final thirtyDaysAgoUtc = DateTime.utc(now.year, now.month, now.day).subtract(const Duration(days: 30));
+      final todayApiStartUtc = DateTime.utc(now.year, now.month, now.day)
+          .subtract(const Duration(seconds: 1));
+      final todayMidnightIso = DateTime(now.year, now.month, now.day)
+          .toIso8601String();
+      final thirtyDaysAgoUtc = DateTime.utc(now.year, now.month, now.day)
+          .subtract(const Duration(days: 30));
       final recordedParams = <Map<String, String>>[];
 
       final mockHttpClient = MockClient((request) async {
@@ -834,7 +838,7 @@ void main() {
         final startParam = request.url.queryParameters['start'];
         final endParam = request.url.queryParameters['end'];
 
-        if (startParam == todayUtc.toIso8601String() && endParam == null) {
+        if (startParam == todayApiStartUtc.toIso8601String() && endParam == null) {
           return http.Response(
             jsonEncode({
               'data': [
@@ -843,8 +847,8 @@ void main() {
                   'sku': 'RE-V5RC-26-TODAY',
                   'name': 'Upcoming Event Today',
                   'program': {'code': 'V5RC'},
-                  'start': todayUtc.add(const Duration(days: 2)).toIso8601String(),
-                  'end': todayUtc.add(const Duration(days: 3)).toIso8601String(),
+                  'start': todayMidnightIso,
+                  'end': todayMidnightIso,
                 },
               ],
             }),
@@ -891,9 +895,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // 1. Initial request sends start = today 00:00:00Z and omits end
+      // 1. Initial request sends start = previous day 23:59:59Z (inclusive of today) and omits end
       expect(recordedParams, isNotEmpty);
-      expect(recordedParams.first['start'], equals(todayUtc.toIso8601String()));
+      expect(recordedParams.first['start'], equals(todayApiStartUtc.toIso8601String()));
       expect(recordedParams.first.containsKey('end'), isFalse);
       expect(find.text('RE-V5RC-26-TODAY'), findsOneWidget);
       expect(find.text('From Today'), findsOneWidget);
@@ -911,7 +915,7 @@ void main() {
         dateOnly(now).subtract(const Duration(days: 30)).year,
         dateOnly(now).subtract(const Duration(days: 30)).month,
         dateOnly(now).subtract(const Duration(days: 30)).day,
-      );
+      ).subtract(const Duration(seconds: 1));
       final expectedPastEnd = DateTime.utc(now.year, now.month, now.day, 23, 59, 59);
       expect(recordedParams.last['start'], equals(expectedPastStart.toIso8601String()));
       expect(recordedParams.last['end'], equals(expectedPastEnd.toIso8601String()));
@@ -936,7 +940,7 @@ void main() {
       await tester.tap(find.text('Reset Filters'));
       await tester.pumpAndSettle();
 
-      expect(recordedParams.last['start'], equals(todayUtc.toIso8601String()));
+      expect(recordedParams.last['start'], equals(todayApiStartUtc.toIso8601String()));
       expect(recordedParams.last.containsKey('end'), isFalse);
       expect(find.text('RE-V5RC-26-TODAY'), findsOneWidget);
       expect(find.text('RE-V5RC-26-PAST'), findsNothing);
