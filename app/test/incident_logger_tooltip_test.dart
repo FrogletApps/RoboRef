@@ -607,14 +607,14 @@ void main() {
       matchId: 'Q12',
       ruleCodesJson: jsonEncode(['<SG1>', '<GG2>']),
       severity: 'major',
-      notes: 'Upgraded after replay review with additional field referee notes',
+      notes: 'Upgraded after replay review with additional head referee notes',
       refereeName: 'Head Referee Alice',
       deviceId: 'dev-alice',
       createdAt: createdAt,
       updatedAt: editedAt,
       editHistoryJson: encodeNoteEditHistory([
         NoteEditEntry(
-          editedBy: 'Field Referee Bob',
+          editedBy: 'Head Referee Bob',
           editedByDeviceId: 'dev-bob',
           editedAt: editedAt,
           changes: const NoteEditChanges(
@@ -624,7 +624,7 @@ void main() {
             ruleCodes: NoteValueChange(from: ['<SG1>'], to: ['<SG1>', '<GG2>']),
             notes: NoteValueChange(
               from: 'Initial warning',
-              to: 'Upgraded after replay review with additional field referee notes',
+              to: 'Upgraded after replay review with additional head referee notes',
             ),
           ),
         ),

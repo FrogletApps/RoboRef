@@ -478,7 +478,7 @@ void main() {
             'dev-c': 'head referee',
             'dev-a': 'Head Referee',
             'dev-b': 'Head Referee',
-            'dev-unique': 'Field 1 Ref',
+            'dev-unique': 'Field 1 Head Ref',
           },
           orderHintByDeviceId: {
             'dev-a': 3000,
@@ -491,7 +491,7 @@ void main() {
           'dev-a': 'Head Referee - 1',
           'dev-c': 'head referee - 2',
           'dev-b': 'Head Referee - 3',
-          'dev-unique': 'Field 1 Ref',
+          'dev-unique': 'Field 1 Head Ref',
         }),
       );
 
@@ -719,12 +719,12 @@ void main() {
       expect(find.text('Head Referee - 2'), findsOneWidget);
 
       // 4. When second referee changes name, suffix automatically disappears for the remaining Head Referee
-      bobName = 'Field 2 Ref';
+      bobName = 'Field 2 Head Ref';
       await container.read(shareControllerProvider.notifier).refreshShareStatus(sku);
       await tester.pumpAndSettle();
 
       expect(find.text('Head Referee'), findsOneWidget);
-      expect(find.text('Field 2 Ref'), findsOneWidget);
+      expect(find.text('Field 2 Head Ref'), findsOneWidget);
       expect(find.text('Head Referee - 1'), findsNothing);
       expect(container.read(localRefereeDisambiguationSuffixProvider), isNull);
     });

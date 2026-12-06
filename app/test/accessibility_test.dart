@@ -189,7 +189,7 @@ void main() {
             i == 0
                 ? encodeNoteEditHistory([
                     NoteEditEntry(
-                      editedBy: 'Field Ref Bob',
+                      editedBy: 'Head Ref Bob',
                       editedByDeviceId: 'peer-device-uuid',
                       editedAt: nowMs + 60000,
                       changes: const NoteEditChanges(
@@ -399,7 +399,7 @@ void main() {
           updatedAt: nowMs + 60000,
           editHistoryJson: encodeNoteEditHistory([
             NoteEditEntry(
-              editedBy: 'Field Ref Bob',
+              editedBy: 'Head Ref Bob',
               editedByDeviceId: 'peer-device-uuid',
               editedAt: nowMs + 60000,
               changes: const NoteEditChanges(
@@ -759,7 +759,7 @@ void main() {
               updatedAt: nowMs + 60000,
               editHistoryJson: encodeNoteEditHistory([
                 NoteEditEntry(
-                  editedBy: 'Field Ref Bob',
+                  editedBy: 'Head Ref Bob',
                   editedByDeviceId: 'peer-device-uuid',
                   editedAt: nowMs + 60000,
                   changes: const NoteEditChanges(

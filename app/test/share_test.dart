@@ -791,7 +791,7 @@ void main() {
                   },
                   {
                     'deviceId': 'device-member-456',
-                    'refereeName': 'Field Ref Bob',
+                    'refereeName': 'Head Ref Bob',
                     'role': 'member',
                     'joinedAt': 1100,
                     'previousNames': <String>[],
@@ -866,10 +866,10 @@ void main() {
       expect(find.text('Change Your Name'), findsNothing);
 
       // Tapping another participant's row (even as admin) opens Name History dialog
-      await tester.tap(find.text('Field Ref Bob'));
+      await tester.tap(find.text('Head Ref Bob'));
       await tester.pumpAndSettle();
       expect(find.text('Name History'), findsOneWidget);
-      expect(find.text('Current Name: Field Ref Bob'), findsOneWidget);
+      expect(find.text('Current Name: Head Ref Bob'), findsOneWidget);
 
       await tester.tap(find.text('Close'));
       await tester.pumpAndSettle();
@@ -2009,7 +2009,7 @@ void main() {
                   },
                   {
                     'deviceId': 'device-member-456',
-                    'refereeName': 'Field Ref Bob',
+                    'refereeName': 'Head Ref Bob',
                     'role': 'member',
                     'joinedAt': 1100,
                     'previousNames': <String>[],
@@ -2054,7 +2054,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byTooltip('Rename Field Ref Bob'));
+      await tester.tap(find.byTooltip('Rename Head Ref Bob'));
       await tester.pumpAndSettle();
 
       await tester.enterText(find.byType(TextField).last, 'Bob Updated');
