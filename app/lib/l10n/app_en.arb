@@ -2372,5 +2372,86 @@
   "searchShowTooltip": "Show search",
   "@searchShowTooltip": {
     "description": "Tooltip and button label to expand a minimised search bar"
+  },
+  "eventSelectionDateFromToday": "From Today",
+  "@eventSelectionDateFromToday": {
+    "description": "Default date filter chip label when starting from today with no end date"
+  },
+  "eventSelectionDateFrom": "From {startDate}",
+  "@eventSelectionDateFrom": {
+    "description": "Date filter chip label when a custom start date is set without an end date",
+    "placeholders": {
+      "startDate": {
+        "type": "String"
+      }
+    }
+  },
+  "eventSelectionFilterByDate": "Filter by Date",
+  "@eventSelectionFilterByDate": {
+    "description": "Title of the date range picker modal sheet"
+  },
+  "eventSelectionStartDate": "Start Date",
+  "@eventSelectionStartDate": {
+    "description": "Label for the start date selector row in the date range picker sheet"
+  },
+  "eventSelectionEndDate": "End Date",
+  "@eventSelectionEndDate": {
+    "description": "Label for the end date selector row in the date range picker sheet"
+  },
+  "eventSelectionNoEndDate": "No end date",
+  "@eventSelectionNoEndDate": {
+    "description": "Subtitle shown when no end date is selected"
+  },
+  "eventSelectionClearEndDateTooltip": "Clear end date",
+  "@eventSelectionClearEndDateTooltip": {
+    "description": "Tooltip for button that clears the selected end date"
+  },
+  "eventSelectionPickRangeCalendar": "Pick Range on Calendar",
+  "@eventSelectionPickRangeCalendar": {
+    "description": "Button label to open the Material calendar date range picker"
+  },
+  "eventSelectionDatePresetFromToday": "From Today",
+  "@eventSelectionDatePresetFromToday": {
+    "description": "Quick preset chip to reset date filter to today with no end date"
+  },
+  "eventSelectionDatePresetPast7Days": "Past 7 Days",
+  "@eventSelectionDatePresetPast7Days": {
+    "description": "Quick preset chip for the past 7 days up to today"
+  },
+  "eventSelectionDatePresetPast30Days": "Past 30 Days",
+  "@eventSelectionDatePresetPast30Days": {
+    "description": "Quick preset chip for the past 30 days up to today"
+  },
+  "eventSelectionDatePresetNext7Days": "Next 7 Days",
+  "@eventSelectionDatePresetNext7Days": {
+    "description": "Quick preset chip for today through the next 7 days"
+  },
+  "eventSelectionDatePresetNext30Days": "Next 30 Days",
+  "@eventSelectionDatePresetNext30Days": {
+    "description": "Quick preset chip for today through the next 30 days"
+  },
+  "eventSelectionApplyDateFilter": "Apply",
+  "@eventSelectionApplyDateFilter": {
+    "description": "Button label to apply the selected date range filter"
+  },
+  "eventSelectionResetDateFilter": "Reset",
+  "@eventSelectionResetDateFilter": {
+    "description": "Button label to reset the draft date range filter back to default"
+  },
+  "eventSelectionChangeDateRange": "Change Date Range",
+  "@eventSelectionChangeDateRange": {
+    "description": "Button label in empty state to open the date range filter sheet"
+  },
+  "eventSelectionFoundEventsFromSummary": "{count, plural, =1{Found 1 event from {startDate}} other{Found {count} events from {startDate}}}",
+  "@eventSelectionFoundEventsFromSummary": {
+    "description": "Summary count of events found when no end date is set",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "startDate": {
+        "type": "String"
+      }
+    }
   }
 }

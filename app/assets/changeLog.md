@@ -1,5 +1,9 @@
 # Change Log
 
+## 2026.12.6+328
+
+- **Event Date Filter**: Added a date range picker to the Pick An Event screen to browse older or future events, defaulting to today's date with no end date.
+
 ## 2026.12.3+327
 
 - **Minimisable Event Search & Filters**: Added independent Search and Filters toggle buttons in the Pick An Event top bar so each section can be shown or hidden separately on smaller screens (with search hidden and filters shown by default).

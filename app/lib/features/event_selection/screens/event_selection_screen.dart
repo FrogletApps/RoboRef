@@ -26,6 +26,8 @@ class _EventSelectionScreenState extends ConsumerState<EventSelectionScreen> {
   String _searchQuery = '';
   Timer? _debounceTimer;
 
+  static const int _perPage = 50;
+
   bool _isLoading = false;
   bool _isLoadingMore = false;
   bool _isUpdating = false;
@@ -33,25 +35,71 @@ class _EventSelectionScreenState extends ConsumerState<EventSelectionScreen> {
   List<EventModel> _apiEvents = [];
   final Set<String> _sessionVisibleSkus = {};
 
-  // Date range: currently active (past 3 days) or over the next week (7 days)
-  late DateTime _startDate;
-  late DateTime _endDate;
-  int _daysForward = 7;
+  int _currentPage = 1;
+  bool _hasMorePages = false;
+  DateTime? _lastFetchedStartDate;
+  DateTime? _lastFetchedEndDate;
 
   @override
   void initState() {
     super.initState();
-    final now = DateTime.now();
-    _startDate = now.subtract(const Duration(days: 3));
-    _endDate = now.add(Duration(days: _daysForward));
+    final filters = ref.read(eventFiltersProvider);
+    _lastFetchedStartDate = filters.apiStartDate();
+    _lastFetchedEndDate = filters.apiEndDate;
     _loadFromCache();
     _fetchEvents();
   }
 
+  DateTime? _parseEventBoundaryUtc(String dateStr, {required bool isEnd}) {
+    if (dateStr.isEmpty) return null;
+    final dt = DateTime.tryParse(dateStr);
+    if (dt == null) return null;
+    if (dateStr.length == 10 && !dateStr.contains('T')) {
+      return isEnd
+          ? DateTime.utc(dt.year, dt.month, dt.day, 23, 59, 59)
+          : DateTime.utc(dt.year, dt.month, dt.day);
+    }
+    return dt.toUtc();
+  }
+
+  List<EventModel> _filterEventsByDateWindow(
+    List<EventModel> events,
+    DateTime startUtc,
+    DateTime? endUtc,
+  ) {
+    return events.where((e) {
+      final eventStart = _parseEventBoundaryUtc(e.startDate, isEnd: false);
+      final eventEnd = _parseEventBoundaryUtc(
+            e.endDate.isNotEmpty ? e.endDate : e.startDate,
+            isEnd: true,
+          ) ??
+          eventStart;
+      if (eventStart == null || eventEnd == null) return true;
+      if (eventEnd.isBefore(startUtc)) return false;
+      if (endUtc != null && eventStart.isAfter(endUtc)) return false;
+      return true;
+    }).toList();
+  }
+
+  List<EventModel> _getFilteredCachedEvents(
+    DateTime startUtc,
+    DateTime? endUtc,
+  ) {
+    final cacheService = ref.read(eventCacheServiceProvider);
+    return _filterEventsByDateWindow(
+      cacheService.getCachedEvents(),
+      startUtc,
+      endUtc,
+    );
+  }
+
   void _loadFromCache() {
     try {
-      final cacheService = ref.read(eventCacheServiceProvider);
-      final cached = cacheService.getCachedEvents();
+      final filters = ref.read(eventFiltersProvider);
+      final cached = _getFilteredCachedEvents(
+        filters.apiStartDate(),
+        filters.apiEndDate,
+      );
       if (cached.isNotEmpty) {
         _apiEvents = cached;
         for (final e in cached) {
@@ -88,8 +136,12 @@ class _EventSelectionScreenState extends ConsumerState<EventSelectionScreen> {
   Future<void> _fetchEvents({
     bool isLoadMore = false,
     bool isExplicitReload = false,
+    bool replaceExisting = false,
   }) async {
     if (!mounted) return;
+    if (!isLoadMore) {
+      _currentPage = 1;
+    }
     setState(() {
       if (isLoadMore) {
         _isLoadingMore = true;
@@ -106,15 +158,19 @@ class _EventSelectionScreenState extends ConsumerState<EventSelectionScreen> {
     final filters = ref.read(eventFiltersProvider);
     final cleanQuery = _searchQuery.trim();
     final apiRegionTargets = _resolveApiRegionTargets(filters);
+    final isDirectSku = isSkuQuery(cleanQuery);
+    final apiStart = isDirectSku ? null : filters.apiStartDate();
+    final apiEnd = isDirectSku ? null : filters.apiEndDate;
 
     try {
       final results = await client.searchEvents(
         query: cleanQuery.isNotEmpty ? cleanQuery : null,
         programs: filters.programs,
         regions: apiRegionTargets,
-        start: isSkuQuery(cleanQuery) ? null : _startDate,
-        end: isSkuQuery(cleanQuery) ? null : _endDate,
-        perPage: 50,
+        start: apiStart,
+        end: apiEnd,
+        page: _currentPage,
+        perPage: _perPage,
         forceRefresh: isExplicitReload,
       );
 
@@ -130,14 +186,23 @@ class _EventSelectionScreenState extends ConsumerState<EventSelectionScreen> {
           final merged = [...currentCached, ...results];
           await cacheService.saveCachedEvents(merged);
         } else {
+          DateTime? cacheWindowEnd = apiEnd;
+          if (cacheWindowEnd == null && results.length >= _perPage) {
+            for (final r in results) {
+              final s = _parseEventBoundaryUtc(r.startDate, isEnd: false);
+              if (s != null && (cacheWindowEnd == null || s.isAfter(cacheWindowEnd))) {
+                cacheWindowEnd = s;
+              }
+            }
+          }
           await cacheService.updateCacheWithRemoteEvents(
             remoteEvents: results,
             query: cleanQuery.isNotEmpty ? cleanQuery : null,
             programs: filters.programs,
             regions: filters.regions,
             divisions: filters.divisions,
-            windowStart: isSkuQuery(cleanQuery) ? null : _startDate,
-            windowEnd: isSkuQuery(cleanQuery) ? null : _endDate,
+            windowStart: apiStart,
+            windowEnd: cacheWindowEnd,
           );
         }
       } catch (_) {}
@@ -146,14 +211,25 @@ class _EventSelectionScreenState extends ConsumerState<EventSelectionScreen> {
       // "If an event has been removed then don't visibly remove this from the UI
       // if it's visible to the user, just remove it before the next time the list is viewed."
       final updatedMap = <String, EventModel>{};
+      var addedNewEvent = false;
 
-      if (isLoadMore) {
+      if (replaceExisting) {
+        _sessionVisibleSkus.clear();
+        for (final e in results) {
+          updatedMap[e.sku.toUpperCase()] = e;
+          _sessionVisibleSkus.add(e.sku.toUpperCase());
+        }
+      } else if (isLoadMore) {
         for (final e in _apiEvents) {
           updatedMap[e.sku.toUpperCase()] = e;
         }
         for (final e in results) {
-          updatedMap[e.sku.toUpperCase()] = e;
-          _sessionVisibleSkus.add(e.sku.toUpperCase());
+          final sku = e.sku.toUpperCase();
+          if (!updatedMap.containsKey(sku)) {
+            addedNewEvent = true;
+          }
+          updatedMap[sku] = e;
+          _sessionVisibleSkus.add(sku);
         }
       } else {
         // Upsert new results from remote
@@ -179,8 +255,13 @@ class _EventSelectionScreenState extends ConsumerState<EventSelectionScreen> {
         return aDate.compareTo(bDate);
       });
 
+      final hasMorePages = !isDirectSku &&
+          results.length >= _perPage &&
+          (!isLoadMore || addedNewEvent);
+
       setState(() {
         _apiEvents = mergedList;
+        _hasMorePages = hasMorePages;
         _isLoading = false;
         _isLoadingMore = false;
         _isUpdating = false;
@@ -226,11 +307,40 @@ class _EventSelectionScreenState extends ConsumerState<EventSelectionScreen> {
     return targets;
   }
 
+  void _handleFiltersChanged() {
+    final filters = ref.read(eventFiltersProvider);
+    final nextStart = filters.apiStartDate();
+    final nextEnd = filters.apiEndDate;
+    final dateChanged = nextStart != _lastFetchedStartDate ||
+        nextEnd != _lastFetchedEndDate;
+    _currentPage = 1;
+
+    if (dateChanged) {
+      _lastFetchedStartDate = nextStart;
+      _lastFetchedEndDate = nextEnd;
+      List<EventModel> cachedForWindow = const [];
+      try {
+        cachedForWindow = _getFilteredCachedEvents(nextStart, nextEnd);
+      } catch (_) {}
+      setState(() {
+        _sessionVisibleSkus.clear();
+        _apiEvents = cachedForWindow;
+        for (final e in cachedForWindow) {
+          _sessionVisibleSkus.add(e.sku.toUpperCase());
+        }
+        _hasMorePages = false;
+        if (cachedForWindow.isEmpty) {
+          _errorMessage = null;
+        }
+      });
+      _fetchEvents(replaceExisting: true);
+    } else {
+      _fetchEvents();
+    }
+  }
+
   void _loadMoreEvents() {
-    setState(() {
-      _daysForward += 30;
-      _endDate = DateTime.now().add(Duration(days: _daysForward));
-    });
+    _currentPage += 1;
     _fetchEvents(isLoadMore: true);
   }
 
@@ -323,9 +433,7 @@ class _EventSelectionScreenState extends ConsumerState<EventSelectionScreen> {
     final isEntireHeaderMinimized = isSearchMinimized && isFiltersMinimized;
 
     final cleanQuery = _searchQuery.trim().toUpperCase();
-    final chipFilterCount = selectedPrograms.length +
-        selectedRegions.length +
-        selectedDivisions.length;
+    final chipFilterCount = filters.activeFilterCount;
     final hasActiveSearch = cleanQuery.isNotEmpty;
     final isCustomSkuValid = isValidSku(cleanQuery);
 
@@ -391,17 +499,25 @@ class _EventSelectionScreenState extends ConsumerState<EventSelectionScreen> {
       }
     }
 
-    firstDate ??= _startDate;
-    lastDate ??= _endDate;
+    firstDate ??= filters.effectiveStartDate();
+    lastDate ??= filters.endDate;
 
     final locale = getUserLocale(context);
     final yDateStr = formatEventDate(firstDate.toIso8601String(), locale);
-    final zDateStr = formatEventDate(lastDate.toIso8601String(), locale);
-    final searchSummary = context.l10n.eventSelectionFoundEventsSummary(
-      displayEvents.length,
-      yDateStr,
-      zDateStr,
-    );
+    final String searchSummary;
+    if (lastDate != null) {
+      final zDateStr = formatEventDate(lastDate.toIso8601String(), locale);
+      searchSummary = context.l10n.eventSelectionFoundEventsSummary(
+        displayEvents.length,
+        yDateStr,
+        zDateStr,
+      );
+    } else {
+      searchSummary = context.l10n.eventSelectionFoundEventsFromSummary(
+        displayEvents.length,
+        yDateStr,
+      );
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -516,7 +632,7 @@ class _EventSelectionScreenState extends ConsumerState<EventSelectionScreen> {
                   ),
                   CollapsibleFilterContainer(
                     isMinimized: isFiltersMinimized,
-                    child: EventFiltersBar(onFiltersChanged: _fetchEvents),
+                    child: EventFiltersBar(onFiltersChanged: _handleFiltersChanged),
                   ),
                 ],
               ),
@@ -657,9 +773,13 @@ class _EventSelectionScreenState extends ConsumerState<EventSelectionScreen> {
                                     label: Text(context.l10n.filtersShowTooltip),
                                   ),
                                 OutlinedButton.icon(
-                                  onPressed: _loadMoreEvents,
+                                  onPressed: () => showEventDateRangePickerSheet(
+                                    context,
+                                    ref,
+                                    onFiltersChanged: _handleFiltersChanged,
+                                  ),
                                   icon: const Icon(Icons.date_range, size: 16),
-                                  label: Text(context.l10n.eventSelectionSearchNext30Days),
+                                  label: Text(context.l10n.eventSelectionChangeDateRange),
                                 ),
                                 if (_errorMessage != null)
                                   OutlinedButton.icon(
@@ -751,7 +871,7 @@ class _EventSelectionScreenState extends ConsumerState<EventSelectionScreen> {
                     }),
 
                   // Load More Button
-                  if (!_isLoading && displayEvents.isNotEmpty) ...[
+                  if (!_isLoading && displayEvents.isNotEmpty && _hasMorePages) ...[
                     const SizedBox(height: 8),
                     Center(
                       child: OutlinedButton.icon(

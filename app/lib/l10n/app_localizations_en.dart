@@ -1665,4 +1665,65 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get searchShowTooltip => 'Show search';
+
+  @override
+  String get eventSelectionDateFromToday => 'From Today';
+
+  @override
+  String eventSelectionDateFrom(String startDate) {
+    return 'From $startDate';
+  }
+
+  @override
+  String get eventSelectionFilterByDate => 'Filter by Date';
+
+  @override
+  String get eventSelectionStartDate => 'Start Date';
+
+  @override
+  String get eventSelectionEndDate => 'End Date';
+
+  @override
+  String get eventSelectionNoEndDate => 'No end date';
+
+  @override
+  String get eventSelectionClearEndDateTooltip => 'Clear end date';
+
+  @override
+  String get eventSelectionPickRangeCalendar => 'Pick Range on Calendar';
+
+  @override
+  String get eventSelectionDatePresetFromToday => 'From Today';
+
+  @override
+  String get eventSelectionDatePresetPast7Days => 'Past 7 Days';
+
+  @override
+  String get eventSelectionDatePresetPast30Days => 'Past 30 Days';
+
+  @override
+  String get eventSelectionDatePresetNext7Days => 'Next 7 Days';
+
+  @override
+  String get eventSelectionDatePresetNext30Days => 'Next 30 Days';
+
+  @override
+  String get eventSelectionApplyDateFilter => 'Apply';
+
+  @override
+  String get eventSelectionResetDateFilter => 'Reset';
+
+  @override
+  String get eventSelectionChangeDateRange => 'Change Date Range';
+
+  @override
+  String eventSelectionFoundEventsFromSummary(int count, String startDate) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Found $count events from $startDate',
+      one: 'Found 1 event from $startDate',
+    );
+    return '$_temp0';
+  }
 }

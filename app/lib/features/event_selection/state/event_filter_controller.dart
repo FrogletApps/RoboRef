@@ -4,15 +4,30 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/utils/event_regions.dart';
 import '../../settings/state/sync_settings_controller.dart';
 
+/// Strips time-of-day from a [DateTime], returning local midnight for that calendar day.
+DateTime dateOnly(DateTime dt) => DateTime(dt.year, dt.month, dt.day);
+
+/// Checks whether two [DateTime] values fall on the same local calendar day.
+bool isSameCalendarDay(DateTime a, DateTime b) =>
+    a.year == b.year && a.month == b.month && a.day == b.day;
+
 class EventFiltersState {
   final Set<String> programs;
   final Set<String> regions;
   final Set<String> divisions;
 
+  /// Custom start date (`null` represents default: today's date).
+  final DateTime? startDate;
+
+  /// Custom end date (`null` represents default: no end date).
+  final DateTime? endDate;
+
   const EventFiltersState({
     this.programs = const {},
     this.regions = const {},
     this.divisions = const {},
+    this.startDate,
+    this.endDate,
   });
 
   /// Single-value summary getters (returns 'All' when empty)
@@ -28,18 +43,57 @@ class EventFiltersState {
       ? 'All'
       : (divisions.length == 1 ? divisions.first : divisions.join(','));
 
+  /// Effective start date (defaults to today's local calendar date).
+  DateTime effectiveStartDate([DateTime? now]) =>
+      startDate ?? dateOnly(now ?? DateTime.now());
+
+  /// Start timestamp in UTC at 00:00:00Z for the effective calendar day.
+  DateTime apiStartDate([DateTime? now]) {
+    final d = effectiveStartDate(now);
+    return DateTime.utc(d.year, d.month, d.day);
+  }
+
+  /// End timestamp in UTC at 23:59:59Z when an end date is set, or `null` when open-ended.
+  DateTime? get apiEndDate => endDate == null
+      ? null
+      : DateTime.utc(endDate!.year, endDate!.month, endDate!.day, 23, 59, 59);
+
+  /// Whether a non-default date range is active relative to [now] (today + no end date).
+  bool hasCustomDateRangeAt([DateTime? now]) {
+    if (endDate != null) return true;
+    if (startDate == null) return false;
+    return !isSameCalendarDay(startDate!, dateOnly(now ?? DateTime.now()));
+  }
+
+  bool get hasCustomDateRange => hasCustomDateRangeAt();
+
   bool get hasActiveFilters =>
-      programs.isNotEmpty || regions.isNotEmpty || divisions.isNotEmpty;
+      programs.isNotEmpty ||
+      regions.isNotEmpty ||
+      divisions.isNotEmpty ||
+      hasCustomDateRange;
+
+  int get activeFilterCount =>
+      programs.length +
+      regions.length +
+      divisions.length +
+      (hasCustomDateRange ? 1 : 0);
 
   EventFiltersState copyWith({
     Set<String>? programs,
     Set<String>? regions,
     Set<String>? divisions,
+    DateTime? startDate,
+    DateTime? endDate,
+    bool clearStartDate = false,
+    bool clearEndDate = false,
   }) {
     return EventFiltersState(
       programs: programs ?? this.programs,
       regions: regions ?? this.regions,
       divisions: divisions ?? this.divisions,
+      startDate: clearStartDate ? null : (startDate ?? this.startDate),
+      endDate: clearEndDate ? null : (endDate ?? this.endDate),
     );
   }
 
@@ -49,7 +103,9 @@ class EventFiltersState {
     return other is EventFiltersState &&
         setEquals(other.programs, programs) &&
         setEquals(other.regions, regions) &&
-        setEquals(other.divisions, divisions);
+        setEquals(other.divisions, divisions) &&
+        other.startDate == startDate &&
+        other.endDate == endDate;
   }
 
   @override
@@ -57,6 +113,8 @@ class EventFiltersState {
         Object.hashAllUnordered(programs),
         Object.hashAllUnordered(regions),
         Object.hashAllUnordered(divisions),
+        startDate,
+        endDate,
       );
 }
 
@@ -256,6 +314,49 @@ class EventFiltersNotifier extends Notifier<EventFiltersState> {
   void setDivision(String division) {
     final clean = division.trim();
     setDivisions(clean.isEmpty || clean == 'All' ? const {} : {clean});
+  }
+
+  /// Updates the active date range without persisting it to SharedPreferences,
+  /// so fresh launches always default to today's date with no end date.
+  void setDateRange({
+    DateTime? startDate,
+    DateTime? endDate,
+    DateTime? now,
+  }) {
+    final today = dateOnly(now ?? DateTime.now());
+    final normalizedStart = startDate != null ? dateOnly(startDate) : null;
+    var normalizedEnd = endDate != null ? dateOnly(endDate) : null;
+
+    if (normalizedEnd != null) {
+      final effectiveStart = normalizedStart ?? today;
+      if (normalizedEnd.isBefore(effectiveStart)) {
+        normalizedEnd = effectiveStart;
+      }
+      state = state.copyWith(
+        startDate: effectiveStart,
+        endDate: normalizedEnd,
+      );
+    } else {
+      if (normalizedStart == null || isSameCalendarDay(normalizedStart, today)) {
+        state = state.copyWith(
+          clearStartDate: true,
+          clearEndDate: true,
+        );
+      } else {
+        state = state.copyWith(
+          startDate: normalizedStart,
+          clearEndDate: true,
+        );
+      }
+    }
+  }
+
+  /// Resets only the date range filter back to default (today, no end date).
+  void resetDateRange() {
+    state = state.copyWith(
+      clearStartDate: true,
+      clearEndDate: true,
+    );
   }
 
   void resetFilters() {

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:roboref/core/utils/sku_utils.dart';
 import 'package:roboref/features/event_selection/state/event_filter_controller.dart';
 import 'package:roboref/features/event_selection/widgets/event_filters_bar.dart';
 import 'package:roboref/features/settings/state/sync_settings_controller.dart';
@@ -272,6 +273,211 @@ void main() {
       expect(find.text('All States'), findsNothing);
       expect(find.text('All Provinces'), findsNothing);
       expect(find.text('Reset Filters'), findsNothing);
+    });
+  });
+
+  group('EventFiltersNotifier Date Range Tests', () {
+    test('defaults to today start date and no end date, normalizes dates, and does not persist across launches', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final container = ProviderContainer(
+        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+      );
+      addTearDown(container.dispose);
+
+      final refNow = DateTime(2026, 12, 6, 14, 30);
+      final initialState = container.read(eventFiltersProvider);
+      expect(initialState.startDate, isNull);
+      expect(initialState.endDate, isNull);
+      expect(initialState.effectiveStartDate(refNow), equals(DateTime(2026, 12, 6)));
+      expect(initialState.apiStartDate(refNow), equals(DateTime.utc(2026, 12, 6)));
+      expect(initialState.apiEndDate, isNull);
+      expect(initialState.hasCustomDateRangeAt(refNow), isFalse);
+      expect(initialState.hasActiveFilters, isFalse);
+      expect(initialState.activeFilterCount, equals(0));
+
+      final notifier = container.read(eventFiltersProvider.notifier);
+
+      // Setting an older start date with no end date
+      notifier.setDateRange(
+        startDate: DateTime(2026, 11, 1, 15, 45),
+        now: refNow,
+      );
+      var state = container.read(eventFiltersProvider);
+      expect(state.startDate, equals(DateTime(2026, 11, 1)));
+      expect(state.endDate, isNull);
+      expect(state.apiStartDate(refNow), equals(DateTime.utc(2026, 11, 1)));
+      expect(state.apiEndDate, isNull);
+      expect(state.hasCustomDateRangeAt(refNow), isTrue);
+      expect(state.hasActiveFilters, isTrue);
+      expect(state.activeFilterCount, equals(1));
+
+      // Setting both start and end dates sets inclusive UTC boundaries
+      notifier.setDateRange(
+        startDate: DateTime(2026, 11, 1),
+        endDate: DateTime(2026, 11, 15, 9, 20),
+        now: refNow,
+      );
+      state = container.read(eventFiltersProvider);
+      expect(state.startDate, equals(DateTime(2026, 11, 1)));
+      expect(state.endDate, equals(DateTime(2026, 11, 15)));
+      expect(state.apiStartDate(refNow), equals(DateTime.utc(2026, 11, 1)));
+      expect(state.apiEndDate, equals(DateTime.utc(2026, 11, 15, 23, 59, 59)));
+
+      // Clamps endDate if endDate < startDate
+      notifier.setDateRange(
+        startDate: DateTime(2026, 12, 10),
+        endDate: DateTime(2026, 12, 1),
+        now: refNow,
+      );
+      state = container.read(eventFiltersProvider);
+      expect(state.startDate, equals(DateTime(2026, 12, 10)));
+      expect(state.endDate, equals(DateTime(2026, 12, 10)));
+
+      // Date range is NOT persisted across fresh ProviderContainer instances
+      final freshContainer = ProviderContainer(
+        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+      );
+      addTearDown(freshContainer.dispose);
+      final freshState = freshContainer.read(eventFiltersProvider);
+      expect(freshState.startDate, isNull);
+      expect(freshState.endDate, isNull);
+
+      // Normalizing (today, null) resets back to default
+      notifier.setDateRange(startDate: refNow, endDate: null, now: refNow);
+      state = container.read(eventFiltersProvider);
+      expect(state.startDate, isNull);
+      expect(state.endDate, isNull);
+      expect(state.hasCustomDateRangeAt(refNow), isFalse);
+
+      // resetDateRange and resetFilters restore defaults
+      notifier.setDateRange(
+        startDate: DateTime(2026, 10, 1),
+        endDate: DateTime(2026, 10, 31),
+        now: refNow,
+      );
+      notifier.resetDateRange();
+      expect(container.read(eventFiltersProvider).startDate, isNull);
+      expect(container.read(eventFiltersProvider).endDate, isNull);
+
+      notifier.setProgram('V5RC');
+      notifier.setDateRange(
+        startDate: DateTime(2026, 10, 1),
+        endDate: DateTime(2026, 10, 31),
+        now: refNow,
+      );
+      expect(container.read(eventFiltersProvider).activeFilterCount, equals(2));
+      notifier.resetFilters();
+      expect(container.read(eventFiltersProvider).programs, isEmpty);
+      expect(container.read(eventFiltersProvider).startDate, isNull);
+      expect(container.read(eventFiltersProvider).endDate, isNull);
+      expect(container.read(eventFiltersProvider).activeFilterCount, equals(0));
+    });
+  });
+
+  group('EventFiltersBar Date Range Picker Widget Tests', () {
+    testWidgets('displays From Today chip, opens picker sheet, applies preset, clears end date, and resets via close icon', (tester) async {
+      tester.view.physicalSize = const Size(1000, 1600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      int filterChangeCount = 0;
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: EventFiltersBar(
+                onFiltersChanged: () => filterChangeCount++,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final dateChipFinder = find.byKey(const ValueKey('event_date_filter_chip'));
+      expect(dateChipFinder, findsOneWidget);
+      expect(find.text('From Today'), findsOneWidget);
+      expect(tester.widget<FilterChip>(dateChipFinder).selected, isFalse);
+      expect(find.text('Reset Filters'), findsNothing);
+
+      // Select V5RC as well so we can verify clearing date preserves other filters
+      await tester.tap(find.widgetWithText(FilterChip, 'V5RC'));
+      await tester.pumpAndSettle();
+      expect(filterChangeCount, equals(1));
+
+      // Open Date Range Picker sheet
+      await tester.tap(dateChipFinder);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Filter by Date'), findsOneWidget);
+      expect(find.byKey(const ValueKey('date_filter_start_tile')), findsOneWidget);
+      expect(find.byKey(const ValueKey('date_filter_end_tile')), findsOneWidget);
+      expect(find.text('No end date'), findsOneWidget);
+      expect(find.text('Pick Range on Calendar'), findsOneWidget);
+      expect(find.text('Past 7 Days'), findsOneWidget);
+      expect(find.text('Past 30 Days'), findsOneWidget);
+
+      // Select Past 7 Days preset and apply
+      await tester.tap(find.widgetWithText(ActionChip, 'Past 7 Days'));
+      await tester.pumpAndSettle();
+      expect(find.text('No end date'), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('date_filter_apply_button')));
+      await tester.pumpAndSettle();
+
+      final today = dateOnly(DateTime.now());
+      final sevenDaysAgo = today.subtract(const Duration(days: 7));
+      final expectedRangeLabel = formatEventDateRange(
+        sevenDaysAgo.toIso8601String(),
+        today.toIso8601String(),
+        'en_US',
+      );
+      // Verify chip is selected and updated (locale may vary by platform, so check chip state and non-default text)
+      expect(find.text('From Today'), findsNothing);
+      expect(tester.widget<FilterChip>(dateChipFinder).selected, isTrue);
+      expect(find.text('Reset Filters'), findsOneWidget);
+      expect(filterChangeCount, equals(2));
+      expect(expectedRangeLabel, isNotEmpty);
+
+      // Re-open sheet, clear end date, and apply -> open-ended "From <date>"
+      await tester.tap(dateChipFinder);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('date_filter_clear_end_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('No end date'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('date_filter_apply_button')));
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<FilterChip>(dateChipFinder).selected, isTrue);
+      expect(find.textContaining('From '), findsOneWidget);
+      expect(find.text('From Today'), findsNothing);
+      expect(filterChangeCount, equals(3));
+
+      // Tap chip's close icon to reset only date filter while keeping V5RC selected
+      final dateCloseIcon = find.descendant(
+        of: dateChipFinder,
+        matching: find.byIcon(Icons.close),
+      );
+      await tester.ensureVisible(dateCloseIcon);
+      await tester.pumpAndSettle();
+      await tester.tap(dateCloseIcon);
+      await tester.pumpAndSettle();
+
+      expect(find.text('From Today'), findsOneWidget);
+      expect(tester.widget<FilterChip>(dateChipFinder).selected, isFalse);
+      expect(tester.widget<FilterChip>(find.widgetWithText(FilterChip, 'V5RC')).selected, isTrue);
+      expect(filterChangeCount, equals(4));
     });
   });
 }

@@ -3,8 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:drift/drift.dart' hide isNotNull;
+import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
+import 'package:roboref/core/theme/app_theme.dart';
 import 'package:roboref/database/app_database.dart';
 import 'package:roboref/features/incidents/state/incident_controller.dart';
 import 'package:roboref/features/settings/state/sync_settings_controller.dart';
@@ -14,9 +15,11 @@ import 'package:roboref/features/event_data/services/vex_events_client.dart';
 import 'package:roboref/features/event_selection/screens/event_selection_screen.dart';
 import 'package:roboref/features/event_selection/state/event_controller.dart';
 import 'package:roboref/features/event_selection/state/event_filter_controller.dart';
+import 'package:roboref/features/event_selection/widgets/event_filters_bar.dart';
 import 'package:roboref/features/event_data/screens/event_import_sheet.dart';
 import 'package:roboref/features/event_selection/models/event_model.dart';
 import 'package:roboref/features/event_selection/services/event_cache_service.dart';
+import 'package:roboref/l10n/app_localizations.dart';
 
 void main() {
   group('AppDatabase Event Operations', () {
@@ -802,6 +805,314 @@ void main() {
       expect(find.text('Add & fetch custom VEX U tournament schedule'), findsOneWidget);
 
       await testDb.close();
+    });
+  });
+
+  group('EventSelectionScreen Date Filter & Pagination Tests', () {
+    testWidgets('defaults start to today with no end date, fetches older events on date change, updates badge, and resets cleanly', (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1000, 1800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final testDb = AppDatabase.forTesting(
+        DatabaseConnection(NativeDatabase.memory()),
+      );
+      addTearDown(() async => testDb.close());
+
+      final now = DateTime.now();
+      final todayUtc = DateTime.utc(now.year, now.month, now.day);
+      final thirtyDaysAgoUtc = DateTime.utc(now.year, now.month, now.day).subtract(const Duration(days: 30));
+      final recordedParams = <Map<String, String>>[];
+
+      final mockHttpClient = MockClient((request) async {
+        recordedParams.add(Map<String, String>.from(request.url.queryParameters));
+        final startParam = request.url.queryParameters['start'];
+        final endParam = request.url.queryParameters['end'];
+
+        if (startParam == todayUtc.toIso8601String() && endParam == null) {
+          return http.Response(
+            jsonEncode({
+              'data': [
+                {
+                  'id': 1,
+                  'sku': 'RE-V5RC-26-TODAY',
+                  'name': 'Upcoming Event Today',
+                  'program': {'code': 'V5RC'},
+                  'start': todayUtc.add(const Duration(days: 2)).toIso8601String(),
+                  'end': todayUtc.add(const Duration(days: 3)).toIso8601String(),
+                },
+              ],
+            }),
+            200,
+          );
+        }
+
+        return http.Response(
+          jsonEncode({
+            'data': [
+              {
+                'id': 2,
+                'sku': 'RE-V5RC-26-PAST',
+                'name': 'Older Past Tournament',
+                'program': {'code': 'V5RC'},
+                'start': thirtyDaysAgoUtc.add(const Duration(days: 5)).toIso8601String(),
+                'end': thirtyDaysAgoUtc.add(const Duration(days: 6)).toIso8601String(),
+              },
+            ],
+          }),
+          200,
+        );
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            databaseProvider.overrideWithValue(testDb),
+            vexEventsClientProvider.overrideWithValue(
+              VexEventsClient(
+                client: mockHttpClient,
+                serverUrl: 'http://127.0.0.1:8080',
+              ),
+            ),
+            eventCacheServiceProvider.overrideWithValue(EventCacheService(prefs)),
+          ],
+          child: const MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: EventSelectionScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 1. Initial request sends start = today 00:00:00Z and omits end
+      expect(recordedParams, isNotEmpty);
+      expect(recordedParams.first['start'], equals(todayUtc.toIso8601String()));
+      expect(recordedParams.first.containsKey('end'), isFalse);
+      expect(find.text('RE-V5RC-26-TODAY'), findsOneWidget);
+      expect(find.text('From Today'), findsOneWidget);
+
+      // 2. Open Date Range Picker and choose Past 30 Days
+      await tester.tap(find.byKey(const ValueKey('event_date_filter_chip')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(ActionChip, 'Past 30 Days'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('date_filter_apply_button')));
+      await tester.pumpAndSettle();
+
+      final expectedPastStart = DateTime.utc(
+        dateOnly(now).subtract(const Duration(days: 30)).year,
+        dateOnly(now).subtract(const Duration(days: 30)).month,
+        dateOnly(now).subtract(const Duration(days: 30)).day,
+      );
+      final expectedPastEnd = DateTime.utc(now.year, now.month, now.day, 23, 59, 59);
+      expect(recordedParams.last['start'], equals(expectedPastStart.toIso8601String()));
+      expect(recordedParams.last['end'], equals(expectedPastEnd.toIso8601String()));
+
+      // Older events replace the default upcoming event
+      expect(find.text('RE-V5RC-26-PAST'), findsOneWidget);
+      expect(find.text('RE-V5RC-26-TODAY'), findsNothing);
+
+      // Minimising filters shows active badge count 1 for the custom date filter
+      final filtersToggleFinder = find.byKey(const ValueKey('toggle_filters_event_selection'));
+      await tester.tap(filtersToggleFinder);
+      await tester.pumpAndSettle();
+
+      final badge = tester.widget<Badge>(
+        find.descendant(of: filtersToggleFinder, matching: find.byType(Badge)),
+      );
+      expect(badge.label, isA<Text>().having((t) => t.data, 'text', '1'));
+
+      // Restore filters and reset via Reset Filters
+      await tester.tap(filtersToggleFinder);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Reset Filters'));
+      await tester.pumpAndSettle();
+
+      expect(recordedParams.last['start'], equals(todayUtc.toIso8601String()));
+      expect(recordedParams.last.containsKey('end'), isFalse);
+      expect(find.text('RE-V5RC-26-TODAY'), findsOneWidget);
+      expect(find.text('RE-V5RC-26-PAST'), findsNothing);
+      expect(find.text('From Today'), findsOneWidget);
+    });
+
+    testWidgets('paginates with Load More Events when 50 events are returned', (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1000, 1800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final testDb = AppDatabase.forTesting(
+        DatabaseConnection(NativeDatabase.memory()),
+      );
+      addTearDown(() async => testDb.close());
+
+      final now = DateTime.now();
+      final requestedPages = <String?>[];
+
+      final mockHttpClient = MockClient((request) async {
+        final page = request.url.queryParameters['page'];
+        requestedPages.add(page);
+
+        if (page == '1') {
+          final page1 = List.generate(50, (i) {
+            final dt = now.add(Duration(days: i + 1)).toIso8601String();
+            return {
+              'id': i + 1,
+              'sku': 'RE-V5RC-26-${1000 + i}',
+              'name': 'Event Page 1 #$i',
+              'program': {'code': 'V5RC'},
+              'start': dt,
+              'end': dt,
+            };
+          });
+          return http.Response(jsonEncode({'data': page1}), 200);
+        }
+
+        final dt = now.add(const Duration(days: 60)).toIso8601String();
+        return http.Response(
+          jsonEncode({
+            'data': [
+              {
+                'id': 999,
+                'sku': 'RE-V5RC-26-9999',
+                'name': 'Event Page 2 Extra',
+                'program': {'code': 'V5RC'},
+                'start': dt,
+                'end': dt,
+              },
+            ],
+          }),
+          200,
+        );
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            databaseProvider.overrideWithValue(testDb),
+            vexEventsClientProvider.overrideWithValue(
+              VexEventsClient(
+                client: mockHttpClient,
+                serverUrl: 'http://127.0.0.1:8080',
+              ),
+            ),
+            eventCacheServiceProvider.overrideWithValue(EventCacheService(prefs)),
+          ],
+          child: const MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: EventSelectionScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(requestedPages, equals(['1']));
+
+      final loadMoreFinder = find.widgetWithText(OutlinedButton, 'Load More Events');
+      await tester.scrollUntilVisible(
+        loadMoreFinder,
+        500,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.pumpAndSettle();
+      expect(loadMoreFinder, findsOneWidget);
+
+      await tester.tap(loadMoreFinder);
+      await tester.pumpAndSettle();
+
+      expect(requestedPages, equals(['1', '2']));
+      await tester.scrollUntilVisible(
+        find.text('RE-V5RC-26-9999'),
+        500,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(find.text('RE-V5RC-26-9999'), findsOneWidget);
+    });
+
+    testWidgets('EventDateRangePickerSheet meets accessibility guidelines in light & dark themes and scales at 200% without overflow', (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final refNow = DateTime(2026, 12, 6);
+
+      for (final theme in [AppTheme.lightTheme, AppTheme.darkTheme]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            key: ValueKey('date_sheet_a11y_${theme.brightness.name}'),
+            theme: theme,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: EventDateRangePickerSheet(
+                initialStartDate: refNow,
+                initialEndDate: refNow.add(const Duration(days: 7)),
+                now: refNow,
+                onApplied: (_, __) {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final handle = tester.ensureSemantics();
+        try {
+          await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+          await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+          await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+          await expectLater(tester, meetsGuideline(textContrastGuideline));
+        } finally {
+          handle.dispose();
+        }
+
+        // Verify 200% text scaling on 390x844 without overflow
+        await tester.pumpWidget(
+          MaterialApp(
+            key: ValueKey('date_sheet_200_${theme.brightness.name}'),
+            theme: theme,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: const TextScaler.linear(2.0),
+              ),
+              child: child!,
+            ),
+            home: Scaffold(
+              body: EventDateRangePickerSheet(
+                initialStartDate: refNow,
+                initialEndDate: refNow.add(const Duration(days: 7)),
+                now: refNow,
+                onApplied: (_, __) {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: 'EventDateRangePickerSheet overflowed at 200% text scale (${theme.brightness.name})',
+        );
+      }
     });
   });
 }

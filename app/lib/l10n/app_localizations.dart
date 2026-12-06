@@ -3,7 +3,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_en.dart';
@@ -78,8 +78,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -87,9 +86,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
     delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
+    ...GlobalMaterialLocalizations.delegates,
   ];
 
   /// A list of this localizations delegate's supported locales.
@@ -2737,6 +2734,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show search'**
   String get searchShowTooltip;
+
+  /// Default date filter chip label when starting from today with no end date
+  ///
+  /// In en, this message translates to:
+  /// **'From Today'**
+  String get eventSelectionDateFromToday;
+
+  /// Date filter chip label when a custom start date is set without an end date
+  ///
+  /// In en, this message translates to:
+  /// **'From {startDate}'**
+  String eventSelectionDateFrom(String startDate);
+
+  /// Title of the date range picker modal sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Filter by Date'**
+  String get eventSelectionFilterByDate;
+
+  /// Label for the start date selector row in the date range picker sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Start Date'**
+  String get eventSelectionStartDate;
+
+  /// Label for the end date selector row in the date range picker sheet
+  ///
+  /// In en, this message translates to:
+  /// **'End Date'**
+  String get eventSelectionEndDate;
+
+  /// Subtitle shown when no end date is selected
+  ///
+  /// In en, this message translates to:
+  /// **'No end date'**
+  String get eventSelectionNoEndDate;
+
+  /// Tooltip for button that clears the selected end date
+  ///
+  /// In en, this message translates to:
+  /// **'Clear end date'**
+  String get eventSelectionClearEndDateTooltip;
+
+  /// Button label to open the Material calendar date range picker
+  ///
+  /// In en, this message translates to:
+  /// **'Pick Range on Calendar'**
+  String get eventSelectionPickRangeCalendar;
+
+  /// Quick preset chip to reset date filter to today with no end date
+  ///
+  /// In en, this message translates to:
+  /// **'From Today'**
+  String get eventSelectionDatePresetFromToday;
+
+  /// Quick preset chip for the past 7 days up to today
+  ///
+  /// In en, this message translates to:
+  /// **'Past 7 Days'**
+  String get eventSelectionDatePresetPast7Days;
+
+  /// Quick preset chip for the past 30 days up to today
+  ///
+  /// In en, this message translates to:
+  /// **'Past 30 Days'**
+  String get eventSelectionDatePresetPast30Days;
+
+  /// Quick preset chip for today through the next 7 days
+  ///
+  /// In en, this message translates to:
+  /// **'Next 7 Days'**
+  String get eventSelectionDatePresetNext7Days;
+
+  /// Quick preset chip for today through the next 30 days
+  ///
+  /// In en, this message translates to:
+  /// **'Next 30 Days'**
+  String get eventSelectionDatePresetNext30Days;
+
+  /// Button label to apply the selected date range filter
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get eventSelectionApplyDateFilter;
+
+  /// Button label to reset the draft date range filter back to default
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get eventSelectionResetDateFilter;
+
+  /// Button label in empty state to open the date range filter sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Change Date Range'**
+  String get eventSelectionChangeDateRange;
+
+  /// Summary count of events found when no end date is set
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Found 1 event from {startDate}} other{Found {count} events from {startDate}}}'**
+  String eventSelectionFoundEventsFromSummary(int count, String startDate);
 }
 
 class _AppLocalizationsDelegate

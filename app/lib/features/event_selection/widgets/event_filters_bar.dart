@@ -2,7 +2,39 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/utils/event_regions.dart';
+import '../../../core/utils/sku_utils.dart';
 import '../state/event_filter_controller.dart';
+
+/// Opens the modal bottom sheet for filtering events by date range.
+void showEventDateRangePickerSheet(
+  BuildContext context,
+  WidgetRef ref, {
+  required VoidCallback onFiltersChanged,
+}) {
+  final filters = ref.read(eventFiltersProvider);
+  showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+    ),
+    builder: (ctx) {
+      return EventDateRangePickerSheet(
+        initialStartDate: filters.effectiveStartDate(),
+        initialEndDate: filters.endDate,
+        onApplied: (startDate, endDate) {
+          Navigator.of(ctx).pop();
+          ref.read(eventFiltersProvider.notifier).setDateRange(
+                startDate: startDate,
+                endDate: endDate,
+              );
+          onFiltersChanged();
+        },
+      );
+    },
+  );
+}
 
 /// Multi-select program, region, and division filter bar for [EventSelectionScreen].
 class EventFiltersBar extends ConsumerWidget {
@@ -164,6 +196,8 @@ class EventFiltersBar extends ConsumerWidget {
                           selectedDivisions,
                         ),
                       ],
+                      const SizedBox(width: 8),
+                      _buildDateFilterChip(context, ref, filters),
                     ],
                   ),
                 ),
@@ -254,6 +288,74 @@ class EventFiltersBar extends ConsumerWidget {
       labelStyle: TextStyle(
         color: hasDivs ? Theme.of(context).colorScheme.onPrimary : null,
         fontWeight: hasDivs ? FontWeight.bold : FontWeight.normal,
+      ),
+    );
+  }
+
+  Widget _buildDateFilterChip(
+    BuildContext context,
+    WidgetRef ref,
+    EventFiltersState filters,
+  ) {
+    final hasCustomDate = filters.hasCustomDateRange;
+    final locale = getUserLocale(context);
+    final String labelText;
+    if (!hasCustomDate) {
+      labelText = context.l10n.eventSelectionDateFromToday;
+    } else if (filters.endDate == null) {
+      labelText = context.l10n.eventSelectionDateFrom(
+        formatEventDate(filters.effectiveStartDate().toIso8601String(), locale),
+      );
+    } else {
+      labelText = formatEventDateRange(
+        filters.effectiveStartDate().toIso8601String(),
+        filters.endDate!.toIso8601String(),
+        locale,
+      );
+    }
+
+    return FilterChip(
+      key: const ValueKey('event_date_filter_chip'),
+      avatar: Icon(
+        hasCustomDate ? Icons.date_range : Icons.date_range_outlined,
+        size: 16,
+        color: hasCustomDate
+            ? Theme.of(context).colorScheme.onPrimary
+            : Theme.of(context).colorScheme.primary,
+      ),
+      label: Text(labelText),
+      selected: hasCustomDate,
+      showCheckmark: false,
+      onSelected: (_) => showEventDateRangePickerSheet(
+        context,
+        ref,
+        onFiltersChanged: onFiltersChanged,
+      ),
+      deleteIcon: hasCustomDate
+          ? Icon(
+              Icons.close,
+              size: 16,
+              color: Theme.of(context).colorScheme.onPrimary,
+            )
+          : const Icon(Icons.arrow_drop_down, size: 18),
+      onDeleted: hasCustomDate
+          ? () {
+              ref.read(eventFiltersProvider.notifier).resetDateRange();
+              onFiltersChanged();
+            }
+          : () => showEventDateRangePickerSheet(
+                context,
+                ref,
+                onFiltersChanged: onFiltersChanged,
+              ),
+      backgroundColor: Theme.of(context)
+          .colorScheme
+          .surfaceContainerHighest
+          .withValues(alpha: 0.3),
+      selectedColor: Theme.of(context).colorScheme.primary,
+      labelStyle: TextStyle(
+        color: hasCustomDate ? Theme.of(context).colorScheme.onPrimary : null,
+        fontWeight: hasCustomDate ? FontWeight.bold : FontWeight.normal,
       ),
     );
   }
@@ -861,6 +963,266 @@ class _DivisionPickerSheetState extends State<DivisionPickerSheet> {
           ],
         );
       },
+    );
+  }
+}
+
+/// Modal bottom sheet allowing referees to pick start/end dates or quick presets.
+class EventDateRangePickerSheet extends StatefulWidget {
+  final DateTime initialStartDate;
+  final DateTime? initialEndDate;
+  final void Function(DateTime startDate, DateTime? endDate) onApplied;
+  final DateTime? now;
+
+  const EventDateRangePickerSheet({
+    super.key,
+    required this.initialStartDate,
+    this.initialEndDate,
+    required this.onApplied,
+    this.now,
+  });
+
+  @override
+  State<EventDateRangePickerSheet> createState() =>
+      _EventDateRangePickerSheetState();
+}
+
+class _EventDateRangePickerSheetState extends State<EventDateRangePickerSheet> {
+  late DateTime _today;
+  late DateTime _firstDate;
+  late DateTime _lastDate;
+  late DateTime _draftStartDate;
+  DateTime? _draftEndDate;
+
+  @override
+  void initState() {
+    super.initState();
+    _today = dateOnly(widget.now ?? DateTime.now());
+    _firstDate = DateTime(2015, 1, 1);
+    _lastDate = DateTime(_today.year + 5, 12, 31);
+    _draftStartDate = _clampDate(dateOnly(widget.initialStartDate));
+    if (widget.initialEndDate != null) {
+      final clampedEnd = _clampDate(dateOnly(widget.initialEndDate!));
+      _draftEndDate =
+          clampedEnd.isBefore(_draftStartDate) ? _draftStartDate : clampedEnd;
+    } else {
+      _draftEndDate = null;
+    }
+  }
+
+  DateTime _clampDate(DateTime date) {
+    if (date.isBefore(_firstDate)) return _firstDate;
+    if (date.isAfter(_lastDate)) return _lastDate;
+    return date;
+  }
+
+  bool get _hasDraftCustomDate =>
+      _draftEndDate != null || !isSameCalendarDay(_draftStartDate, _today);
+
+  Future<void> _pickStartDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _draftStartDate,
+      firstDate: _firstDate,
+      lastDate: _lastDate,
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _draftStartDate = dateOnly(picked);
+      if (_draftEndDate != null && _draftEndDate!.isBefore(_draftStartDate)) {
+        _draftEndDate = null;
+      }
+    });
+  }
+
+  Future<void> _pickEndDate() async {
+    final initial = (_draftEndDate != null &&
+            !_draftEndDate!.isBefore(_draftStartDate))
+        ? _draftEndDate!
+        : _draftStartDate;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: _draftStartDate,
+      lastDate: _lastDate,
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _draftEndDate = dateOnly(picked);
+    });
+  }
+
+  Future<void> _pickCalendarRange() async {
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: _firstDate,
+      lastDate: _lastDate,
+      initialDateRange: DateTimeRange(
+        start: _draftStartDate,
+        end: _draftEndDate ?? _draftStartDate,
+      ),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _draftStartDate = dateOnly(picked.start);
+      _draftEndDate = dateOnly(picked.end);
+    });
+  }
+
+  void _applyPreset(DateTime start, DateTime? end) {
+    setState(() {
+      _draftStartDate = _clampDate(dateOnly(start));
+      if (end != null) {
+        final clampedEnd = _clampDate(dateOnly(end));
+        _draftEndDate =
+            clampedEnd.isBefore(_draftStartDate) ? _draftStartDate : clampedEnd;
+      } else {
+        _draftEndDate = null;
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final l10n = context.l10n;
+    final locale = getUserLocale(context);
+    final startLabel = formatEventDate(_draftStartDate.toIso8601String(), locale);
+    final endLabel = _draftEndDate != null
+        ? formatEventDate(_draftEndDate!.toIso8601String(), locale)
+        : l10n.eventSelectionNoEndDate;
+
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                margin: const EdgeInsets.only(top: 8, bottom: 4),
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: theme.dividerColor.withValues(alpha: 0.4),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      l10n.eventSelectionFilterByDate,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  if (_hasDraftCustomDate)
+                    TextButton(
+                      key: const ValueKey('date_filter_reset_button'),
+                      onPressed: () => _applyPreset(_today, null),
+                      child: Text(l10n.eventSelectionResetDateFilter),
+                    ),
+                  const SizedBox(width: 4),
+                  FilledButton(
+                    key: const ValueKey('date_filter_apply_button'),
+                    onPressed: () =>
+                        widget.onApplied(_draftStartDate, _draftEndDate),
+                    child: Text(l10n.eventSelectionApplyDateFilter),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            ListTile(
+              key: const ValueKey('date_filter_start_tile'),
+              leading: Icon(
+                Icons.event,
+                color: theme.colorScheme.primary,
+              ),
+              title: Text(l10n.eventSelectionStartDate),
+              subtitle: Text(startLabel),
+              trailing: const Icon(Icons.edit_calendar_outlined),
+              onTap: _pickStartDate,
+            ),
+            ListTile(
+              key: const ValueKey('date_filter_end_tile'),
+              leading: Icon(
+                Icons.event_available,
+                color: _draftEndDate != null
+                    ? theme.colorScheme.primary
+                    : theme.colorScheme.onSurfaceVariant,
+              ),
+              title: Text(l10n.eventSelectionEndDate),
+              subtitle: Text(endLabel),
+              trailing: _draftEndDate != null
+                  ? IconButton(
+                      key: const ValueKey('date_filter_clear_end_button'),
+                      icon: const Icon(Icons.close),
+                      tooltip: l10n.eventSelectionClearEndDateTooltip,
+                      onPressed: () => setState(() => _draftEndDate = null),
+                    )
+                  : const Icon(Icons.edit_calendar_outlined),
+              onTap: _pickEndDate,
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+              child: OutlinedButton.icon(
+                key: const ValueKey('date_filter_calendar_range_button'),
+                onPressed: _pickCalendarRange,
+                icon: const Icon(Icons.date_range),
+                label: Text(l10n.eventSelectionPickRangeCalendar),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  ActionChip(
+                    label: Text(l10n.eventSelectionDatePresetFromToday),
+                    onPressed: () => _applyPreset(_today, null),
+                  ),
+                  ActionChip(
+                    label: Text(l10n.eventSelectionDatePresetPast7Days),
+                    onPressed: () => _applyPreset(
+                      _today.subtract(const Duration(days: 7)),
+                      _today,
+                    ),
+                  ),
+                  ActionChip(
+                    label: Text(l10n.eventSelectionDatePresetPast30Days),
+                    onPressed: () => _applyPreset(
+                      _today.subtract(const Duration(days: 30)),
+                      _today,
+                    ),
+                  ),
+                  ActionChip(
+                    label: Text(l10n.eventSelectionDatePresetNext7Days),
+                    onPressed: () => _applyPreset(
+                      _today,
+                      _today.add(const Duration(days: 7)),
+                    ),
+                  ),
+                  ActionChip(
+                    label: Text(l10n.eventSelectionDatePresetNext30Days),
+                    onPressed: () => _applyPreset(
+                      _today,
+                      _today.add(const Duration(days: 30)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
