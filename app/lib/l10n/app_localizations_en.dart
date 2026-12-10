@@ -873,7 +873,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String incidentsPhotoLimitReached(int max) {
-    return 'Maximum of $max photos per note reached';
+    return 'The photo upload limit ($max photos) for this note has been reached';
   }
 
   @override

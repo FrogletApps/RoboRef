@@ -1441,7 +1441,7 @@ abstract class AppLocalizations {
   /// Message shown when the per-note photo limit is reached
   ///
   /// In en, this message translates to:
-  /// **'Maximum of {max} photos per note reached'**
+  /// **'The photo upload limit ({max} photos) for this note has been reached'**
   String incidentsPhotoLimitReached(int max);
 
   /// Error message when compressing or reading a photo fails

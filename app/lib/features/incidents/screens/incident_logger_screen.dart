@@ -419,6 +419,7 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
   final List<_EditablePhotoItem> _photos = [];
   bool _photosDirty = false;
   bool _isProcessingPhoto = false;
+  String? _photoError;
 
   @override
   void initState() {
@@ -490,11 +491,13 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
     final remaining = kMaxPhotosPerNote - _photos.length;
     if (remaining <= 0) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.l10n.incidentsPhotoLimitReached(kMaxPhotosPerNote))),
-        );
+        setState(() => _photoError = context.l10n.incidentsPhotoLimitReached(kMaxPhotosPerNote));
       }
       return;
+    }
+
+    if (_photoError != null) {
+      setState(() => _photoError = null);
     }
 
     if (kIsWeb) {
@@ -576,6 +579,7 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
       final pickedList = await picker.pickFromGallery(maxCount: maxCount);
       if (!mounted) return;
       if (pickedList.isNotEmpty) {
+        final exceededLimit = pickedList.length > maxCount;
         setState(() {
           for (final picked in pickedList) {
             if (_photos.length >= kMaxPhotosPerNote) break;
@@ -589,6 +593,7 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
             );
           }
           _photosDirty = true;
+          _photoError = exceededLimit ? context.l10n.incidentsPhotoLimitReached(kMaxPhotosPerNote) : null;
         });
       }
     } catch (_) {
@@ -1003,35 +1008,73 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
                             context.l10n.incidentsPhotosLabel,
                             style: const TextStyle(fontWeight: FontWeight.w600),
                           ),
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Text(
-                              context.l10n.incidentsPhotosCountBadge(_photos.length, kMaxPhotosPerNote),
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          if (_photos.isNotEmpty) ...[
+                            const SizedBox(width: 8),
+                            Container(
+                              key: const ValueKey('photos_count_badge'),
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(
+                                context.l10n.incidentsPhotosCountBadge(_photos.length, kMaxPhotosPerNote),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                ),
                               ),
                             ),
-                          ),
+                          ],
                         ],
                       ),
                       OutlinedButton.icon(
                         key: const ValueKey('add_photo_button'),
                         icon: const Icon(Icons.add_a_photo_outlined, size: 18),
                         label: Text(context.l10n.incidentsAddPhotoButton),
-                        onPressed: (_isProcessingPhoto || _photos.length >= kMaxPhotosPerNote)
-                            ? null
-                            : _handleAddPhotoTap,
+                        onPressed: _isProcessingPhoto ? null : _handleAddPhotoTap,
                       ),
                     ],
                   ),
                 ),
+                if (_photoError != null) ...[
+                  const SizedBox(height: 8),
+                  Semantics(
+                    container: true,
+                    liveRegion: true,
+                    child: Container(
+                      key: const ValueKey('photo_limit_error'),
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.errorContainer,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        children: [
+                          ExcludeSemantics(
+                            child: Icon(
+                              Icons.error_outline,
+                              size: 18,
+                              color: Theme.of(context).colorScheme.onErrorContainer,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              _photoError!,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: Theme.of(context).colorScheme.onErrorContainer,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
                 if (_isProcessingPhoto) ...[
                   const SizedBox(height: 8),
                   Semantics(
@@ -1130,6 +1173,7 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
                                     setState(() {
                                       _photos.removeAt(idx);
                                       _photosDirty = true;
+                                      _photoError = null;
                                     });
                                   },
                                   child: Padding(

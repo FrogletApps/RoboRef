@@ -476,7 +476,8 @@ void main() {
       await tester.tap(find.text('Open Sheet'));
       await tester.pumpAndSettle();
 
-      expect(find.text('0/20'), findsOneWidget);
+      expect(find.text('0/20'), findsNothing);
+      expect(find.byKey(const ValueKey('photos_count_badge')), findsNothing);
 
       // Tap Add Photo -> opens source chooser bottom sheet (on non-web test platform)
       final addPhotoBtn = find.byKey(const ValueKey('add_photo_button'));
@@ -504,6 +505,132 @@ void main() {
         final savedPhotos = await db.getPhotosForNote(savedNotes.first.id);
         expect(savedPhotos.length, 1);
         expect(savedPhotos.first.bytes, equals(jpeg));
+        await db.close();
+      });
+    });
+
+    testWidgets('AddIncidentSheet hides counter at 0, shows at >=1, and shows limit error at 20 photos', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'current_sku': sku,
+        'referee_name': 'Head Ref',
+        'device_id': 'dev-ui',
+        'server_url': 'http://localhost:8080',
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final db = AppDatabase.forTesting(
+        drift.DatabaseConnection(NativeDatabase.memory()),
+      );
+
+      final jpeg = createTestJpeg();
+      final fakePicker = _FakePhotoPickerService(
+        nextCameraPhoto: PickedPhotoData(bytes: jpeg),
+        nextGalleryPhotos: [PickedPhotoData(bytes: jpeg)],
+      );
+
+      Widget buildSheet({IncidentNote? existingNote}) {
+        return ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            databaseProvider.overrideWithValue(db),
+            photoPickerServiceProvider.overrideWithValue(fakePicker),
+            activeTournamentTeamsProvider.overrideWith((ref) => Stream.value(const [])),
+            activeTournamentMatchesProvider.overrideWith((ref) => Stream.value(const [])),
+            activeTournamentNotesProvider.overrideWith((ref) => Stream.value(const [])),
+            activeEventProvider.overrideWith((ref) => Stream.value(null)),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: AddIncidentSheet(
+                key: ValueKey(existingNote?.id ?? 'new'),
+                initialTeam: '1234A',
+                existingNote: existingNote,
+              ),
+            ),
+          ),
+        );
+      }
+
+      // 1. Starts with 0 photos: counter is hidden.
+      await tester.pumpWidget(buildSheet());
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('photos_count_badge')), findsNothing);
+      expect(find.text('0/20'), findsNothing);
+
+      // Add 1 photo: counter appears as 1/20.
+      final addPhotoBtn = find.byKey(const ValueKey('add_photo_button'));
+      await tester.ensureVisible(addPhotoBtn);
+      await tester.tap(addPhotoBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Take Photo'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('photos_count_badge')), findsOneWidget);
+      expect(find.text('1/20'), findsOneWidget);
+
+      // Remove the photo: counter disappears again.
+      final removeButtons = find.byWidgetPredicate(
+        (w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('remove_photo_'),
+      );
+      expect(removeButtons, findsOneWidget);
+      await tester.ensureVisible(removeButtons.first);
+      await tester.tap(removeButtons.first);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('photos_count_badge')), findsNothing);
+      expect(find.text('0/20'), findsNothing);
+
+      // 2. Load a note with 20 existing photos: counter shows 20/20, tapping Add Photo shows limit error.
+      final twentyIds = List.generate(kMaxPhotosPerNote, (i) => 'p-$i');
+      final fullNote = IncidentNote(
+        id: 'note-full',
+        sku: sku,
+        teamNumber: '1234A',
+        matchId: 'Q1',
+        ruleCodesJson: '[]',
+        severity: 'minor',
+        notes: 'Max photos test',
+        refereeName: 'Head Ref',
+        deviceId: 'dev-ui',
+        createdAt: 1000,
+        updatedAt: 1000,
+        editHistoryJson: '[]',
+        photoIdsJson: jsonEncode(twentyIds),
+        isDeleted: false,
+        version: 1,
+        isSynced: false,
+      );
+
+      await tester.pumpWidget(buildSheet(existingNote: fullNote));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('photos_count_badge')), findsOneWidget);
+      expect(find.text('20/20'), findsOneWidget);
+      expect(find.byKey(const ValueKey('photo_limit_error')), findsNothing);
+
+      final addPhotoBtnFull = find.byKey(const ValueKey('add_photo_button'));
+      await tester.ensureVisible(addPhotoBtnFull);
+      await tester.tap(addPhotoBtnFull);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('photo_limit_error')), findsOneWidget);
+      expect(
+        find.text('The photo upload limit (20 photos) for this note has been reached'),
+        findsOneWidget,
+      );
+
+      // Removing a photo clears the limit error and updates the counter to 19/20.
+      final removeFirst = find.byKey(const ValueKey('remove_photo_p-0'));
+      await tester.ensureVisible(removeFirst);
+      await tester.tap(removeFirst);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('photo_limit_error')), findsNothing);
+      expect(find.text('19/20'), findsOneWidget);
+
+      await tester.runAsync(() async {
         await db.close();
       });
     });

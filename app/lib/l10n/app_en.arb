@@ -1263,7 +1263,7 @@
   "@incidentsChooseFromLibraryOption": {
     "description": "Option to select one or more photos from the photo library"
   },
-  "incidentsPhotoLimitReached": "Maximum of {max} photos per note reached",
+  "incidentsPhotoLimitReached": "The photo upload limit ({max} photos) for this note has been reached",
   "@incidentsPhotoLimitReached": {
     "description": "Message shown when the per-note photo limit is reached",
     "placeholders": {
