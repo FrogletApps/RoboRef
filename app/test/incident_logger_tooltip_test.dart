@@ -319,6 +319,7 @@ void main() {
     await tester.tap(find.byTooltip('Edit Note'));
     await tester.pumpAndSettle();
 
+    expect(find.byKey(const ValueKey('cancel_note_button')), findsOneWidget);
     expect(find.text('Save Changes'), findsOneWidget);
     expect(find.text('Save Note'), findsNothing);
 

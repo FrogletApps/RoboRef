@@ -1143,6 +1143,54 @@ void main() {
     }
   });
 
+  testWidgets('AddIncidentSheet Cancel button closes new note sheet without saving', (WidgetTester tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(testDb),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (ctx) => ElevatedButton(
+                onPressed: () {
+                  showModalBottomSheet(
+                    context: ctx,
+                    isScrollControlled: true,
+                    builder: (_) => const AddIncidentSheet(),
+                  );
+                },
+                child: const Text('Open Note Sheet'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open Note Sheet'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Save Note'), findsOneWidget);
+    final teamField = find.widgetWithText(TextField, 'Team Number *');
+    await tester.ensureVisible(teamField);
+    await tester.enterText(teamField, '1114A');
+    await tester.pumpAndSettle();
+
+    final cancelButton = find.byKey(const ValueKey('cancel_note_button'));
+    await tester.ensureVisible(cancelButton);
+    await tester.pumpAndSettle();
+    await tester.tap(cancelButton);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AddIncidentSheet), findsNothing);
+    expect(await (testDb.select(testDb.incidentNotes)).get(), isEmpty);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('AddIncidentSheet clears inline team validation warning when selecting a match team chip', (WidgetTester tester) async {
     await tester.pumpWidget(
       ProviderScope(

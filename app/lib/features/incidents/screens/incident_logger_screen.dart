@@ -1257,19 +1257,17 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
                   const SizedBox(height: 20),
                 Row(
                   children: [
-                    if (widget.existingNote != null) ...[
-                      Expanded(
+                    Expanded(
                         child: SizedBox(
                           height: 48,
                           child: OutlinedButton(
-                            key: const ValueKey('cancel_edit_note_button'),
+                            key: const ValueKey('cancel_note_button'),
                             onPressed: () => Navigator.pop(context),
                             child: Text(context.l10n.commonCancel, style: const TextStyle(fontSize: 16)),
                           ),
                         ),
                       ),
-                      const SizedBox(width: 12),
-                    ],
+                    const SizedBox(width: 12),
                     Expanded(
                 child: SizedBox(
                   height: 48,
