@@ -946,6 +946,24 @@ abstract class AppLocalizations {
   /// **'Search for matches'**
   String get matchScheduleSearchHint;
 
+  /// Filter chip label on the Match Schedule screen for practice matches
+  ///
+  /// In en, this message translates to:
+  /// **'Practice'**
+  String get matchScheduleFilterPractice;
+
+  /// Filter chip label on the Match Schedule screen for qualification matches
+  ///
+  /// In en, this message translates to:
+  /// **'Qualifications'**
+  String get matchScheduleFilterQualifications;
+
+  /// Filter chip label on the Match Schedule screen for elimination/finals matches (R16, QF, SF, Finals)
+  ///
+  /// In en, this message translates to:
+  /// **'Finals'**
+  String get matchScheduleFilterFinals;
+
   /// Error text when matches stream fails
   ///
   /// In en, this message translates to:

@@ -567,6 +567,20 @@ int getMatchRoundOrder(String? matchName) {
   return 99;
 }
 
+/// Broad match categories used for filtering the match schedule.
+enum MatchRoundType { practice, qualification, finals }
+
+/// Returns the broad [MatchRoundType] for [matchName], or null if unknown.
+/// Elimination rounds (Round of 16, Quarterfinals, Semifinals, Finals and
+/// Round Robin / Top N) are all grouped under [MatchRoundType.finals].
+MatchRoundType? getMatchRoundType(String? matchName) {
+  final order = getMatchRoundOrder(matchName);
+  if (order == 1) return MatchRoundType.practice;
+  if (order == 2) return MatchRoundType.qualification;
+  if (order >= 3 && order <= 7) return MatchRoundType.finals;
+  return null;
+}
+
 /// Compares two match names chronologically:
 /// - Rounds: Practice -> Qualification -> Round of 16 -> Quarterfinals -> Semifinals -> Finals
 /// - Within the same round: Natural numeric comparison (e.g. Q1 < Q2 < Q9 < Q10 < Q99)

@@ -774,6 +774,18 @@
   "@matchScheduleSearchHint": {
     "description": "Search input hint on the Match Schedule screen"
   },
+  "matchScheduleFilterPractice": "Practice",
+  "@matchScheduleFilterPractice": {
+    "description": "Filter chip label on the Match Schedule screen for practice matches"
+  },
+  "matchScheduleFilterQualifications": "Qualifications",
+  "@matchScheduleFilterQualifications": {
+    "description": "Filter chip label on the Match Schedule screen for qualification matches"
+  },
+  "matchScheduleFilterFinals": "Finals",
+  "@matchScheduleFilterFinals": {
+    "description": "Filter chip label on the Match Schedule screen for elimination/finals matches (R16, QF, SF, Finals)"
+  },
   "matchScheduleErrorLoading": "Error loading matches: {error}",
   "@matchScheduleErrorLoading": {
     "description": "Error text when matches stream fails",

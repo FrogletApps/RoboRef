@@ -547,6 +547,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get matchScheduleSearchHint => 'Search for matches';
 
   @override
+  String get matchScheduleFilterPractice => 'Practice';
+
+  @override
+  String get matchScheduleFilterQualifications => 'Qualifications';
+
+  @override
+  String get matchScheduleFilterFinals => 'Finals';
+
+  @override
   String matchScheduleErrorLoading(String error) {
     return 'Error loading matches: $error';
   }

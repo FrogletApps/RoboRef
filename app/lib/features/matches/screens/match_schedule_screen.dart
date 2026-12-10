@@ -73,6 +73,44 @@ class MatchScheduleScreen extends StatefulWidget {
 class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
+  MatchRoundType? _selectedRoundType;
+
+  String _roundTypeLabel(BuildContext context, MatchRoundType type) {
+    switch (type) {
+      case MatchRoundType.practice:
+        return context.l10n.matchScheduleFilterPractice;
+      case MatchRoundType.qualification:
+        return context.l10n.matchScheduleFilterQualifications;
+      case MatchRoundType.finals:
+        return context.l10n.matchScheduleFilterFinals;
+    }
+  }
+
+  Widget _buildRoundTypeChip(
+    BuildContext context, {
+    required String label,
+    required MatchRoundType? type,
+  }) {
+    final isSelected = _selectedRoundType == type;
+    return Padding(
+      padding: const EdgeInsets.only(right: 6.0),
+      child: FilterChip(
+        key: ValueKey('match_round_filter_${type?.name ?? 'all'}'),
+        label: Text(label),
+        selected: isSelected,
+        onSelected: (selected) {
+          setState(() {
+            _selectedRoundType = selected ? type : null;
+          });
+        },
+        showCheckmark: false,
+        labelStyle: TextStyle(
+          fontSize: 12,
+          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+        ),
+      ),
+    );
+  }
 
   @override
   void dispose() {
@@ -126,6 +164,23 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
         final settings = ref.watch(syncSettingsProvider);
         final isReloading = ref.watch(matchScheduleControllerProvider);
 
+        // Only offer round types that actually exist in the schedule, and only
+        // show the filter at all when there is more than one type to pick from.
+        final allMatches = matchesAsync.value ?? const <Matche>[];
+        final availableRoundTypes = <MatchRoundType>{
+          for (final m in allMatches)
+            if (getMatchRoundType(m.name) case final type?) type,
+        };
+        final roundTypeOptions = MatchRoundType.values
+            .where(availableRoundTypes.contains)
+            .toList();
+        final showRoundFilter = roundTypeOptions.length > 1;
+        final effectiveRoundType = showRoundFilter &&
+                _selectedRoundType != null &&
+                availableRoundTypes.contains(_selectedRoundType)
+            ? _selectedRoundType
+            : null;
+
         return Scaffold(
           appBar: widget.showAppBar
               ? AppBar(
@@ -165,7 +220,7 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
             children: [
               // Search / Filter
               Padding(
-                padding: const EdgeInsets.all(12.0),
+                padding: EdgeInsets.fromLTRB(12, 12, 12, showRoundFilter ? 6 : 12),
                 child: TextField(
                   controller: _searchController,
                   decoration: InputDecoration(
@@ -193,6 +248,33 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
                 ),
               ),
 
+              // Match round type filter (Practice / Qualifications / Finals)
+              if (showRoundFilter)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          _buildRoundTypeChip(
+                            context,
+                            label: context.l10n.commonAll,
+                            type: null,
+                          ),
+                          for (final type in roundTypeOptions)
+                            _buildRoundTypeChip(
+                              context,
+                              label: _roundTypeLabel(context, type),
+                              type: type,
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+
               // Match List
               Expanded(
                 child: RefreshIndicator(
@@ -210,6 +292,10 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
                     ),
                     data: (matches) {
                       final filtered = matches.where((m) {
+                        if (effectiveRoundType != null &&
+                            getMatchRoundType(m.name) != effectiveRoundType) {
+                          return false;
+                        }
                         if (_searchQuery.isEmpty) return true;
                         final nameUpper = m.name.toUpperCase();
                         final shortCode = getMatchShortCode(m.name).toUpperCase();
