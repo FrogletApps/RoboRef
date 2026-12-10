@@ -484,7 +484,7 @@ void main() {
   });
 
   group('ResponsiveFiltersLayout Widget Tests', () {
-    testWidgets('places all filter groups on one line with vertical separators on wide viewports and stacks all on narrow viewports', (tester) async {
+    testWidgets('places all filter groups on one line with vertical separators on wide viewports and shares lines on narrow viewports when room permits', (tester) async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
 
@@ -532,13 +532,13 @@ void main() {
       final resetCenterY = tester.getCenter(find.text('Reset Filters')).dy;
       expect((allChipCenterY - resetCenterY).abs(), lessThanOrEqualTo(1.0));
 
-      // 2. Narrow viewport: all groups stack onto separate lines (including Reset Filters)
-      tester.view.physicalSize = const Size(390, 844);
+      // 2. Narrow/medium viewport (520px to account for wide Ahem test font):
+      // groups share lines whenever there is room
+      tester.view.physicalSize = const Size(520, 844);
       await tester.pumpAndSettle();
 
       renderLayout = tester.renderObject<RenderResponsiveFiltersLayout>(layoutFinder);
       expect(renderLayout.isSingleLine, isFalse);
-      expect(renderLayout.separatorXPositions, isEmpty);
 
       final stackedProgramY = tester.getCenter(find.widgetWithText(FilterChip, 'All')).dy;
       final stackedRegionY = tester.getCenter(find.text('All Regions')).dy;
@@ -546,10 +546,42 @@ void main() {
       final stackedResetY = tester.getCenter(find.text('Reset Filters')).dy;
 
       expect(stackedProgramY, lessThan(stackedRegionY));
-      expect(stackedRegionY, lessThan(stackedDateY));
+      expect((stackedRegionY - stackedDateY).abs(), lessThanOrEqualTo(1.0));
       expect(stackedDateY, lessThan(stackedResetY));
+      expect(renderLayout.separatorXPositions, isNotEmpty);
+
+      // Selecting United States widens regionDivisionGroup onto its own line,
+      // allowing From Today and Reset Filters to share the following line.
+      await tester.tap(find.text('All Regions'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(
+          TextField,
+          'Search region (e.g. United States, UK, Australia)...',
+        ),
+        'USA',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ListTile, 'United States'));
+      await tester.pumpAndSettle();
+
+      renderLayout = tester.renderObject<RenderResponsiveFiltersLayout>(layoutFinder);
+      expect(renderLayout.isSingleLine, isFalse);
+      final usRegionY = tester.getCenter(find.text('Region: United States')).dy;
+      final usDateY = tester.getCenter(find.text('From Today')).dy;
+      final usResetY = tester.getCenter(find.text('Reset Filters')).dy;
+      expect(usRegionY, lessThan(usDateY));
+      expect((usDateY - usResetY).abs(), lessThanOrEqualTo(1.0));
+      expect(renderLayout.separatorXPositions, isNotEmpty);
+
+      // Reset region selection and re-select V5RC so All Regions + Reset Filters render in step 3
+      await tester.tap(find.text('Reset Filters'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilterChip, 'V5RC'));
+      await tester.pumpAndSettle();
 
       // 3. 200% text scaling on narrow viewport with active filters: no overflow or overlap
+      tester.view.physicalSize = const Size(390, 844);
       await tester.pumpWidget(
         ProviderScope(
           key: const ValueKey('narrow_200_filters'),
@@ -578,6 +610,80 @@ void main() {
       expect(scaledRegionRect.overlaps(scaledDateRect), isFalse);
       expect(scaledDateRect.overlaps(scaledResetRect), isFalse);
       expect(scaledRegionRect.overlaps(scaledResetRect), isFalse);
+    });
+
+    testWidgets('reduces extra vertical spacing on padded mobile tap targets while keeping desktop and 200% scale spacing', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      Widget buildTestApp({
+        required TargetPlatform platform,
+        double textScale = 1.0,
+      }) {
+        return ProviderScope(
+          key: ValueKey('filters_${platform.name}_$textScale'),
+          overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+          child: MaterialApp(
+            theme: ThemeData(platform: platform),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: TextScaler.linear(textScale),
+              ),
+              child: child!,
+            ),
+            home: Scaffold(
+              body: EventFiltersBar(onFiltersChanged: () {}),
+            ),
+          ),
+        );
+      }
+
+      // 1. Android (padded tap target) at 100% text scale: zero extra spacing, >=48dp touch targets
+      await tester.pumpWidget(buildTestApp(platform: TargetPlatform.android));
+      await tester.pumpAndSettle();
+
+      final layoutFinder = find.byKey(const ValueKey('event_filters_responsive_layout'));
+      var renderLayout = tester.renderObject<RenderResponsiveFiltersLayout>(layoutFinder);
+      expect(renderLayout.verticalSpacing, equals(0.0));
+      for (final wrap in tester.widgetList<Wrap>(find.byType(Wrap))) {
+        expect(wrap.runSpacing, equals(0.0));
+      }
+      final semanticsHandle = tester.ensureSemantics();
+      try {
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      } finally {
+        semanticsHandle.dispose();
+      }
+
+      // 2. Windows (shrinkWrap tap target) at 100% text scale: retains full spacing
+      await tester.pumpWidget(buildTestApp(platform: TargetPlatform.windows));
+      await tester.pumpAndSettle();
+
+      renderLayout = tester.renderObject<RenderResponsiveFiltersLayout>(layoutFinder);
+      expect(renderLayout.verticalSpacing, equals(8.0));
+      for (final wrap in tester.widgetList<Wrap>(find.byType(Wrap))) {
+        expect(wrap.runSpacing, equals(6.0));
+      }
+
+      // 3. Android at 200% text scale: chips exceed 48dp naturally, so full spacing returns
+      await tester.pumpWidget(buildTestApp(platform: TargetPlatform.android, textScale: 2.0));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      renderLayout = tester.renderObject<RenderResponsiveFiltersLayout>(layoutFinder);
+      expect(renderLayout.verticalSpacing, equals(8.0));
+      for (final wrap in tester.widgetList<Wrap>(find.byType(Wrap))) {
+        expect(wrap.runSpacing, equals(6.0));
+      }
     });
   });
 }

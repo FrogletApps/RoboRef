@@ -4,6 +4,7 @@
 
 - **Screen Reader Accessibility**: Added descriptive screen reader labels, live status regions, QR image descriptions, merged rule/filter row controls, and excluded decorative images and sheet drag handles across the app.
 - **Photo Counter & Limit Notice**: Hidden the photo counter when no photos are attached and displayed an error message when attempting to exceed the 20-photo limit.
+- **Visible Sheet Warnings**: Displayed missing team number and photo warnings inline inside the Add Note sheet and status notices inside Event Sharing so they are never hidden behind bottom sheets.
 
 ## 2026.12.6+333
 

@@ -68,10 +68,21 @@ class EventFiltersBar extends ConsumerWidget {
         .whereType<RegionDivisionConfig>()
         .toList();
     final hasActiveFilters = filters.hasActiveFilters;
+    final isPaddedTapTarget =
+        Theme.of(context).materialTapTargetSize == MaterialTapTargetSize.padded;
+    final estimatedChipVisualHeight =
+        MediaQuery.textScalerOf(context).scale(20.0) + 16.0;
+    final tapTargetVerticalPadding = isPaddedTapTarget
+        ? (kMinInteractiveDimension - estimatedChipVisualHeight)
+            .clamp(0.0, 16.0)
+        : 0.0;
+    final chipRunSpacing = (6.0 - tapTargetVerticalPadding).clamp(0.0, 6.0);
+    final groupVerticalSpacing =
+        (8.0 - tapTargetVerticalPadding).clamp(0.0, 8.0);
 
     final programsGroup = Wrap(
       spacing: 8.0,
-      runSpacing: 6.0,
+      runSpacing: chipRunSpacing,
       alignment: WrapAlignment.center,
       children: programs.map((program) {
         final isSelected = program == 'All'
@@ -108,7 +119,7 @@ class EventFiltersBar extends ConsumerWidget {
 
     final regionDivisionGroup = Wrap(
       spacing: 8.0,
-      runSpacing: 6.0,
+      runSpacing: chipRunSpacing,
       alignment: WrapAlignment.center,
       children: [
         FilterChip(
@@ -185,7 +196,7 @@ class EventFiltersBar extends ConsumerWidget {
       separatorColor: Theme.of(context).colorScheme.outlineVariant,
       separatorGap: 17.0,
       separatorHeight: 22.0,
-      verticalSpacing: 8.0,
+      verticalSpacing: groupVerticalSpacing,
       children: [
         programsGroup,
         regionDivisionGroup,
@@ -1217,8 +1228,8 @@ class _EventDateRangePickerSheetState extends State<EventDateRangePickerSheet> {
   }
 }
 
-/// Lays out filter groups on a single centered horizontal line with vertical
-/// separators when space permits, or stacks every group onto its own line.
+/// Lays out filter groups onto centered horizontal lines with vertical
+/// separators whenever they fit, wrapping to additional lines only when needed.
 class ResponsiveFiltersLayout extends MultiChildRenderObjectWidget {
   final Color separatorColor;
   final double separatorGap;
@@ -1259,6 +1270,18 @@ class ResponsiveFiltersLayout extends MultiChildRenderObjectWidget {
 
 class _ResponsiveFiltersParentData extends ContainerBoxParentData<RenderBox> {}
 
+class _SeparatorLine {
+  final double x;
+  final double top;
+  final double bottom;
+
+  const _SeparatorLine({
+    required this.x,
+    required this.top,
+    required this.bottom,
+  });
+}
+
 /// RenderObject for [ResponsiveFiltersLayout].
 class RenderResponsiveFiltersLayout extends RenderBox
     with
@@ -1269,8 +1292,9 @@ class RenderResponsiveFiltersLayout extends RenderBox
   double _separatorHeight;
   double _verticalSpacing;
 
+  int _rowCount = 0;
   bool _isSingleLine = false;
-  final List<double> _separatorXPositions = [];
+  final List<_SeparatorLine> _separators = [];
 
   RenderResponsiveFiltersLayout({
     required Color separatorColor,
@@ -1300,7 +1324,7 @@ class RenderResponsiveFiltersLayout extends RenderBox
   set separatorHeight(double value) {
     if (_separatorHeight == value) return;
     _separatorHeight = value;
-    markNeedsPaint();
+    markNeedsLayout();
   }
 
   double get verticalSpacing => _verticalSpacing;
@@ -1310,9 +1334,10 @@ class RenderResponsiveFiltersLayout extends RenderBox
     markNeedsLayout();
   }
 
+  int get rowCount => _rowCount;
   bool get isSingleLine => _isSingleLine;
   List<double> get separatorXPositions =>
-      List.unmodifiable(_separatorXPositions);
+      List.unmodifiable(_separators.map((s) => s.x));
 
   @override
   void setupParentData(RenderBox child) {
@@ -1323,8 +1348,9 @@ class RenderResponsiveFiltersLayout extends RenderBox
 
   @override
   void performLayout() {
-    _separatorXPositions.clear();
+    _separators.clear();
     if (childCount == 0) {
+      _rowCount = 0;
       _isSingleLine = false;
       size = constraints.constrain(Size.zero);
       return;
@@ -1333,86 +1359,112 @@ class RenderResponsiveFiltersLayout extends RenderBox
     final maxWidth = constraints.maxWidth;
     final childConstraints = BoxConstraints(minWidth: 0, maxWidth: maxWidth);
 
-    double totalChildWidth = 0.0;
-    double maxChildWidth = 0.0;
-    double maxChildHeight = 0.0;
-
+    final children = <RenderBox>[];
     RenderBox? child = firstChild;
     while (child != null) {
       child.layout(childConstraints, parentUsesSize: true);
-      totalChildWidth += child.size.width;
-      if (child.size.width > maxChildWidth) {
-        maxChildWidth = child.size.width;
-      }
-      if (child.size.height > maxChildHeight) {
-        maxChildHeight = child.size.height;
-      }
+      children.add(child);
       child = childAfter(child);
     }
 
-    final totalSingleLineWidth =
-        totalChildWidth + (childCount - 1) * _separatorGap;
-    _isSingleLine = maxWidth.isFinite && totalSingleLineWidth <= maxWidth;
+    final rows = <List<RenderBox>>[];
+    var currentRow = <RenderBox>[];
+    double currentRowWidth = 0.0;
 
-    if (_isSingleLine) {
-      final rowHeight = maxChildHeight;
-      double x = ((maxWidth - totalSingleLineWidth) / 2)
-          .clamp(0.0, double.infinity);
-
-      child = firstChild;
-      while (child != null) {
-        final parentData = child.parentData! as _ResponsiveFiltersParentData;
-        parentData.offset = Offset(x, (rowHeight - child.size.height) / 2);
-        final next = childAfter(child);
-        if (next != null) {
-          _separatorXPositions.add(x + child.size.width + _separatorGap / 2);
-          x += child.size.width + _separatorGap;
-        }
-        child = next;
+    for (final childBox in children) {
+      if (currentRow.isEmpty) {
+        currentRow.add(childBox);
+        currentRowWidth = childBox.size.width;
+      } else if (!maxWidth.isFinite ||
+          currentRowWidth + _separatorGap + childBox.size.width <= maxWidth) {
+        currentRow.add(childBox);
+        currentRowWidth += _separatorGap + childBox.size.width;
+      } else {
+        rows.add(currentRow);
+        currentRow = [childBox];
+        currentRowWidth = childBox.size.width;
       }
-
-      size = constraints.constrain(Size(maxWidth, rowHeight));
-    } else {
-      double y = 0.0;
-      child = firstChild;
-      while (child != null) {
-        final parentData = child.parentData! as _ResponsiveFiltersParentData;
-        final double x = maxWidth.isFinite
-            ? ((maxWidth - child.size.width) / 2).clamp(0.0, double.infinity)
-            : 0.0;
-        parentData.offset = Offset(x, y);
-        final next = childAfter(child);
-        y += child.size.height;
-        if (next != null) {
-          y += _verticalSpacing;
-        }
-        child = next;
-      }
-
-      size = constraints.constrain(
-        Size(maxWidth.isFinite ? maxWidth : maxChildWidth, y),
-      );
     }
+    if (currentRow.isNotEmpty) {
+      rows.add(currentRow);
+    }
+
+    _rowCount = rows.length;
+    _isSingleLine = maxWidth.isFinite && _rowCount == 1;
+
+    double y = 0.0;
+    double maxRowWidth = 0.0;
+
+    for (int rowIndex = 0; rowIndex < rows.length; rowIndex++) {
+      final row = rows[rowIndex];
+      double rowWidth = 0.0;
+      double rowHeight = 0.0;
+
+      for (int i = 0; i < row.length; i++) {
+        final item = row[i];
+        rowWidth += item.size.width;
+        if (i > 0) {
+          rowWidth += _separatorGap;
+        }
+        if (item.size.height > rowHeight) {
+          rowHeight = item.size.height;
+        }
+      }
+
+      if (rowWidth > maxRowWidth) {
+        maxRowWidth = rowWidth;
+      }
+
+      double x = maxWidth.isFinite
+          ? ((maxWidth - rowWidth) / 2).clamp(0.0, double.infinity)
+          : 0.0;
+      final lineHeight = _separatorHeight.clamp(
+        0.0,
+        (rowHeight - 4.0).clamp(0.0, double.infinity),
+      );
+      final sepTop = y + (rowHeight - lineHeight) / 2;
+      final sepBottom = sepTop + lineHeight;
+
+      for (int i = 0; i < row.length; i++) {
+        final item = row[i];
+        final parentData = item.parentData! as _ResponsiveFiltersParentData;
+        parentData.offset = Offset(x, y + (rowHeight - item.size.height) / 2);
+        if (i < row.length - 1) {
+          _separators.add(
+            _SeparatorLine(
+              x: x + item.size.width + _separatorGap / 2,
+              top: sepTop,
+              bottom: sepBottom,
+            ),
+          );
+          x += item.size.width + _separatorGap;
+        }
+      }
+
+      y += rowHeight;
+      if (rowIndex < rows.length - 1) {
+        y += _verticalSpacing;
+      }
+    }
+
+    size = constraints.constrain(
+      Size(maxWidth.isFinite ? maxWidth : maxRowWidth, y),
+    );
   }
 
   @override
   void paint(PaintingContext context, Offset offset) {
     defaultPaint(context, offset);
-    if (_isSingleLine && _separatorXPositions.isNotEmpty) {
-      final lineHeight = _separatorHeight.clamp(
-        0.0,
-        (size.height - 4.0).clamp(0.0, double.infinity),
-      );
-      final top = offset.dy + (size.height - lineHeight) / 2;
+    if (_separators.isNotEmpty) {
       final paint = Paint()
         ..color = _separatorColor
         ..strokeWidth = 1.0;
 
-      for (final sepX in _separatorXPositions) {
-        final x = offset.dx + sepX;
+      for (final sep in _separators) {
+        final x = offset.dx + sep.x;
         context.canvas.drawLine(
-          Offset(x, top),
-          Offset(x, top + lineHeight),
+          Offset(x, offset.dy + sep.top),
+          Offset(x, offset.dy + sep.bottom),
           paint,
         );
       }

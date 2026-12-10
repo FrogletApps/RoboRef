@@ -486,6 +486,14 @@ class _EventSelectionScreenState extends ConsumerState<EventSelectionScreen> {
     final searchSummary = hasMoreEvents
         ? context.l10n.eventSelectionFoundEventsCountPlus(displayEvents.length)
         : context.l10n.eventSelectionFoundEventsCount(displayEvents.length);
+    final isPaddedTapTarget =
+        Theme.of(context).materialTapTargetSize == MaterialTapTargetSize.padded;
+    final tapTargetHalfPadding = isPaddedTapTarget
+        ? ((kMinInteractiveDimension -
+                    (MediaQuery.textScalerOf(context).scale(20.0) + 16.0)) /
+                2)
+            .clamp(0.0, 8.0)
+        : 0.0;
 
     return Scaffold(
       appBar: AppBar(
@@ -542,9 +550,13 @@ class _EventSelectionScreenState extends ConsumerState<EventSelectionScreen> {
             child: Container(
               padding: EdgeInsets.fromLTRB(
                 16,
-                12,
+                isSearchMinimized && !isFiltersMinimized
+                    ? (12.0 - tapTargetHalfPadding).clamp(4.0, 12.0)
+                    : 12.0,
                 16,
-                isFiltersMinimized ? 12 : 8,
+                isFiltersMinimized
+                    ? 12.0
+                    : (8.0 - tapTargetHalfPadding).clamp(2.0, 8.0),
               ),
               decoration: BoxDecoration(
                 color: Theme.of(context).colorScheme.surface,
@@ -564,7 +576,9 @@ class _EventSelectionScreenState extends ConsumerState<EventSelectionScreen> {
                     isMinimized: isSearchMinimized,
                     child: Padding(
                       padding: EdgeInsets.only(
-                        bottom: isFiltersMinimized ? 0 : 10,
+                        bottom: isFiltersMinimized
+                            ? 0.0
+                            : (10.0 - tapTargetHalfPadding).clamp(2.0, 10.0),
                       ),
                       child: TextField(
                         controller: _searchController,

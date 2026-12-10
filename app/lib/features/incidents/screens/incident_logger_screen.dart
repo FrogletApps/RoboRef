@@ -420,6 +420,8 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
   bool _photosDirty = false;
   bool _isProcessingPhoto = false;
   String? _photoError;
+  String? _teamError;
+  int _teamFieldVersion = 0;
 
   @override
   void initState() {
@@ -557,13 +559,12 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
             ),
           );
           _photosDirty = true;
+          _photoError = null;
         });
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.l10n.incidentsPhotoProcessingError)),
-        );
+        setState(() => _photoError = context.l10n.incidentsPhotoProcessingError);
       }
     } finally {
       if (mounted) {
@@ -598,9 +599,7 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.l10n.incidentsPhotoProcessingError)),
-        );
+        setState(() => _photoError = context.l10n.incidentsPhotoProcessingError);
       }
     } finally {
       if (mounted) {
@@ -624,6 +623,48 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
     if (loadedBytes.isNotEmpty) {
       NotePhotoViewerDialog.show(context, photos: loadedBytes, initialIndex: targetIndex);
     }
+  }
+
+  Widget _buildInlineErrorBanner(
+    BuildContext context, {
+    required Key key,
+    required String message,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      child: Container(
+        key: key,
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: colorScheme.errorContainer,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(
+          children: [
+            ExcludeSemantics(
+              child: Icon(
+                Icons.error_outline,
+                size: 18,
+                color: colorScheme.onErrorContainer,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                message,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: colorScheme.onErrorContainer,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -781,7 +822,7 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
                     // Team Autocomplete
                     Expanded(
                       child: Autocomplete<String>(
-                        key: ValueKey('team_autocomplete_${_teamController.text}'),
+                        key: ValueKey('team_autocomplete_$_teamFieldVersion'),
                         initialValue: TextEditingValue(text: _teamController.text),
                         optionsBuilder: (TextEditingValue textEditingValue) {
                           if (textEditingValue.text.isEmpty) {
@@ -809,9 +850,14 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
                         },
                         onSelected: (String selection) {
                           _teamController.text = selection;
-                          setState(() {});
+                          setState(() {
+                            if (_teamError != null && selection.trim().isNotEmpty) {
+                              _teamError = null;
+                            }
+                          });
                         },
                         fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) {
+                          final errorColor = Theme.of(context).colorScheme.error;
                           return TextField(
                             controller: controller,
                             focusNode: focusNode,
@@ -820,9 +866,35 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
                               labelText: context.l10n.incidentsTeamNumberLabel,
                               hintText: context.l10n.incidentsTeamNumberHint,
                               border: const OutlineInputBorder(),
+                              enabledBorder: _teamError != null
+                                  ? OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                      borderSide: BorderSide(
+                                        color: errorColor,
+                                        width: 1.5,
+                                      ),
+                                    )
+                                  : null,
+                              focusedBorder: _teamError != null
+                                  ? OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                      borderSide: BorderSide(
+                                        color: errorColor,
+                                        width: 2,
+                                      ),
+                                    )
+                                  : null,
+                              labelStyle: _teamError != null
+                                  ? TextStyle(color: errorColor)
+                                  : null,
                               isDense: true,
                             ),
-                            onChanged: (v) => _teamController.text = v,
+                            onChanged: (v) {
+                              _teamController.text = v;
+                              if (_teamError != null && v.trim().isNotEmpty) {
+                                setState(() => _teamError = null);
+                              }
+                            },
                           );
                         },
                       ),
@@ -831,7 +903,7 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
                     // Match Autocomplete
                     Expanded(
                       child: Autocomplete<String>(
-                        key: ValueKey('match_autocomplete_${_matchController.text}'),
+                        key: const ValueKey('match_autocomplete'),
                         initialValue: TextEditingValue(text: _matchController.text),
                         optionsBuilder: (TextEditingValue textEditingValue) {
                           if (textEditingValue.text.isEmpty) {
@@ -892,6 +964,10 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
                           onSelected: (selected) {
                             setState(() {
                               _teamController.text = selected ? team : '';
+                              _teamFieldVersion++;
+                              if (_teamError != null && _teamController.text.trim().isNotEmpty) {
+                                _teamError = null;
+                              }
                             });
                           },
                         );
@@ -1040,39 +1116,10 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
                 ),
                 if (_photoError != null) ...[
                   const SizedBox(height: 8),
-                  Semantics(
-                    container: true,
-                    liveRegion: true,
-                    child: Container(
-                      key: const ValueKey('photo_limit_error'),
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.errorContainer,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
-                        children: [
-                          ExcludeSemantics(
-                            child: Icon(
-                              Icons.error_outline,
-                              size: 18,
-                              color: Theme.of(context).colorScheme.onErrorContainer,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              _photoError!,
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: Theme.of(context).colorScheme.onErrorContainer,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                  _buildInlineErrorBanner(
+                    context,
+                    key: const ValueKey('photo_limit_error'),
+                    message: _photoError!,
                   ),
                 ],
                 if (_isProcessingPhoto) ...[
@@ -1196,7 +1243,16 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
                     ),
                   ),
                 ],
-                const SizedBox(height: 20),
+                if (_teamError != null) ...[
+                  const SizedBox(height: 12),
+                  _buildInlineErrorBanner(
+                    context,
+                    key: const ValueKey('team_validation_error'),
+                    message: _teamError!,
+                  ),
+                  const SizedBox(height: 12),
+                ] else
+                  const SizedBox(height: 20),
                 SizedBox(
                   width: double.infinity,
                   height: 48,
@@ -1210,9 +1266,7 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
                         : () {
                             final team = _teamController.text.trim();
                             if (team.isEmpty) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text(context.l10n.incidentsEnterTeamValidation)),
-                              );
+                              setState(() => _teamError = context.l10n.incidentsEnterTeamValidation);
                               return;
                             }
 
