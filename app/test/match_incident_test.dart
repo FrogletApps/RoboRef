@@ -1060,4 +1060,135 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
   });
+
+  testWidgets('AddIncidentSheet shows inline team validation warning inside modal bottom sheet and clears on typing', (WidgetTester tester) async {
+    final semanticsHandle = tester.ensureSemantics();
+    try {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            databaseProvider.overrideWithValue(testDb),
+          ],
+          child: MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (ctx) => ElevatedButton(
+                  onPressed: () {
+                    showModalBottomSheet(
+                      context: ctx,
+                      isScrollControlled: true,
+                      builder: (_) => const AddIncidentSheet(),
+                    );
+                  },
+                  child: const Text('Open Note Sheet'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open Note Sheet'));
+      await tester.pumpAndSettle();
+
+      final saveButton = find.text('Save Note');
+      await tester.ensureVisible(saveButton);
+      await tester.pumpAndSettle();
+
+      // Tap Save Note with empty team number
+      await tester.tap(saveButton);
+      await tester.pumpAndSettle();
+
+      // Warning renders inline inside the sheet (not as a SnackBar behind the modal)
+      expect(find.byType(SnackBar), findsNothing);
+      final errorBanner = find.descendant(
+        of: find.byType(AddIncidentSheet),
+        matching: find.byKey(const ValueKey('team_validation_error')),
+      );
+      expect(errorBanner, findsOneWidget);
+      expect(find.text('Please enter a team number'), findsOneWidget);
+      expect(
+        tester.getSemantics(find.text('Please enter a team number')).getSemanticsData().flagsCollection.isLiveRegion,
+        isTrue,
+      );
+      expect(find.byType(AddIncidentSheet), findsOneWidget);
+      expect(await (testDb.select(testDb.incidentNotes)).get(), isEmpty);
+
+      // Typing a team number clears the warning immediately without losing focus/text
+      final teamField = find.widgetWithText(TextField, 'Team Number *');
+      await tester.ensureVisible(teamField);
+      await tester.enterText(teamField, '1114A');
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('team_validation_error')), findsNothing);
+      expect(find.widgetWithText(TextField, '1114A'), findsOneWidget);
+
+      await tester.ensureVisible(saveButton);
+      await tester.tap(saveButton);
+      await tester.runAsync(() async {
+        await Future.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AddIncidentSheet), findsNothing);
+      final notes = await (testDb.select(testDb.incidentNotes)).get();
+      expect(notes.length, equals(1));
+      expect(notes.first.teamNumber, equals('1114A'));
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+    } finally {
+      semanticsHandle.dispose();
+    }
+  });
+
+  testWidgets('AddIncidentSheet clears inline team validation warning when selecting a match team chip', (WidgetTester tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(testDb),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (ctx) => ElevatedButton(
+                onPressed: () {
+                  showModalBottomSheet(
+                    context: ctx,
+                    isScrollControlled: true,
+                    builder: (_) => const AddIncidentSheet(initialMatch: 'Q12'),
+                  );
+                },
+                child: const Text('Open Note Sheet'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open Note Sheet'));
+    await tester.pumpAndSettle();
+
+    final saveButton = find.text('Save Note');
+    await tester.ensureVisible(saveButton);
+    await tester.tap(saveButton);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('team_validation_error')), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+
+    final chip = find.widgetWithText(ChoiceChip, '1114A');
+    await tester.ensureVisible(chip);
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('team_validation_error')), findsNothing);
+    expect(find.widgetWithText(TextField, '1114A'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+  });
 }

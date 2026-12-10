@@ -34,14 +34,21 @@ Uint8List createTestJpeg({int width = 64, int height = 48}) {
 class _FakePhotoPickerService extends PhotoPickerService {
   final PickedPhotoData? nextCameraPhoto;
   final List<PickedPhotoData> nextGalleryPhotos;
+  final bool throwOnCamera;
 
   _FakePhotoPickerService({
     this.nextCameraPhoto,
     this.nextGalleryPhotos = const [],
+    this.throwOnCamera = false,
   });
 
   @override
-  Future<PickedPhotoData?> pickFromCamera() async => nextCameraPhoto;
+  Future<PickedPhotoData?> pickFromCamera() async {
+    if (throwOnCamera) {
+      throw Exception('Camera failure');
+    }
+    return nextCameraPhoto;
+  }
 
   @override
   Future<List<PickedPhotoData>> pickFromGallery({int maxCount = kMaxPhotosPerNote}) async {
@@ -629,6 +636,75 @@ void main() {
 
       expect(find.byKey(const ValueKey('photo_limit_error')), findsNothing);
       expect(find.text('19/20'), findsOneWidget);
+
+      await tester.runAsync(() async {
+        await db.close();
+      });
+    });
+
+    testWidgets('AddIncidentSheet shows photo processing error inline inside modal bottom sheet', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'current_sku': sku,
+        'referee_name': 'Head Ref',
+        'device_id': 'dev-ui',
+        'server_url': 'http://localhost:8080',
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final db = AppDatabase.forTesting(
+        drift.DatabaseConnection(NativeDatabase.memory()),
+      );
+      final fakePicker = _FakePhotoPickerService(throwOnCamera: true);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            databaseProvider.overrideWithValue(db),
+            photoPickerServiceProvider.overrideWithValue(fakePicker),
+            activeTournamentTeamsProvider.overrideWith((ref) => Stream.value(const [])),
+            activeTournamentMatchesProvider.overrideWith((ref) => Stream.value(const [])),
+            activeTournamentNotesProvider.overrideWith((ref) => Stream.value(const [])),
+            activeEventProvider.overrideWith((ref) => Stream.value(null)),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Builder(
+                builder: (ctx) => ElevatedButton(
+                  onPressed: () {
+                    showModalBottomSheet(
+                      context: ctx,
+                      isScrollControlled: true,
+                      builder: (_) => const AddIncidentSheet(initialTeam: '1234A'),
+                    );
+                  },
+                  child: const Text('Open Sheet'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open Sheet'));
+      await tester.pumpAndSettle();
+
+      final addPhotoBtn = find.byKey(const ValueKey('add_photo_button'));
+      await tester.ensureVisible(addPhotoBtn);
+      await tester.tap(addPhotoBtn);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Take Photo'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SnackBar), findsNothing);
+      final photoErrorBanner = find.descendant(
+        of: find.byType(AddIncidentSheet),
+        matching: find.byKey(const ValueKey('photo_limit_error')),
+      );
+      expect(photoErrorBanner, findsOneWidget);
+      expect(find.text('Could not process selected photo'), findsOneWidget);
 
       await tester.runAsync(() async {
         await db.close();

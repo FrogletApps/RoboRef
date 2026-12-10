@@ -1164,6 +1164,28 @@ void main() {
           tester.getSemantics(importSuccessFinder).getSemanticsData().flagsCollection.isLiveRegion,
           isTrue,
         );
+
+        // 4. AddIncidentSheet inline team validation warning
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(
+          buildTestableScreen(
+            theme: AppTheme.lightTheme,
+            child: const Scaffold(body: AddIncidentSheet()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final saveNoteButton = find.widgetWithText(ElevatedButton, 'Save Note');
+        await tester.ensureVisible(saveNoteButton);
+        await tester.tap(saveNoteButton);
+        await tester.pumpAndSettle();
+
+        final teamErrorFinder = find.text('Please enter a team number');
+        expect(teamErrorFinder, findsOneWidget);
+        expect(
+          tester.getSemantics(teamErrorFinder).getSemanticsData().flagsCollection.isLiveRegion,
+          isTrue,
+        );
       } finally {
         handle.dispose();
       }

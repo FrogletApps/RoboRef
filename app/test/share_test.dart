@@ -2171,6 +2171,122 @@ void main() {
       container.dispose();
       await tester.pump(Duration.zero);
     });
+
+    testWidgets('EventShareSheet displays copy notice inline inside modal bottom sheet', (tester) async {
+      final semanticsHandle = tester.ensureSemantics();
+      try {
+        SharedPreferences.setMockInitialValues({
+          'current_sku': 'RE-VRC-24-9999',
+          'referee_name': 'Head Referee',
+          'device_id': 'device-test-123',
+          'server_url': 'https://roboref.app',
+        });
+        final prefs = await SharedPreferences.getInstance();
+        final db = AppDatabase.forTesting(NativeDatabase.memory());
+        addTearDown(() => db.close());
+
+        await db.upsertEvent(
+          EventsCompanion(
+            sku: const Value('RE-VRC-24-9999'),
+            name: const Value('Test Share Event'),
+            program: const Value('V5RC'),
+            season: const Value('2026-2027'),
+            startDate: const Value('2026-11-29'),
+            endDate: const Value('2026-11-29'),
+            updatedAt: const Value(1000),
+            isShared: const Value(true),
+            shareId: const Value('CODE88'),
+            shareRole: const Value('admin'),
+            adminRefereeName: const Value('Head Referee'),
+            adminDeviceId: const Value('device-test-123'),
+          ),
+        );
+
+        final mockClient = MockClient((request) async {
+          if (request.url.path == '/api/share/status') {
+            return http.Response(
+              jsonEncode({
+                'success': true,
+                'session': {
+                  'id': 'CODE88',
+                  'sku': 'RE-VRC-24-9999',
+                  'adminDeviceId': 'device-test-123',
+                  'adminRefereeName': 'Head Referee',
+                  'createdAt': 1000,
+                  'updatedAt': 2000,
+                  'participants': [
+                    {
+                      'deviceId': 'device-test-123',
+                      'refereeName': 'Head Referee',
+                      'role': 'admin',
+                      'joinedAt': 1000,
+                      'previousNames': <String>[],
+                    },
+                  ],
+                },
+              }),
+              200,
+            );
+          }
+          return http.Response('{}', 404);
+        });
+
+        final container = ProviderContainer(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            databaseProvider.overrideWithValue(db),
+            syncSettingsHttpClientProvider.overrideWithValue(mockClient),
+          ],
+        );
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              home: Scaffold(
+                body: Builder(
+                  builder: (ctx) => ElevatedButton(
+                    onPressed: () {
+                      showModalBottomSheet(
+                        context: ctx,
+                        isScrollControlled: true,
+                        builder: (_) => const EventShareSheet(sku: 'RE-VRC-24-9999'),
+                      );
+                    },
+                    child: const Text('Open Share Sheet'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Open Share Sheet'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byIcon(Icons.copy));
+        await tester.pump();
+
+        expect(find.byType(SnackBar), findsNothing);
+        final noticeFinder = find.descendant(
+          of: find.byType(EventShareSheet),
+          matching: find.byKey(const ValueKey('event_share_inline_notice')),
+        );
+        expect(noticeFinder, findsOneWidget);
+        expect(find.text('Share code copied to clipboard!'), findsOneWidget);
+        expect(
+          tester.getSemantics(find.text('Share code copied to clipboard!')).getSemanticsData().flagsCollection.isLiveRegion,
+          isTrue,
+        );
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+        container.dispose();
+        await tester.pump(Duration.zero);
+      } finally {
+        semanticsHandle.dispose();
+      }
+    });
   });
 }
 

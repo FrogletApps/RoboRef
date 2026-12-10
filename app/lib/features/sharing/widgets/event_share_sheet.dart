@@ -30,6 +30,8 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
   bool _isChecking = false;
   EventShareState? _frozenShareState;
   String? _conflictCodeError;
+  String? _inlineNotice;
+  Timer? _inlineNoticeTimer;
 
   @override
   void initState() {
@@ -43,8 +45,19 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
 
   @override
   void dispose() {
+    _inlineNoticeTimer?.cancel();
     _joinCodeController.dispose();
     super.dispose();
+  }
+
+  void _showInlineNotice(String message) {
+    _inlineNoticeTimer?.cancel();
+    setState(() => _inlineNotice = message);
+    _inlineNoticeTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted) {
+        setState(() => _inlineNotice = null);
+      }
+    });
   }
 
   Future<void> _submitJoinCode(
@@ -68,9 +81,7 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
         .joinShare(shareId: code, sku: widget.sku);
     if (success && context.mounted) {
       _joinCodeController.clear();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.l10n.eventShareJoinedSuccessSnackbar)),
-      );
+      _showInlineNotice(context.l10n.eventShareJoinedSuccessSnackbar);
     }
   }
 
@@ -164,6 +175,42 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
             ),
           ),
           const Divider(height: 1),
+          if (_inlineNotice != null)
+            Semantics(
+              container: true,
+              liveRegion: true,
+              child: Container(
+                key: const ValueKey('event_share_inline_notice'),
+                width: double.infinity,
+                margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.inverseSurface,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  children: [
+                    ExcludeSemantics(
+                      child: Icon(
+                        Icons.check_circle_outline,
+                        size: 18,
+                        color: Theme.of(context).colorScheme.onInverseSurface,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _inlineNotice!,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Theme.of(context).colorScheme.onInverseSurface,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
 
           // Body Content
           Flexible(
@@ -794,9 +841,7 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
                         tooltip: context.l10n.eventShareCopyCodeTooltip,
                         onPressed: () {
                           Clipboard.setData(ClipboardData(text: shareId));
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(context.l10n.eventShareCodeCopiedSnackbar)),
-                          );
+                          _showInlineNotice(context.l10n.eventShareCodeCopiedSnackbar);
                         },
                       ),
                     ],
@@ -806,9 +851,7 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
                 OutlinedButton.icon(
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: joinUrl));
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(context.l10n.eventShareJoinLinkCopiedSnackbar)),
-                    );
+                    _showInlineNotice(context.l10n.eventShareJoinLinkCopiedSnackbar);
                   },
                   icon: const Icon(Icons.link, size: 16),
                   label: Text(context.l10n.eventShareCopyJoinLinkButton),
@@ -1013,17 +1056,13 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
     );
 
     if (updatedName != null && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            isMe
-                ? context.l10n.eventShareNameUpdatedSnackbar(updatedName)
-                : context.l10n.eventShareParticipantRenamedSnackbar(
-                    currentDisplayName,
-                    updatedName,
-                  ),
-          ),
-        ),
+      _showInlineNotice(
+        isMe
+            ? context.l10n.eventShareNameUpdatedSnackbar(updatedName)
+            : context.l10n.eventShareParticipantRenamedSnackbar(
+                currentDisplayName,
+                updatedName,
+              ),
       );
     }
   }
