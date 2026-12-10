@@ -1,0 +1,3 @@
+{
+  "install": "if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund --no-package-lock; fi && L10N_CLEAN=$(git status --porcelain -- app/lib/l10n/app_localizations.dart 2>/dev/null || true) && (cd app && flutter pub get) && { [ -n \"$L10N_CLEAN\" ] || git checkout -- app/lib/l10n/app_localizations.dart 2>/dev/null || true; }"
+}
