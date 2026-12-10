@@ -6,6 +6,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/sku_utils.dart';
+import '../../../core/widgets/sheet_drag_handle.dart';
 import '../../event_selection/state/event_controller.dart';
 import '../../incidents/state/referee_name_provider.dart';
 import '../../settings/state/sync_settings_controller.dart';
@@ -99,16 +100,9 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
         mainAxisSize: MainAxisSize.min,
         children: [
           // Drag Handle
-          Center(
-            child: Container(
-              margin: const EdgeInsets.only(top: 12, bottom: 8),
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Colors.grey.withValues(alpha: 0.4),
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
+          SheetDragHandle(
+            margin: const EdgeInsets.only(top: 12, bottom: 8),
+            color: Colors.grey.withValues(alpha: 0.4),
           ),
 
           // Header
@@ -186,24 +180,30 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
                     children: [
                       // Error display
                       if (shareState.errorMessage != null) ...[
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: Colors.red.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: Colors.red.withValues(alpha: 0.4)),
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(Icons.error_outline, color: Colors.red, size: 20),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  shareState.errorMessage ?? '',
-                                  style: const TextStyle(color: Colors.red, fontSize: 13),
+                        Semantics(
+                          container: true,
+                          liveRegion: true,
+                          child: Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: Colors.red.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: Colors.red.withValues(alpha: 0.4)),
+                            ),
+                            child: Row(
+                              children: [
+                                const ExcludeSemantics(
+                                  child: Icon(Icons.error_outline, color: Colors.red, size: 20),
                                 ),
-                              ),
-                            ],
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    shareState.errorMessage ?? '',
+                                    style: const TextStyle(color: Colors.red, fontSize: 13),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                         const SizedBox(height: 12),
@@ -743,15 +743,21 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
                   style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 12),
-                Container(
-                  color: Colors.white,
-                  padding: const EdgeInsets.all(8),
-                  child: QrImageView(
-                    data: joinUrl,
-                    version: QrVersions.auto,
-                    size: 160,
-                    backgroundColor: Colors.white,
-                    errorCorrectionLevel: QrErrorCorrectLevel.M,
+                Semantics(
+                  container: true,
+                  image: true,
+                  label: context.l10n.qrCodeForUrlSemantics(joinUrl),
+                  excludeSemantics: true,
+                  child: Container(
+                    color: Colors.white,
+                    padding: const EdgeInsets.all(8),
+                    child: QrImageView(
+                      data: joinUrl,
+                      version: QrVersions.auto,
+                      size: 160,
+                      backgroundColor: Colors.white,
+                      errorCorrectionLevel: QrErrorCorrectLevel.M,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),

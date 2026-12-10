@@ -71,6 +71,7 @@ class _NotePhotoViewerDialogState extends State<NotePhotoViewerDialog> {
                       widget.photos[index],
                       fit: BoxFit.contain,
                       gaplessPlayback: true,
+                      semanticLabel: context.l10n.incidentsPhotoViewerTitle(index + 1, total),
                     ),
                   ),
                 );
@@ -83,18 +84,22 @@ class _NotePhotoViewerDialogState extends State<NotePhotoViewerDialog> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: Colors.black54,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      context.l10n.incidentsPhotoViewerTitle(_currentIndex + 1, total),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
+                  Semantics(
+                    container: true,
+                    liveRegion: true,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: Colors.black54,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        context.l10n.incidentsPhotoViewerTitle(_currentIndex + 1, total),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ),
@@ -118,6 +123,7 @@ class _NotePhotoViewerDialogState extends State<NotePhotoViewerDialog> {
                     if (_currentIndex > 0)
                       IconButton(
                         icon: const Icon(Icons.chevron_left, color: Colors.white),
+                        tooltip: context.l10n.incidentsPreviousPhotoTooltip,
                         style: IconButton.styleFrom(backgroundColor: Colors.black54),
                         onPressed: () {
                           _pageController.previousPage(
@@ -130,6 +136,7 @@ class _NotePhotoViewerDialogState extends State<NotePhotoViewerDialog> {
                     if (_currentIndex < total - 1)
                       IconButton(
                         icon: const Icon(Icons.chevron_right, color: Colors.white),
+                        tooltip: context.l10n.incidentsNextPhotoTooltip,
                         style: IconButton.styleFrom(backgroundColor: Colors.black54),
                         onPressed: () {
                           _pageController.nextPage(

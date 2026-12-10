@@ -15,6 +15,7 @@ import '../../settings/state/sync_settings_controller.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/utils/team_utils.dart';
 import '../../../core/utils/match_utils.dart';
+import '../../../core/widgets/sheet_drag_handle.dart';
 
 class TeamListScreen extends StatefulWidget {
   final bool showAppBar;
@@ -476,12 +477,16 @@ class _TeamListScreenState extends State<TeamListScreen> {
 
   Widget _buildRankAvatar(BuildContext context, int? teamRank, Color textColor) {
     if (teamRank == null) {
-      return Text(
-        '-',
-        style: TextStyle(
-          fontSize: 18,
-          fontWeight: FontWeight.bold,
-          color: textColor,
+      return Semantics(
+        label: context.l10n.teamListUnrankedSemantics,
+        excludeSemantics: true,
+        child: Text(
+          '-',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+            color: textColor,
+          ),
         ),
       );
     }
@@ -491,38 +496,42 @@ class _TeamListScreenState extends State<TeamListScreen> {
     final numFontSize = teamRank > 99 ? 13.0 : (teamRank > 9 ? 15.5 : 17.5);
     final suffixFontSize = teamRank > 99 ? 8.0 : (teamRank > 9 ? 9.5 : 10.5);
 
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 2.0),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '$teamRank',
-              style: TextStyle(
-                fontSize: numFontSize,
-                fontWeight: FontWeight.bold,
-                color: textColor,
-                height: 1.0,
-              ),
-            ),
-            if (suffix.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 0.5),
-                child: Text(
-                  suffix,
-                  style: TextStyle(
-                    fontSize: suffixFontSize,
-                    fontWeight: FontWeight.bold,
-                    color: textColor,
-                    height: 1.0,
-                  ),
+    return Semantics(
+      label: context.l10n.teamListRankSemantics(teamRank, suffix),
+      excludeSemantics: true,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2.0),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '$teamRank',
+                style: TextStyle(
+                  fontSize: numFontSize,
+                  fontWeight: FontWeight.bold,
+                  color: textColor,
+                  height: 1.0,
                 ),
               ),
-          ],
+              if (suffix.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 0.5),
+                  child: Text(
+                    suffix,
+                    style: TextStyle(
+                      fontSize: suffixFontSize,
+                      fontWeight: FontWeight.bold,
+                      color: textColor,
+                      height: 1.0,
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -553,16 +562,7 @@ class _TeamListScreenState extends State<TeamListScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
+              SheetDragHandle(color: Colors.grey.shade300),
               const SizedBox(height: 12),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,

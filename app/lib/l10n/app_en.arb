@@ -2444,5 +2444,183 @@
   "eventSelectionChangeDateRange": "Change Date Range",
   "@eventSelectionChangeDateRange": {
     "description": "Button label in empty state to open the date range filter sheet"
+  },
+  "matchScheduleCardSemanticsTitle": "Match {matchName}",
+  "@matchScheduleCardSemanticsTitle": {
+    "description": "Screen reader announcement prefix for a match card",
+    "placeholders": {
+      "matchName": {
+        "type": "String"
+      }
+    }
+  },
+  "matchScheduleCardSemanticsRedAlliance": "Red Alliance: {teams}.",
+  "@matchScheduleCardSemanticsRedAlliance": {
+    "description": "Screen reader announcement for the Red Alliance teams on a match card",
+    "placeholders": {
+      "teams": {
+        "type": "String"
+      }
+    }
+  },
+  "matchScheduleCardSemanticsBlueAlliance": "Blue Alliance: {teams}.",
+  "@matchScheduleCardSemanticsBlueAlliance": {
+    "description": "Screen reader announcement for the Blue Alliance teams on a match card",
+    "placeholders": {
+      "teams": {
+        "type": "String"
+      }
+    }
+  },
+  "matchScheduleCardSemanticsSingleAlliance": "Teams: {teams}.",
+  "@matchScheduleCardSemanticsSingleAlliance": {
+    "description": "Screen reader announcement for teams in a single-alliance match card",
+    "placeholders": {
+      "teams": {
+        "type": "String"
+      }
+    }
+  },
+  "matchScheduleCardSemanticsHint": "Double tap to view team histories or add note.",
+  "@matchScheduleCardSemanticsHint": {
+    "description": "Screen reader action hint announced at the end of a match card summary"
+  },
+  "matchScheduleTeamCardSemanticsRed": "Red Alliance, Team {teamNumber}",
+  "@matchScheduleTeamCardSemanticsRed": {
+    "description": "Screen reader label for a Red Alliance team card inside the Match Details sheet",
+    "placeholders": {
+      "teamNumber": {
+        "type": "String"
+      }
+    }
+  },
+  "matchScheduleTeamCardSemanticsBlue": "Blue Alliance, Team {teamNumber}",
+  "@matchScheduleTeamCardSemanticsBlue": {
+    "description": "Screen reader label for a Blue Alliance team card inside the Match Details sheet",
+    "placeholders": {
+      "teamNumber": {
+        "type": "String"
+      }
+    }
+  },
+  "matchScheduleTeamCardSemanticsSingle": "Team {teamNumber}",
+  "@matchScheduleTeamCardSemanticsSingle": {
+    "description": "Screen reader label for a single-alliance team card inside the Match Details sheet",
+    "placeholders": {
+      "teamNumber": {
+        "type": "String"
+      }
+    }
+  },
+  "matchScheduleViolationPillSemanticsWithRule": "{severity} {ruleCode} ({count})",
+  "@matchScheduleViolationPillSemanticsWithRule": {
+    "description": "Screen reader label for a violation pill that includes a rule code",
+    "placeholders": {
+      "severity": {
+        "type": "String"
+      },
+      "ruleCode": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "matchScheduleViolationPillSemanticsNoRule": "{severity} ({count})",
+  "@matchScheduleViolationPillSemanticsNoRule": {
+    "description": "Screen reader label for a violation pill without a specific rule code",
+    "placeholders": {
+      "severity": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "teamListRankSemantics": "Rank {rank}{suffix}",
+  "@teamListRankSemantics": {
+    "description": "Screen reader label for a ranked team avatar",
+    "placeholders": {
+      "rank": {
+        "type": "int"
+      },
+      "suffix": {
+        "type": "String"
+      }
+    }
+  },
+  "teamListUnrankedSemantics": "Unranked",
+  "@teamListUnrankedSemantics": {
+    "description": "Screen reader label for an unranked team avatar"
+  },
+  "qrCodeForUrlSemantics": "QR code for {url}",
+  "@qrCodeForUrlSemantics": {
+    "description": "Screen reader image description for a QR code displaying a URL",
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "incidentsPhotoAttachmentSemantics": "Photo {index} of {total}. Double tap to view.",
+  "@incidentsPhotoAttachmentSemantics": {
+    "description": "Screen reader label for an attached photo thumbnail",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "incidentsPhotoExpiredSemantics": "Photo {index} of {total}, expired",
+  "@incidentsPhotoExpiredSemantics": {
+    "description": "Screen reader label for an expired photo attachment placeholder",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "incidentsPhotoPendingSemantics": "Photo {index} of {total}, tap to load",
+  "@incidentsPhotoPendingSemantics": {
+    "description": "Screen reader label for a pending remote photo attachment thumbnail",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "incidentsPreviousPhotoTooltip": "Previous photo",
+  "@incidentsPreviousPhotoTooltip": {
+    "description": "Tooltip for the previous photo button in the full-screen photo viewer"
+  },
+  "incidentsNextPhotoTooltip": "Next photo",
+  "@incidentsNextPhotoTooltip": {
+    "description": "Tooltip for the next photo button in the full-screen photo viewer"
+  },
+  "incidentsEditHistoryFieldChangeSemantics": "{field}: changed from {fromValue} to {toValue}",
+  "@incidentsEditHistoryFieldChangeSemantics": {
+    "description": "Screen reader announcement for a field change diff in Note Edit History",
+    "placeholders": {
+      "field": {
+        "type": "String"
+      },
+      "fromValue": {
+        "type": "String"
+      },
+      "toValue": {
+        "type": "String"
+      }
+    }
   }
 }

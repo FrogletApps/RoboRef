@@ -2835,6 +2835,122 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Change Date Range'**
   String get eventSelectionChangeDateRange;
+
+  /// Screen reader announcement prefix for a match card
+  ///
+  /// In en, this message translates to:
+  /// **'Match {matchName}'**
+  String matchScheduleCardSemanticsTitle(String matchName);
+
+  /// Screen reader announcement for the Red Alliance teams on a match card
+  ///
+  /// In en, this message translates to:
+  /// **'Red Alliance: {teams}.'**
+  String matchScheduleCardSemanticsRedAlliance(String teams);
+
+  /// Screen reader announcement for the Blue Alliance teams on a match card
+  ///
+  /// In en, this message translates to:
+  /// **'Blue Alliance: {teams}.'**
+  String matchScheduleCardSemanticsBlueAlliance(String teams);
+
+  /// Screen reader announcement for teams in a single-alliance match card
+  ///
+  /// In en, this message translates to:
+  /// **'Teams: {teams}.'**
+  String matchScheduleCardSemanticsSingleAlliance(String teams);
+
+  /// Screen reader action hint announced at the end of a match card summary
+  ///
+  /// In en, this message translates to:
+  /// **'Double tap to view team histories or add note.'**
+  String get matchScheduleCardSemanticsHint;
+
+  /// Screen reader label for a Red Alliance team card inside the Match Details sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Red Alliance, Team {teamNumber}'**
+  String matchScheduleTeamCardSemanticsRed(String teamNumber);
+
+  /// Screen reader label for a Blue Alliance team card inside the Match Details sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Blue Alliance, Team {teamNumber}'**
+  String matchScheduleTeamCardSemanticsBlue(String teamNumber);
+
+  /// Screen reader label for a single-alliance team card inside the Match Details sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Team {teamNumber}'**
+  String matchScheduleTeamCardSemanticsSingle(String teamNumber);
+
+  /// Screen reader label for a violation pill that includes a rule code
+  ///
+  /// In en, this message translates to:
+  /// **'{severity} {ruleCode} ({count})'**
+  String matchScheduleViolationPillSemanticsWithRule(
+      String severity, String ruleCode, int count);
+
+  /// Screen reader label for a violation pill without a specific rule code
+  ///
+  /// In en, this message translates to:
+  /// **'{severity} ({count})'**
+  String matchScheduleViolationPillSemanticsNoRule(String severity, int count);
+
+  /// Screen reader label for a ranked team avatar
+  ///
+  /// In en, this message translates to:
+  /// **'Rank {rank}{suffix}'**
+  String teamListRankSemantics(int rank, String suffix);
+
+  /// Screen reader label for an unranked team avatar
+  ///
+  /// In en, this message translates to:
+  /// **'Unranked'**
+  String get teamListUnrankedSemantics;
+
+  /// Screen reader image description for a QR code displaying a URL
+  ///
+  /// In en, this message translates to:
+  /// **'QR code for {url}'**
+  String qrCodeForUrlSemantics(String url);
+
+  /// Screen reader label for an attached photo thumbnail
+  ///
+  /// In en, this message translates to:
+  /// **'Photo {index} of {total}. Double tap to view.'**
+  String incidentsPhotoAttachmentSemantics(int index, int total);
+
+  /// Screen reader label for an expired photo attachment placeholder
+  ///
+  /// In en, this message translates to:
+  /// **'Photo {index} of {total}, expired'**
+  String incidentsPhotoExpiredSemantics(int index, int total);
+
+  /// Screen reader label for a pending remote photo attachment thumbnail
+  ///
+  /// In en, this message translates to:
+  /// **'Photo {index} of {total}, tap to load'**
+  String incidentsPhotoPendingSemantics(int index, int total);
+
+  /// Tooltip for the previous photo button in the full-screen photo viewer
+  ///
+  /// In en, this message translates to:
+  /// **'Previous photo'**
+  String get incidentsPreviousPhotoTooltip;
+
+  /// Tooltip for the next photo button in the full-screen photo viewer
+  ///
+  /// In en, this message translates to:
+  /// **'Next photo'**
+  String get incidentsNextPhotoTooltip;
+
+  /// Screen reader announcement for a field change diff in Note Edit History
+  ///
+  /// In en, this message translates to:
+  /// **'{field}: changed from {fromValue} to {toValue}'**
+  String incidentsEditHistoryFieldChangeSemantics(
+      String field, String fromValue, String toValue);
 }
 
 class _AppLocalizationsDelegate

@@ -1719,4 +1719,94 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get eventSelectionChangeDateRange => 'Change Date Range';
+
+  @override
+  String matchScheduleCardSemanticsTitle(String matchName) {
+    return 'Match $matchName';
+  }
+
+  @override
+  String matchScheduleCardSemanticsRedAlliance(String teams) {
+    return 'Red Alliance: $teams.';
+  }
+
+  @override
+  String matchScheduleCardSemanticsBlueAlliance(String teams) {
+    return 'Blue Alliance: $teams.';
+  }
+
+  @override
+  String matchScheduleCardSemanticsSingleAlliance(String teams) {
+    return 'Teams: $teams.';
+  }
+
+  @override
+  String get matchScheduleCardSemanticsHint =>
+      'Double tap to view team histories or add note.';
+
+  @override
+  String matchScheduleTeamCardSemanticsRed(String teamNumber) {
+    return 'Red Alliance, Team $teamNumber';
+  }
+
+  @override
+  String matchScheduleTeamCardSemanticsBlue(String teamNumber) {
+    return 'Blue Alliance, Team $teamNumber';
+  }
+
+  @override
+  String matchScheduleTeamCardSemanticsSingle(String teamNumber) {
+    return 'Team $teamNumber';
+  }
+
+  @override
+  String matchScheduleViolationPillSemanticsWithRule(
+      String severity, String ruleCode, int count) {
+    return '$severity $ruleCode ($count)';
+  }
+
+  @override
+  String matchScheduleViolationPillSemanticsNoRule(String severity, int count) {
+    return '$severity ($count)';
+  }
+
+  @override
+  String teamListRankSemantics(int rank, String suffix) {
+    return 'Rank $rank$suffix';
+  }
+
+  @override
+  String get teamListUnrankedSemantics => 'Unranked';
+
+  @override
+  String qrCodeForUrlSemantics(String url) {
+    return 'QR code for $url';
+  }
+
+  @override
+  String incidentsPhotoAttachmentSemantics(int index, int total) {
+    return 'Photo $index of $total. Double tap to view.';
+  }
+
+  @override
+  String incidentsPhotoExpiredSemantics(int index, int total) {
+    return 'Photo $index of $total, expired';
+  }
+
+  @override
+  String incidentsPhotoPendingSemantics(int index, int total) {
+    return 'Photo $index of $total, tap to load';
+  }
+
+  @override
+  String get incidentsPreviousPhotoTooltip => 'Previous photo';
+
+  @override
+  String get incidentsNextPhotoTooltip => 'Next photo';
+
+  @override
+  String incidentsEditHistoryFieldChangeSemantics(
+      String field, String fromValue, String toValue) {
+    return '$field: changed from $fromValue to $toValue';
+  }
 }

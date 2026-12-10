@@ -53,6 +53,7 @@ class ShareScreen extends StatelessWidget {
                   child: Image.asset(
                     'assets/icons/roboref-512x512.png',
                     fit: BoxFit.cover,
+                    excludeFromSemantics: true,
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -91,13 +92,19 @@ class ShareScreen extends StatelessWidget {
                     child: Column(
                       children: [
                         // Functional QR code linking to app URL
-                        QrImageView(
-                          data: url,
-                          version: QrVersions.auto,
-                          size: 200,
-                          backgroundColor: Colors.white,
-                          padding: const EdgeInsets.all(8.0),
-                          errorCorrectionLevel: QrErrorCorrectLevel.M,
+                        Semantics(
+                          container: true,
+                          image: true,
+                          label: context.l10n.qrCodeForUrlSemantics(url),
+                          excludeSemantics: true,
+                          child: QrImageView(
+                            data: url,
+                            version: QrVersions.auto,
+                            size: 200,
+                            backgroundColor: Colors.white,
+                            padding: const EdgeInsets.all(8.0),
+                            errorCorrectionLevel: QrErrorCorrectLevel.M,
+                          ),
                         ),
                         const SizedBox(height: 12),
                         Text(

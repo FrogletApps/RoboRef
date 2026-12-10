@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/widgets/sheet_drag_handle.dart';
 import '../../rules/models/rule_model.dart';
 
 /// Material 3 modal bottom sheet for searching and selecting multiple rule violations
@@ -101,16 +102,7 @@ class _RuleSelectionSheetState extends State<RuleSelectionSheet> {
             // Handle Bar
             Padding(
               padding: const EdgeInsets.only(top: 12.0, bottom: 8.0),
-              child: Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
+              child: SheetDragHandle(color: Colors.grey.shade300),
             ),
 
             // Header Title & Actions
@@ -272,81 +264,82 @@ class _RuleSelectionSheetState extends State<RuleSelectionSheet> {
                               width: isSelected ? 1.5 : 1.0,
                             ),
                           ),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(10),
-                            onTap: () {
-                              setState(() {
-                                if (isSelected) {
-                                  _selectedRules.remove(rule.code);
-                                  _selectedRules.remove(rule.cleanCode);
-                                  _selectedRules.remove(rule.formattedCode);
-                                } else {
-                                  _selectedRules.add(rule.code);
-                                }
-                              });
-                            },
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 10.0),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.center,
-                                children: [
-                                  Checkbox(
-                                    value: isSelected,
-                                    onChanged: (checked) {
-                                      setState(() {
-                                        if (checked == true) {
-                                          _selectedRules.add(rule.code);
-                                        } else {
-                                          _selectedRules.remove(rule.code);
-                                          _selectedRules.remove(rule.cleanCode);
-                                          _selectedRules.remove(rule.formattedCode);
-                                        }
-                                      });
-                                    },
-                                    visualDensity: VisualDensity.compact,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                                    decoration: BoxDecoration(
-                                      color: badgeColor.withValues(alpha: 0.12),
-                                      borderRadius: BorderRadius.circular(6),
-                                      border: Border.all(color: badgeColor.withValues(alpha: 0.4)),
-                                    ),
-                                    child: Text(
-                                      rule.code,
-                                      style: TextStyle(
-                                        color: badgeColor,
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 13,
-                                        fontFamily: 'monospace',
+                          child: MergeSemantics(
+                            child: Semantics(
+                              checked: isSelected,
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(10),
+                                onTap: () {
+                                  setState(() {
+                                    if (isSelected) {
+                                      _selectedRules.remove(rule.code);
+                                      _selectedRules.remove(rule.cleanCode);
+                                      _selectedRules.remove(rule.formattedCode);
+                                    } else {
+                                      _selectedRules.add(rule.code);
+                                    }
+                                  });
+                                },
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 10.0),
+                                  child: Row(
+                                    crossAxisAlignment: CrossAxisAlignment.center,
+                                    children: [
+                                      ExcludeSemantics(
+                                        child: ExcludeFocus(
+                                          child: IgnorePointer(
+                                            child: Checkbox(
+                                              value: isSelected,
+                                              onChanged: (_) {},
+                                              visualDensity: VisualDensity.compact,
+                                            ),
+                                          ),
+                                        ),
                                       ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          rule.title,
+                                      const SizedBox(width: 8),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                        decoration: BoxDecoration(
+                                          color: badgeColor.withValues(alpha: 0.12),
+                                          borderRadius: BorderRadius.circular(6),
+                                          border: Border.all(color: badgeColor.withValues(alpha: 0.4)),
+                                        ),
+                                        child: Text(
+                                          rule.code,
                                           style: TextStyle(
-                                            fontSize: 14,
-                                            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                                            color: badgeColor,
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 13,
+                                            fontFamily: 'monospace',
                                           ),
                                         ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          localizeRuleGroup(context, rule.group),
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            color: Colors.grey.shade600,
-                                          ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              rule.title,
+                                              style: TextStyle(
+                                                fontSize: 14,
+                                                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              localizeRuleGroup(context, rule.group),
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                color: Colors.grey.shade600,
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                      ],
-                                    ),
+                                      ),
+                                    ],
                                   ),
-                                ],
+                                ),
                               ),
                             ),
                           ),

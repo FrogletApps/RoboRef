@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/utils/event_regions.dart';
 import '../../../core/utils/sku_utils.dart';
+import '../../../core/widgets/sheet_drag_handle.dart';
 import '../state/event_filter_controller.dart';
 
 /// Opens the modal bottom sheet for filtering events by date range.
@@ -424,14 +425,10 @@ class _MultiSelectPickerHeader extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          margin: const EdgeInsets.only(top: 8, bottom: 4),
+        SheetDragHandle(
           width: 36,
-          height: 4,
-          decoration: BoxDecoration(
-            color: theme.dividerColor.withValues(alpha: 0.4),
-            borderRadius: BorderRadius.circular(2),
-          ),
+          margin: const EdgeInsets.only(top: 8, bottom: 4),
+          color: theme.dividerColor.withValues(alpha: 0.4),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -667,7 +664,7 @@ class _RegionPickerSheetState extends State<RegionPickerSheet> {
                         final matchingDivisions =
                             getMatchingDivisionsForRegion(region, _filterText);
 
-                        return ListTile(
+                        final tile = ListTile(
                           leading: Icon(
                             Icons.public,
                             size: 20,
@@ -699,9 +696,15 @@ class _RegionPickerSheetState extends State<RegionPickerSheet> {
                                 )
                               : null,
                           trailing: _isMultiSelect
-                              ? Checkbox(
-                                  value: isSelected,
-                                  onChanged: (_) => _toggleRegion(region),
+                              ? ExcludeSemantics(
+                                  child: ExcludeFocus(
+                                    child: IgnorePointer(
+                                      child: Checkbox(
+                                        value: isSelected,
+                                        onChanged: (_) {},
+                                      ),
+                                    ),
+                                  ),
                                 )
                               : (isSelected
                                   ? Icon(
@@ -716,6 +719,14 @@ class _RegionPickerSheetState extends State<RegionPickerSheet> {
                               widget.onRegionsApplied({region});
                             }
                           },
+                        );
+
+                        if (!_isMultiSelect) return tile;
+                        return MergeSemantics(
+                          child: Semantics(
+                            checked: isSelected,
+                            child: tile,
+                          ),
                         );
                       },
                     ),
@@ -906,30 +917,41 @@ class _DivisionPickerSheetState extends State<DivisionPickerSheet> {
                         final isSelected =
                             _draftSelectedDivisions.contains(divName);
 
-                        return ListTile(
-                          leading: Icon(
-                            Icons.location_on_outlined,
-                            size: 20,
-                            color: isSelected
-                                ? theme.colorScheme.primary
-                                : Colors.grey,
-                          ),
-                          title: Text(
-                            divName,
-                            style: TextStyle(
-                              fontWeight: isSelected
-                                  ? FontWeight.bold
-                                  : FontWeight.normal,
-                              color: isSelected
-                                  ? theme.colorScheme.primary
-                                  : null,
+                        return MergeSemantics(
+                          child: Semantics(
+                            checked: isSelected,
+                            child: ListTile(
+                              leading: Icon(
+                                Icons.location_on_outlined,
+                                size: 20,
+                                color: isSelected
+                                    ? theme.colorScheme.primary
+                                    : Colors.grey,
+                              ),
+                              title: Text(
+                                divName,
+                                style: TextStyle(
+                                  fontWeight: isSelected
+                                      ? FontWeight.bold
+                                      : FontWeight.normal,
+                                  color: isSelected
+                                      ? theme.colorScheme.primary
+                                      : null,
+                                ),
+                              ),
+                              trailing: ExcludeSemantics(
+                                child: ExcludeFocus(
+                                  child: IgnorePointer(
+                                    child: Checkbox(
+                                      value: isSelected,
+                                      onChanged: (_) {},
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              onTap: () => _toggleDivision(divName),
                             ),
                           ),
-                          trailing: Checkbox(
-                            value: isSelected,
-                            onChanged: (_) => _toggleDivision(divName),
-                          ),
-                          onTap: () => _toggleDivision(divName),
                         );
                       },
                     ),
@@ -1073,16 +1095,10 @@ class _EventDateRangePickerSheetState extends State<EventDateRangePickerSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(
-              child: Container(
-                margin: const EdgeInsets.only(top: 8, bottom: 4),
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: theme.dividerColor.withValues(alpha: 0.4),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
+            SheetDragHandle(
+              width: 36,
+              margin: const EdgeInsets.only(top: 8, bottom: 4),
+              color: theme.dividerColor.withValues(alpha: 0.4),
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),

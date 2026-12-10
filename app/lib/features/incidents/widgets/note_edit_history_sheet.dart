@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/utils/match_utils.dart';
+import '../../../core/widgets/sheet_drag_handle.dart';
 import '../../../database/app_database.dart';
 import '../models/note_edit_entry.dart';
 import '../state/referee_name_provider.dart';
@@ -144,16 +145,8 @@ class NoteEditHistorySheet extends ConsumerWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Center(
-            child: Container(
-              margin: const EdgeInsets.only(top: 12, bottom: 8),
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: colorScheme.outlineVariant,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
+          const SheetDragHandle(
+            margin: EdgeInsets.only(top: 12, bottom: 8),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 8, 8),
@@ -360,68 +353,77 @@ class NoteEditHistorySheet extends ConsumerWidget {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.bold,
-              color: colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 2),
-          if (isMultiline) ...[
+      child: Semantics(
+        container: true,
+        label: context.l10n.incidentsEditHistoryFieldChangeSemantics(
+          label,
+          fromValue,
+          toValue,
+        ),
+        excludeSemantics: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
             Text(
-              fromValue,
+              label,
               style: TextStyle(
-                fontSize: 13,
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
                 color: colorScheme.onSurfaceVariant,
-                decoration: TextDecoration.lineThrough,
               ),
             ),
             const SizedBox(height: 2),
-            Text(
-              toValue,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: colorScheme.onSurface,
+            if (isMultiline) ...[
+              Text(
+                fromValue,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: colorScheme.onSurfaceVariant,
+                  decoration: TextDecoration.lineThrough,
+                ),
               ),
-            ),
-          ] else
-            Wrap(
-              spacing: 6,
-              runSpacing: 2,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(
-                  fromValue,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: colorScheme.onSurfaceVariant,
-                    decoration: TextDecoration.lineThrough,
-                  ),
+              const SizedBox(height: 2),
+              Text(
+                toValue,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: colorScheme.onSurface,
                 ),
-                Text(
-                  '→',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: colorScheme.onSurfaceVariant,
+              ),
+            ] else
+              Wrap(
+                spacing: 6,
+                runSpacing: 2,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    fromValue,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: colorScheme.onSurfaceVariant,
+                      decoration: TextDecoration.lineThrough,
+                    ),
                   ),
-                ),
-                Text(
-                  toValue,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: colorScheme.onSurface,
+                  Text(
+                    '→',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
                   ),
-                ),
-              ],
-            ),
-        ],
+                  Text(
+                    toValue,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: colorScheme.onSurface,
+                    ),
+                  ),
+                ],
+              ),
+          ],
+        ),
       ),
     );
   }

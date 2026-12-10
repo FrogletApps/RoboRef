@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/widgets/sheet_drag_handle.dart';
 import '../services/csv_import_service.dart';
 import '../../incidents/state/incident_controller.dart';
 import '../../settings/state/sync_settings_controller.dart';
@@ -43,16 +44,7 @@ class _EventImportSheetState extends ConsumerState<EventImportSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
+            SheetDragHandle(color: Colors.grey.shade300),
             const SizedBox(height: 12),
             Text(
               context.l10n.eventImportTitle,
@@ -65,32 +57,38 @@ class _EventImportSheetState extends ConsumerState<EventImportSheet> {
             ),
             const SizedBox(height: 16),
             if (_statusMessage != null) ...[
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(12),
-                margin: const EdgeInsets.only(bottom: 12),
-                decoration: BoxDecoration(
-                  color: _isError ? Colors.red.shade50 : Colors.green.shade50,
-                  border: Border.all(color: _isError ? Colors.red.shade300 : Colors.green.shade300),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      _isError ? Icons.error_outline : Icons.check_circle_outline,
-                      color: _isError ? Colors.red.shade800 : Colors.green.shade800,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        _statusMessage!,
-                        style: TextStyle(
-                          color: _isError ? Colors.red.shade900 : Colors.green.shade900,
-                          fontWeight: FontWeight.w500,
+              Semantics(
+                container: true,
+                liveRegion: true,
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  margin: const EdgeInsets.only(bottom: 12),
+                  decoration: BoxDecoration(
+                    color: _isError ? Colors.red.shade50 : Colors.green.shade50,
+                    border: Border.all(color: _isError ? Colors.red.shade300 : Colors.green.shade300),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    children: [
+                      ExcludeSemantics(
+                        child: Icon(
+                          _isError ? Icons.error_outline : Icons.check_circle_outline,
+                          color: _isError ? Colors.red.shade800 : Colors.green.shade800,
                         ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          _statusMessage!,
+                          style: TextStyle(
+                            color: _isError ? Colors.red.shade900 : Colors.green.shade900,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],

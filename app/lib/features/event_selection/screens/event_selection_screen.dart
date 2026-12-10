@@ -666,10 +666,14 @@ class _EventSelectionScreenState extends ConsumerState<EventSelectionScreen> {
                       ),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: Text(
-                          searchSummary,
-                          textAlign: TextAlign.end,
-                          style: const TextStyle(fontSize: 12, color: Colors.grey),
+                        child: Semantics(
+                          container: true,
+                          liveRegion: true,
+                          child: Text(
+                            searchSummary,
+                            textAlign: TextAlign.end,
+                            style: const TextStyle(fontSize: 12, color: Colors.grey),
+                          ),
                         ),
                       ),
                       if (_isLoading || _isUpdating) ...[

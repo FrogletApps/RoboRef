@@ -1,5 +1,9 @@
 # Change Log
 
+## 2026.12.10+336
+
+- **Screen Reader Accessibility**: Added descriptive screen reader labels, live status regions, QR image descriptions, merged rule/filter row controls, and excluded decorative images and sheet drag handles across the app.
+
 ## 2026.12.6+333
 
 - **Event Date Filter & Layout**: Added a date range picker to the Pick An Event screen (defaulting to today with no end date), added responsive single-line/stacked event filter layout with separators, and simplified the event count summary.

@@ -15,6 +15,48 @@ import '../../../core/l10n/l10n.dart';
 import '../../../core/utils/team_utils.dart';
 import '../../../core/utils/match_utils.dart';
 import '../../../core/utils/sku_utils.dart';
+import '../../../core/widgets/sheet_drag_handle.dart';
+
+/// Builds a concise screen-reader summary for a match card.
+String buildMatchCardSemanticsLabel(
+  BuildContext context, {
+  required String headerText,
+  String? field,
+  String? date,
+  String? time,
+  required List<String> redTeams,
+  required List<String> blueTeams,
+}) {
+  final l10n = context.l10n;
+  final title = headerText.toLowerCase().startsWith('match ')
+      ? headerText
+      : l10n.matchScheduleCardSemanticsTitle(headerText);
+  final headerParts = <String>[
+    title,
+    if (field != null && field.trim().isNotEmpty) field.trim(),
+    if (date != null && date.trim().isNotEmpty) date.trim(),
+    if (time != null && time.trim().isNotEmpty) time.trim(),
+  ];
+  final sentences = <String>['${headerParts.join(', ')}.'];
+  if (blueTeams.isEmpty && redTeams.isNotEmpty) {
+    sentences.add(
+      l10n.matchScheduleCardSemanticsSingleAlliance(redTeams.join(', ')),
+    );
+  } else {
+    if (redTeams.isNotEmpty) {
+      sentences.add(
+        l10n.matchScheduleCardSemanticsRedAlliance(redTeams.join(', ')),
+      );
+    }
+    if (blueTeams.isNotEmpty) {
+      sentences.add(
+        l10n.matchScheduleCardSemanticsBlueAlliance(blueTeams.join(', ')),
+      );
+    }
+  }
+  sentences.add(l10n.matchScheduleCardSemanticsHint);
+  return sentences.join(' ');
+}
 
 class MatchScheduleScreen extends StatefulWidget {
   final bool showAppBar;
@@ -264,13 +306,27 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
                             ? context.l10n.matchScheduleOldSchedule(baseShortName)
                             : baseShortName;
 
+                        final matchSemanticsLabel = buildMatchCardSemanticsLabel(
+                          context,
+                          headerText: headerText,
+                          field: match.field,
+                          date: scheduleInfo.date,
+                          time: scheduleInfo.time,
+                          redTeams: redTeams.map((e) => e.toString()).toList(),
+                          blueTeams: blueTeams.map((e) => e.toString()).toList(),
+                        );
+
                         return Card(
                           child: InkWell(
                             borderRadius: BorderRadius.circular(12),
                             onTap: () => _showMatchActions(context, match.name, redTeams, blueTeams),
-                            child: Padding(
-                              padding: const EdgeInsets.all(12.0),
-                              child: IntrinsicHeight(
+                            child: Semantics(
+                              button: true,
+                              label: matchSemanticsLabel,
+                              excludeSemantics: true,
+                              child: Padding(
+                                padding: const EdgeInsets.all(12.0),
+                                child: IntrinsicHeight(
                                 child: Row(
                                   crossAxisAlignment: CrossAxisAlignment.stretch,
                                   children: [
@@ -409,6 +465,7 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
                                 ),
                               ),
                             ),
+                            ),
                           ),
                         );
                       },
@@ -512,16 +569,7 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Center(
-                      child: Container(
-                        width: 40,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: Colors.grey.shade300,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                    ),
+                    SheetDragHandle(color: Colors.grey.shade300),
                     const SizedBox(height: 12),
                     Text(
                       fullMatchName.isNotEmpty ? fullMatchName : displayMatchName,
@@ -552,6 +600,9 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
                                     allianceColor: isSingleAlliance
                                         ? Theme.of(context).colorScheme.primary
                                         : Colors.red.shade700,
+                                    allianceSemanticsLabel: isSingleAlliance
+                                        ? context.l10n.matchScheduleTeamCardSemanticsSingle(teamStr)
+                                        : context.l10n.matchScheduleTeamCardSemanticsRed(teamStr),
                                     allNotes: notes,
                                     ruleset: ruleset,
                                   )),
@@ -561,6 +612,8 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
                                     teamNumber: teamStr,
                                     displayMatchName: displayMatchName,
                                     allianceColor: Colors.blue.shade700,
+                                    allianceSemanticsLabel:
+                                        context.l10n.matchScheduleTeamCardSemanticsBlue(teamStr),
                                     allNotes: notes,
                                     ruleset: ruleset,
                                   )),
@@ -584,6 +637,7 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
     required String teamNumber,
     required String displayMatchName,
     required Color allianceColor,
+    required String allianceSemanticsLabel,
     required List<IncidentNote> allNotes,
     required GameRuleset ruleset,
   }) {
@@ -636,24 +690,29 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
         return (a.key.ruleCode ?? '').compareTo(b.key.ruleCode ?? '');
       });
 
-    return Container(
+    return Semantics(
       key: ValueKey('match_team_$teamNumber'),
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: allianceColor.withValues(alpha: 0.3),
+      container: true,
+      label: allianceSemanticsLabel,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: allianceColor.withValues(alpha: 0.3),
+          ),
         ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _buildTeamPill(teamNumber, allianceColor),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                ExcludeSemantics(
+                  child: _buildTeamPill(teamNumber, allianceColor),
+                ),
               FilledButton.tonalIcon(
                 key: ValueKey('add_note_$teamNumber'),
                 onPressed: () {
@@ -705,6 +764,7 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
                   .toList(),
             ),
         ],
+        ),
       ),
     );
   }
@@ -754,20 +814,30 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
         ? '$typeLabel ${matchedRule!.code}: $summary ($count)'
         : displayText;
 
-    return Tooltip(
-      message: tooltipMessage,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Text(
-          displayText,
-          style: TextStyle(
-            color: fg,
-            fontSize: 11,
-            fontWeight: FontWeight.bold,
+    final semanticsLabel = ruleCode != null && ruleCode.isNotEmpty
+        ? context.l10n.matchScheduleViolationPillSemanticsWithRule(typeLabel, ruleCode, count)
+        : context.l10n.matchScheduleViolationPillSemanticsNoRule(typeLabel, count);
+
+    return Semantics(
+      container: true,
+      label: semanticsLabel,
+      excludeSemantics: true,
+      child: Tooltip(
+        excludeFromSemantics: true,
+        message: tooltipMessage,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Text(
+            displayText,
+            style: TextStyle(
+              color: fg,
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ),
       ),

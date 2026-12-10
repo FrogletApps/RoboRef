@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/utils/sku_utils.dart';
+import '../../../core/widgets/sheet_drag_handle.dart';
 import '../../event_selection/state/event_controller.dart';
 import '../../settings/state/sync_settings_controller.dart';
 import '../data/default_rules.dart';
@@ -72,16 +73,7 @@ class _RulesScreenState extends ConsumerState<RulesScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
+              SheetDragHandle(color: Colors.grey.shade300),
               const SizedBox(height: 16),
               Row(
                 children: [

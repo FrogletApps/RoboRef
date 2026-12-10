@@ -511,31 +511,37 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         ),
                         if (settings.lastConnectionMessage != null) ...[
                           const SizedBox(height: 6),
-                          Row(
-                            children: [
-                              Icon(
-                                settings.lastConnectionSuccess == true
-                                    ? Icons.check_circle
-                                    : Icons.error_outline,
-                                size: 14,
-                                color: settings.lastConnectionSuccess == true
-                                    ? Colors.green
-                                    : Colors.redAccent,
-                              ),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: Text(
-                                  settings.lastConnectionMessage!,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w500,
+                          Semantics(
+                            container: true,
+                            liveRegion: true,
+                            child: Row(
+                              children: [
+                                ExcludeSemantics(
+                                  child: Icon(
+                                    settings.lastConnectionSuccess == true
+                                        ? Icons.check_circle
+                                        : Icons.error_outline,
+                                    size: 14,
                                     color: settings.lastConnectionSuccess == true
                                         ? Colors.green
                                         : Colors.redAccent,
                                   ),
                                 ),
-                              ),
-                            ],
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    settings.lastConnectionMessage!,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w500,
+                                      color: settings.lastConnectionSuccess == true
+                                          ? Colors.green
+                                          : Colors.redAccent,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ],
                         const SizedBox(height: 8),
@@ -563,7 +569,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         ],
                         if (settings.lastError != null) ...[
                           const SizedBox(height: 6),
-                          Text(context.l10n.settingsErrorPrefix(settings.lastError!), style: const TextStyle(fontSize: 12, color: Colors.redAccent)),
+                          Semantics(
+                            container: true,
+                            liveRegion: true,
+                            child: Text(context.l10n.settingsErrorPrefix(settings.lastError!), style: const TextStyle(fontSize: 12, color: Colors.redAccent)),
+                          ),
                         ],
                       ],
                     ),

@@ -76,21 +76,31 @@ class _NotePhotoStripState extends ConsumerState<NotePhotoStrip> {
                     photos: loadedBytes,
                     initialIndex: viewerIdx,
                   ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: Container(
-                      width: size,
-                      height: size,
-                      decoration: BoxDecoration(
-                        border: Border.all(
-                          color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+                  child: Semantics(
+                    button: true,
+                    image: true,
+                    label: context.l10n.incidentsPhotoAttachmentSemantics(
+                      index + 1,
+                      orderedItems.length,
+                    ),
+                    excludeSemantics: true,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        width: size,
+                        height: size,
+                        decoration: BoxDecoration(
+                          border: Border.all(
+                            color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+                          ),
+                          borderRadius: BorderRadius.circular(10),
                         ),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Image.memory(
-                        bytes,
-                        fit: BoxFit.cover,
-                        gaplessPlayback: true,
+                        child: Image.memory(
+                          bytes,
+                          fit: BoxFit.cover,
+                          gaplessPlayback: true,
+                          excludeFromSemantics: true,
+                        ),
                       ),
                     ),
                   ),
@@ -99,36 +109,44 @@ class _NotePhotoStripState extends ConsumerState<NotePhotoStrip> {
             }
 
             if (photo?.serverExpired == true) {
-              return Container(
-                key: ValueKey('note_photo_expired_${item.id}'),
-                width: size,
-                height: size,
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: colorScheme.outlineVariant),
+              return Semantics(
+                container: true,
+                label: context.l10n.incidentsPhotoExpiredSemantics(
+                  index + 1,
+                  orderedItems.length,
                 ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.image_not_supported_outlined,
-                      size: 18,
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      context.l10n.incidentsPhotoExpiredLabel,
-                      style: TextStyle(
-                        fontSize: 9,
+                excludeSemantics: true,
+                child: Container(
+                  key: ValueKey('note_photo_expired_${item.id}'),
+                  width: size,
+                  height: size,
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: colorScheme.outlineVariant),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.image_not_supported_outlined,
+                        size: 18,
                         color: colorScheme.onSurfaceVariant,
                       ),
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
+                      const SizedBox(height: 2),
+                      Text(
+                        context.l10n.incidentsPhotoExpiredLabel,
+                        style: TextStyle(
+                          fontSize: 9,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
                 ),
               );
             }
@@ -151,42 +169,50 @@ class _NotePhotoStripState extends ConsumerState<NotePhotoStrip> {
                         }
                       }
                     },
-              child: Container(
-                width: size,
-                height: size,
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: colorScheme.outlineVariant),
+              child: Semantics(
+                button: true,
+                label: context.l10n.incidentsPhotoPendingSemantics(
+                  index + 1,
+                  orderedItems.length,
                 ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    if (isRetrying)
-                      const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    else
-                      Icon(
-                        Icons.cloud_download_outlined,
-                        size: 18,
-                        color: colorScheme.primary,
+                excludeSemantics: true,
+                child: Container(
+                  width: size,
+                  height: size,
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: colorScheme.outlineVariant),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (isRetrying)
+                        const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      else
+                        Icon(
+                          Icons.cloud_download_outlined,
+                          size: 18,
+                          color: colorScheme.primary,
+                        ),
+                      const SizedBox(height: 2),
+                      Text(
+                        context.l10n.incidentsPhotoTapToRetry,
+                        style: TextStyle(
+                          fontSize: 9,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                    const SizedBox(height: 2),
-                    Text(
-                      context.l10n.incidentsPhotoTapToRetry,
-                      style: TextStyle(
-                        fontSize: 9,
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             );

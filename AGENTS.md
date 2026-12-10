@@ -37,7 +37,16 @@ When assisting with code modifications or feature implementations, AI agents **M
 ### E. Material Design 3 Principles
 - Follow **Material Design 3 (M3)** principles and component guidelines across all UI implementations, styling, and navigation patterns unless specifically guided not to.
 
-### F. Environment & Deployment Guardrails
+### F. Accessibility & Screen Reader Semantics
+All new UI features, screens, modal sheets, and refactors **MUST** preserve and follow RoboRef's screen reader conventions:
+- **Cohesive Tappable Summaries & Non-Color Redundancy**: Wrap multi-part tappable cards (e.g., match cards) in `Semantics(button: true, label: ..., excludeSemantics: true)` inside the `InkWell` so assistive technologies announce a single clear summary instead of fragmented fragments. Never rely on color alone for alliance or status meaning—expose explicit text or semantic labels.
+- **Single Focusable Toggle Rows**: Never expose both a row `InkWell`/`ListTile` and a nested `Checkbox`/`Radio`/`Switch` as separate focus or tab targets. Wrap the row in `MergeSemantics` + `Semantics(checked: ...)` and wrap the nested control in `ExcludeSemantics(child: ExcludeFocus(child: IgnorePointer(...)))` (keeping `onChanged: (_) {}` non-null to preserve active styling).
+- **TTS-Friendly Formatting**: Replace symbols, abbreviations, or diffs that text-to-speech engines mispronounce (`×2`, `-`, `1st`, `→`) with spoken semantic labels via `Semantics(label: ..., excludeSemantics: true)` (and `excludeFromSemantics: true` on `Tooltip` when its message repeats raw symbols).
+- **Decorative Elements, Images & Icon Buttons**: Exclude decorative logos, icons, bullet separators, and bottom-sheet drag handles from semantics (`excludeFromSemantics: true`, `ExcludeSemantics`, or the shared `SheetDragHandle` widget). Wrap `QrImageView` and meaningful images in `Semantics(container: true, image: true, label: ..., excludeSemantics: true)` (or set `semanticLabel`), and give every `IconButton` a localized `tooltip`.
+- **Live Regions**: Wrap dynamic status summaries, search result counts, inline errors, and progress indicators in `Semantics(container: true, liveRegion: true)`.
+- **Localization & Verification**: Define all semantic labels and tooltips in `app/lib/l10n/app_en.arb` (regenerate via `flutter gen-l10n`) and verify changes pass `flutter test test/screen_reader_semantics_test.dart`.
+
+### G. Environment & Deployment Guardrails
 - **Test Environment Only**: AI agents may build, test, and deploy ONLY to the **Test** environment (e.g. `npm run deploy:test`, `npx wrangler deploy --env test`, `.\scripts\deploy.ps1 test`, or `test.roboref.app`).
 - **Live / Production Protection**: AI agents are strictly **PROHIBITED** from executing production deployment commands (e.g. `npm run deploy:live`, `npx wrangler deploy --env live`, `.\scripts\deploy.ps1 live`) or modifying live production infrastructure directly. Production deployments must be executed or triggered manually by the maintainer.
 
@@ -52,6 +61,7 @@ flutter pub get
 flutter run -d chrome --web-renderer html
 flutter run -d android
 flutter test
+flutter test test/screen_reader_semantics_test.dart
 flutter analyze
 
 # Web Worker (/privacy & Static Assets, at repo root)

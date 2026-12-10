@@ -185,7 +185,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                     ),
                                     if (dateRange.isNotEmpty) ...[
                                       const SizedBox(width: 8),
-                                      const Text('•', style: TextStyle(color: Colors.grey)),
+                                      const ExcludeSemantics(
+                                        child: Text('•', style: TextStyle(color: Colors.grey)),
+                                      ),
                                       const SizedBox(width: 8),
                                       Expanded(
                                         child: Text(
@@ -348,6 +350,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             child: Image.asset(
               'assets/icons/roboref-192x192.png',
               fit: BoxFit.cover,
+              excludeFromSemantics: true,
             ),
           ),
           const SizedBox(width: 10),

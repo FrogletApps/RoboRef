@@ -24,6 +24,7 @@ import '../../../core/l10n/l10n.dart';
 import '../../../core/utils/team_utils.dart';
 import '../../../core/utils/match_utils.dart';
 import '../../../core/utils/sku_utils.dart';
+import '../../../core/widgets/sheet_drag_handle.dart';
 
 class IncidentLoggerScreen extends StatefulWidget {
   final bool showAppBar;
@@ -249,6 +250,7 @@ class _IncidentLoggerScreenState extends State<IncidentLoggerScreen> {
                                   final summary = matchedRule?.summary;
                                   final displayText = summary != null ? '${matchedRule!.code} $summary' : ruleStr;
                                   return Tooltip(
+                                    excludeFromSemantics: true,
                                     message: summary != null ? '${matchedRule!.code}: $summary' : ruleStr,
                                     child: Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -759,16 +761,7 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade300,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
+                SheetDragHandle(color: Colors.grey.shade300),
                 const SizedBox(height: 12),
                 Text(
                   widget.existingNote != null
@@ -1041,22 +1034,26 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
                 ),
                 if (_isProcessingPhoto) ...[
                   const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      const SizedBox(
-                        width: 14,
-                        height: 14,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        context.l10n.incidentsPhotoCompressing,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  Semantics(
+                    container: true,
+                    liveRegion: true,
+                    child: Row(
+                      children: [
+                        const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 8),
+                        Text(
+                          context.l10n.incidentsPhotoCompressing,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
                 if (_photos.isNotEmpty) ...[
@@ -1070,6 +1067,11 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
                       itemBuilder: (context, idx) {
                         final item = _photos[idx];
                         final colorScheme = Theme.of(context).colorScheme;
+                        final photoSemanticsLabel = item.bytes != null && item.bytes!.isNotEmpty
+                            ? context.l10n.incidentsPhotoAttachmentSemantics(idx + 1, _photos.length)
+                            : (item.serverExpired
+                                ? context.l10n.incidentsPhotoExpiredSemantics(idx + 1, _photos.length)
+                                : context.l10n.incidentsPhotoPendingSemantics(idx + 1, _photos.length));
                         return Stack(
                           clipBehavior: Clip.none,
                           children: [
@@ -1078,33 +1080,40 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
                               onTap: item.bytes != null
                                   ? () => _openPreviewForPhoto(item.id)
                                   : null,
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(10),
-                                child: Container(
-                                  width: 74,
-                                  height: 74,
-                                  decoration: BoxDecoration(
-                                    color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                                    border: Border.all(
-                                      color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+                              child: Semantics(
+                                button: item.bytes != null && item.bytes!.isNotEmpty,
+                                image: item.bytes != null && item.bytes!.isNotEmpty,
+                                label: photoSemanticsLabel,
+                                excludeSemantics: true,
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: Container(
+                                    width: 74,
+                                    height: 74,
+                                    decoration: BoxDecoration(
+                                      color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                                      border: Border.all(
+                                        color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+                                      ),
+                                      borderRadius: BorderRadius.circular(10),
                                     ),
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: item.bytes != null && item.bytes!.isNotEmpty
-                                      ? Image.memory(
-                                          item.bytes!,
-                                          fit: BoxFit.cover,
-                                          gaplessPlayback: true,
-                                        )
-                                      : Center(
-                                          child: Icon(
-                                            item.serverExpired
-                                                ? Icons.image_not_supported_outlined
-                                                : Icons.cloud_download_outlined,
-                                            size: 20,
-                                            color: colorScheme.onSurfaceVariant,
+                                    child: item.bytes != null && item.bytes!.isNotEmpty
+                                        ? Image.memory(
+                                            item.bytes!,
+                                            fit: BoxFit.cover,
+                                            gaplessPlayback: true,
+                                            excludeFromSemantics: true,
+                                          )
+                                        : Center(
+                                            child: Icon(
+                                              item.serverExpired
+                                                  ? Icons.image_not_supported_outlined
+                                                  : Icons.cloud_download_outlined,
+                                              size: 20,
+                                              color: colorScheme.onSurfaceVariant,
+                                            ),
                                           ),
-                                        ),
+                                  ),
                                 ),
                               ),
                             ),

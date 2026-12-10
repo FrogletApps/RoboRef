@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' as ui;
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:material_ui/material_ui.dart';
@@ -801,9 +802,76 @@ void main() {
   // 3. SCREEN READER SEMANTICS & NON-COLOR REDUNDANCY
   // ===========================================================================
   group('Screen Reader Semantics & Assistive Tech Announcements', () {
-    testWidgets('Match Details Sheet exposes Red/Blue alliance information in text or semantics (WCAG 1.4.1 Use of Color)', (tester) async {
+    testWidgets('Match cards expose cohesive button summary semantics (including Red/Blue and single-alliance)', (tester) async {
       final SemanticsHandle handle = tester.ensureSemantics();
       try {
+        await testDb.into(testDb.matches).insert(
+          MatchesCompanion(
+            matchId: const Value('m2'),
+            divisionId: const Value(1),
+            sku: const Value('RE-V5RC-26-4487'),
+            name: const Value('Practice #1'),
+            field: const Value('Field 2'),
+            scheduledTime: const Value('2026-10-24T08:15:00Z'),
+            redTeamsJson: Value(jsonEncode(['3333A', '4444B'])),
+            blueTeamsJson: Value(jsonEncode([])),
+          ),
+        );
+
+        await tester.pumpWidget(
+          buildTestableScreen(
+            theme: AppTheme.lightTheme,
+            child: const MatchScheduleScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final q12InkWell = find.ancestor(
+          of: find.text('Q 12'),
+          matching: find.byType(InkWell),
+        ).first;
+        final q12Semantics = tester.getSemantics(q12InkWell);
+        expect(q12Semantics.getSemanticsData().flagsCollection.isButton, isTrue);
+        expect(q12Semantics.label, contains('Match Q 12'));
+        expect(q12Semantics.label, contains('Field 1'));
+        expect(q12Semantics.label, contains('Red Alliance: 1114A, 2056A.'));
+        expect(q12Semantics.label, contains('Blue Alliance: 148A, 217A.'));
+        expect(q12Semantics.label, contains('Double tap to view team histories or add note.'));
+
+        final p1InkWell = find.ancestor(
+          of: find.text('P 1'),
+          matching: find.byType(InkWell),
+        ).first;
+        final p1Semantics = tester.getSemantics(p1InkWell);
+        expect(p1Semantics.getSemanticsData().flagsCollection.isButton, isTrue);
+        expect(p1Semantics.label, contains('Match P 1'));
+        expect(p1Semantics.label, contains('Field 2'));
+        expect(p1Semantics.label, contains('Teams: 3333A, 4444B.'));
+        expect(p1Semantics.label, isNot(contains('Red Alliance:')));
+      } finally {
+        handle.dispose();
+      }
+    });
+
+    testWidgets('Match Details Sheet exposes Red/Blue alliance information and TTS-friendly violation pills', (tester) async {
+      final SemanticsHandle handle = tester.ensureSemantics();
+      try {
+        await testDb.into(testDb.incidentNotes).insert(
+          IncidentNotesCompanion(
+            id: const Value('note-no-rule'),
+            sku: const Value('RE-V5RC-26-4487'),
+            teamNumber: const Value('1114A'),
+            matchId: const Value('Q12'),
+            severity: const Value('minor'),
+            notes: const Value('General minor without rule code'),
+            refereeName: const Value('Head Referee Jane'),
+            deviceId: const Value('test-device-uuid'),
+            ruleCodesJson: Value(jsonEncode([])),
+            createdAt: Value(nowMs),
+            updatedAt: Value(nowMs),
+          ),
+        );
+
         await tester.pumpWidget(
           buildTestableScreen(
             theme: AppTheme.lightTheme,
@@ -820,33 +888,22 @@ void main() {
         expect(redTeamCard, findsOneWidget);
         expect(blueTeamCard, findsOneWidget);
 
-        // Check that Red and Blue alliance membership is communicated via text or semantics inside the card
         final redCardSemantics = tester.getSemantics(redTeamCard);
         final blueCardSemantics = tester.getSemantics(blueTeamCard);
 
-        final hasRedTextOrSemantics =
-            find.descendant(of: redTeamCard, matching: find.textContaining(RegExp(r'RED', caseSensitive: false))).evaluate().isNotEmpty ||
-            redCardSemantics.label.toUpperCase().contains('RED');
-        final hasBlueTextOrSemantics =
-            find.descendant(of: blueTeamCard, matching: find.textContaining(RegExp(r'BLUE', caseSensitive: false))).evaluate().isNotEmpty ||
-            blueCardSemantics.label.toUpperCase().contains('BLUE');
+        expect(redCardSemantics.label.toUpperCase().contains('RED'), isTrue);
+        expect(blueCardSemantics.label.toUpperCase().contains('BLUE'), isTrue);
 
-        expect(
-          hasRedTextOrSemantics,
-          isTrue,
-          reason: 'Team card 1114A in Match Details Sheet must indicate Red Alliance via text or semantic label, not color alone',
-        );
-        expect(
-          hasBlueTextOrSemantics,
-          isTrue,
-          reason: 'Team card 217A in Match Details Sheet must indicate Blue Alliance via text or semantic label, not color alone',
-        );
+        // Violation pills announce '$typeLabel $ruleCode ($count)' / '$typeLabel ($count)' without '×'
+        expect(find.bySemanticsLabel('Major <SG1> (1)'), findsOneWidget);
+        expect(find.bySemanticsLabel('Minor (1)'), findsOneWidget);
+        expect(find.bySemanticsLabel(RegExp(r'×')), findsNothing);
       } finally {
         handle.dispose();
       }
     });
 
-    testWidgets('TeamListScreen rank avatars expose clear semantic labels (e.g. "Rank 1st", "Unranked")', (tester) async {
+    testWidgets('TeamListScreen rank avatars expose clear semantic labels ("Rank 1st", "Rank 14th", "Unranked")', (tester) async {
       final SemanticsHandle handle = tester.ensureSemantics();
       try {
         await tester.pumpWidget(
@@ -860,13 +917,53 @@ void main() {
         expect(
           find.bySemanticsLabel(RegExp(r'Rank 1st', caseSensitive: false)),
           findsOneWidget,
-          reason: 'Ranked team avatar should expose a unified "Rank 1st" semantic label',
+        );
+        expect(
+          find.bySemanticsLabel(RegExp(r'Rank 14th', caseSensitive: false)),
+          findsOneWidget,
         );
         expect(
           find.bySemanticsLabel(RegExp(r'Unranked', caseSensitive: false)),
           findsOneWidget,
-          reason: 'Unranked team avatar ("-") should expose "Unranked" semantic label instead of reading "hyphen/dash"',
         );
+      } finally {
+        handle.dispose();
+      }
+    });
+
+    testWidgets('Decorative logos in HomeScreen and ShareScreen exclude semantics', (tester) async {
+      final SemanticsHandle handle = tester.ensureSemantics();
+      try {
+        await tester.pumpWidget(
+          buildTestableScreen(
+            theme: AppTheme.lightTheme,
+            child: const HomeScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final homeImages = tester.widgetList<Image>(find.byType(Image)).toList();
+        expect(homeImages, isNotEmpty);
+        for (final img in homeImages) {
+          expect(img.excludeFromSemantics, isTrue);
+        }
+
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(Duration.zero);
+
+        await tester.pumpWidget(
+          buildTestableScreen(
+            theme: AppTheme.lightTheme,
+            child: const ShareScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final shareImages = tester.widgetList<Image>(find.byType(Image)).toList();
+        expect(shareImages, isNotEmpty);
+        for (final img in shareImages) {
+          expect(img.excludeFromSemantics, isTrue);
+        }
       } finally {
         handle.dispose();
       }
@@ -883,21 +980,54 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final qrFinder = find.byType(QrImageView);
-        expect(qrFinder, findsOneWidget);
+        final shareQrFinder = find.byType(QrImageView);
+        expect(shareQrFinder, findsOneWidget);
+        final shareQrSemantics = tester.getSemantics(shareQrFinder);
+        expect(shareQrSemantics.getSemanticsData().flagsCollection.isImage, isTrue);
+        expect(shareQrSemantics.label, equals('QR code for https://roboref.app'));
 
-        final qrSemantics = tester.getSemantics(qrFinder);
-        expect(
-          qrSemantics.label.toLowerCase().contains('qr code'),
-          isTrue,
-          reason: 'QrImageView must be wrapped in Semantics with a descriptive "QR code..." label',
+        final sharedAdminState = EventShareState(
+          sku: 'RE-V5RC-26-4487',
+          isShared: true,
+          shareId: 'ABC123',
+          role: ShareRole.admin,
+          adminRefereeName: 'Head Referee Jane',
+          participants: [
+            ShareParticipantModel(
+              deviceId: 'test-device-uuid',
+              refereeName: 'Head Referee Jane',
+              role: ShareRole.admin,
+              joinedAt: 1000,
+            ),
+          ],
         );
+
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(
+          buildTestableScreen(
+            theme: AppTheme.lightTheme,
+            extraOverrides: [
+              shareControllerProvider.overrideWith(() => _FakeShareController(sharedAdminState)),
+            ],
+            child: const Scaffold(
+              body: EventShareSheet(sku: 'RE-V5RC-26-4487'),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final sheetQrFinder = find.byType(QrImageView);
+        expect(sheetQrFinder, findsOneWidget);
+        final sheetQrSemantics = tester.getSemantics(sheetQrFinder);
+        expect(sheetQrSemantics.getSemanticsData().flagsCollection.isImage, isTrue);
+        expect(sheetQrSemantics.label, startsWith('QR code for '));
+        expect(sheetQrSemantics.label, contains('joinShare=ABC123'));
       } finally {
         handle.dispose();
       }
     });
 
-    testWidgets('RuleSelectionSheet merges checkbox and row semantics so each rule is a single focusable toggle', (tester) async {
+    testWidgets('RuleSelectionSheet merges checkbox and row semantics with checked state', (tester) async {
       final SemanticsHandle handle = tester.ensureSemantics();
       try {
         final ruleset = getGameRuleset('V5RC', '2026-2027');
@@ -914,7 +1044,6 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Filter to a single rule (SG1)
         await tester.enterText(
           find.widgetWithText(TextField, 'Search by rule code (SG1, GG2...) or summary...'),
           'SG1',
@@ -924,7 +1053,6 @@ void main() {
         final sg1Card = find.ancestor(of: find.text('<SG1>'), matching: find.byType(Card));
         expect(sg1Card, findsOneWidget);
 
-        // Collect all interactive semantic nodes inside the SG1 card
         final cardElement = tester.element(sg1Card);
         final interactiveNodes = <SemanticsNode>[];
         void visit(SemanticsNode node) {
@@ -946,7 +1074,11 @@ void main() {
         expect(
           interactiveNodes.length,
           equals(1),
-          reason: 'Each rule card in RuleSelectionSheet should expose exactly 1 tappable semantics node (use MergeSemantics or IgnorePointer on Checkbox)',
+          reason: 'Each rule card in RuleSelectionSheet should expose exactly 1 tappable semantics node',
+        );
+        expect(
+          interactiveNodes.single.getSemanticsData().flagsCollection.isChecked,
+          equals(ui.CheckedState.isTrue),
         );
       } finally {
         handle.dispose();
@@ -956,6 +1088,7 @@ void main() {
     testWidgets('Dynamic status regions expose liveRegion semantics (WCAG 4.1.3 Status Messages)', (tester) async {
       final SemanticsHandle handle = tester.ensureSemantics();
       try {
+        // 1. EventSelectionScreen search summary
         await tester.pumpWidget(
           buildTestableScreen(
             theme: AppTheme.lightTheme,
@@ -966,12 +1099,70 @@ void main() {
 
         final summaryFinder = find.textContaining('Found ');
         expect(summaryFinder, findsOneWidget);
-
-        final summarySemantics = tester.getSemantics(summaryFinder);
         expect(
-          summarySemantics.getSemanticsData().flagsCollection.isLiveRegion,
+          tester.getSemantics(summaryFinder).getSemanticsData().flagsCollection.isLiveRegion,
           isTrue,
-          reason: 'EventSelectionScreen search summary should be wrapped in Semantics(liveRegion: true)',
+        );
+
+        // 2. EventShareSheet error banner
+        const errorShareState = EventShareState(
+          sku: 'RE-V5RC-26-4487',
+          isShared: false,
+          errorMessage: 'Network offline',
+        );
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(
+          buildTestableScreen(
+            theme: AppTheme.lightTheme,
+            extraOverrides: [
+              shareControllerProvider.overrideWith(() => _FakeShareController(errorShareState)),
+            ],
+            child: const Scaffold(
+              body: EventShareSheet(sku: 'RE-V5RC-26-4487'),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final shareErrorFinder = find.text('Network offline');
+        expect(shareErrorFinder, findsOneWidget);
+        expect(
+          tester.getSemantics(shareErrorFinder).getSemanticsData().flagsCollection.isLiveRegion,
+          isTrue,
+        );
+
+        // 3. EventImportSheet status message (error and success)
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(
+          buildTestableScreen(
+            theme: AppTheme.lightTheme,
+            child: const Scaffold(body: EventImportSheet()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Import Teams CSV'));
+        await tester.pumpAndSettle();
+
+        final importErrorFinder = find.text('Please paste CSV content to import.');
+        expect(importErrorFinder, findsOneWidget);
+        expect(
+          tester.getSemantics(importErrorFinder).getSemanticsData().flagsCollection.isLiveRegion,
+          isTrue,
+        );
+
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Paste Teams CSV Text'),
+          'Number, Name\n1114A, Simbotics',
+        );
+        await tester.tap(find.text('Import Teams CSV'));
+        await tester.pumpAndSettle();
+
+        final importSuccessFinder = find.textContaining('Successfully imported');
+        expect(importSuccessFinder, findsOneWidget);
+        expect(
+          tester.getSemantics(importSuccessFinder).getSemanticsData().flagsCollection.isLiveRegion,
+          isTrue,
         );
       } finally {
         handle.dispose();
