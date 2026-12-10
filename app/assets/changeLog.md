@@ -1,6 +1,6 @@
 # Change Log
 
-## 2026.12.10+336
+## 2026.12.10+348
 
 - **Cancel Note Button**: Added a Cancel button to the New and Edit Note sheets, and renamed the save button to "Save Changes" when editing.
 - **Match Type Filters**: Added Practice, Qualifications, and Finals filters to the Match Schedule, shown only for match types present in the schedule.
