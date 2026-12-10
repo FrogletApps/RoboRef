@@ -218,6 +218,12 @@ abstract class AppLocalizations {
   /// **'Save Note'**
   String get commonSaveNote;
 
+  /// Button label to save edits to an existing incident note
+  ///
+  /// In en, this message translates to:
+  /// **'Save Changes'**
+  String get commonSaveChanges;
+
   /// Button or menu item to share an event online
   ///
   /// In en, this message translates to:

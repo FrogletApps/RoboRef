@@ -76,6 +76,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commonSaveNote => 'Save Note';
 
   @override
+  String get commonSaveChanges => 'Save Changes';
+
+  @override
   String get commonShareEventOnline => 'Share Event Online';
 
   @override

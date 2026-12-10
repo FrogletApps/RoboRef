@@ -1255,10 +1255,26 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
                   const SizedBox(height: 12),
                 ] else
                   const SizedBox(height: 20),
-                SizedBox(
-                  width: double.infinity,
+                Row(
+                  children: [
+                    if (widget.existingNote != null) ...[
+                      Expanded(
+                        child: SizedBox(
+                          height: 48,
+                          child: OutlinedButton(
+                            key: const ValueKey('cancel_edit_note_button'),
+                            onPressed: () => Navigator.pop(context),
+                            child: Text(context.l10n.commonCancel, style: const TextStyle(fontSize: 16)),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                    ],
+                    Expanded(
+                child: SizedBox(
                   height: 48,
                   child: ElevatedButton(
+                    key: const ValueKey('save_note_button'),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
@@ -1328,8 +1344,16 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
 
                             Navigator.pop(context);
                           },
-                    child: Text(context.l10n.commonSaveNote, style: const TextStyle(fontSize: 16)),
+                    child: Text(
+                      widget.existingNote != null
+                          ? context.l10n.commonSaveChanges
+                          : context.l10n.commonSaveNote,
+                      style: const TextStyle(fontSize: 16),
+                    ),
                   ),
+                ),
+                    ),
+                  ],
                 ),
               ],
             ),

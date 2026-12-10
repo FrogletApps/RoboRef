@@ -2,6 +2,8 @@
 
 ## 2026.12.10+336
 
+- **Cancel Note Edits**: Added a Cancel button when editing a note, and renamed its save button to "Save Changes".
+
 - **Match Type Filters**: Added Practice, Qualifications, and Finals filters to the Match Schedule, shown only for match types present in the schedule.
 - **Compact Mobile Event Filters**: Reduced extra vertical padding between stacked event filters on mobile devices while preserving full touch target sizes, and allowed filter groups to share lines whenever space permits.
 - **Screen Reader Accessibility**: Added descriptive screen reader labels, live status regions, QR image descriptions, merged rule/filter row controls, and excluded decorative images and sheet drag handles across the app.

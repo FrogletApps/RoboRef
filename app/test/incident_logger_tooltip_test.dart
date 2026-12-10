@@ -155,7 +155,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Save edited note
-    final saveButton = find.text('Save Note');
+    final saveButton = find.text('Save Changes');
     await tester.ensureVisible(saveButton);
     await tester.pumpAndSettle();
     await tester.tap(saveButton);
@@ -252,7 +252,7 @@ void main() {
       find.widgetWithText(TextField, 'Original team history note'),
       'Edited from team history sheet',
     );
-    final saveButton = find.text('Save Note');
+    final saveButton = find.text('Save Changes');
     await tester.ensureVisible(saveButton);
     await tester.pumpAndSettle();
     await tester.tap(saveButton);
@@ -265,6 +265,84 @@ void main() {
     expect(savedNotes.length, 1);
     expect(savedNotes.first.id, 'team-hist-note-1');
     expect(savedNotes.first.notes, 'Edited from team history sheet');
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('Edit Note sheet Cancel button discards edits', (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({
+      'current_sku': 'RE-V5RC-26-4487',
+      'referee_name': 'Head Referee Jane',
+      'device_id': 'test-device-uuid',
+      'server_url': 'http://127.0.0.1:8080',
+    });
+    final prefs = await SharedPreferences.getInstance();
+    final testDb = AppDatabase.forTesting(
+      DatabaseConnection(NativeDatabase.memory()),
+    );
+    addTearDown(testDb.close);
+
+    final initialTime = DateTime.now().millisecondsSinceEpoch - 5000;
+    await testDb.into(testDb.incidentNotes).insert(
+      IncidentNotesCompanion(
+        id: const Value('cancel-note-1'),
+        sku: const Value('RE-V5RC-26-4487'),
+        teamNumber: const Value('1114A'),
+        matchId: const Value('Q12'),
+        ruleCodesJson: Value(jsonEncode(['<SG1>'])),
+        severity: const Value('minor'),
+        notes: const Value('Original note text'),
+        refereeName: const Value('Head Referee Jane'),
+        deviceId: const Value('test-device-uuid'),
+        createdAt: Value(initialTime),
+        updatedAt: Value(initialTime),
+        isDeleted: const Value(false),
+        version: const Value(1),
+        isSynced: const Value(true),
+      ),
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(testDb),
+        ],
+        child: const MaterialApp(
+          home: IncidentLoggerScreen(showAppBar: false),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Edit Note'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Save Changes'), findsOneWidget);
+    expect(find.text('Save Note'), findsNothing);
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Original note text'),
+      'This edit should be discarded',
+    );
+    await tester.pumpAndSettle();
+
+    final cancelButton = find.widgetWithText(OutlinedButton, 'Cancel');
+    await tester.ensureVisible(cancelButton);
+    await tester.pumpAndSettle();
+    await tester.tap(cancelButton);
+    await tester.runAsync(() async {
+      await Future.delayed(const Duration(milliseconds: 50));
+    });
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit Note'), findsNothing);
+    final savedNotes = await testDb.select(testDb.incidentNotes).get();
+    expect(savedNotes.length, 1);
+    expect(savedNotes.first.notes, 'Original note text');
+    expect(savedNotes.first.version, 1);
+    expect(find.text('Original note text'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();

@@ -89,6 +89,10 @@
   "@commonSaveNote": {
     "description": "Button label to save an incident note"
   },
+  "commonSaveChanges": "Save Changes",
+  "@commonSaveChanges": {
+    "description": "Button label to save edits to an existing incident note"
+  },
   "commonShareEventOnline": "Share Event Online",
   "@commonShareEventOnline": {
     "description": "Button or menu item to share an event online"
