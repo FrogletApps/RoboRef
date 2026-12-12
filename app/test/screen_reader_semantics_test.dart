@@ -620,6 +620,7 @@ void main() {
           updatedAt: nowMs,
           editHistoryJson: '[]',
           photoIdsJson: jsonEncode(['p-ok', 'p-exp', 'p-pend']),
+          forJudges: false,
           isDeleted: false,
           version: 1,
           isSynced: true,
@@ -723,10 +724,12 @@ void main() {
               editedAt: nowMs + 60000,
               changes: const NoteEditChanges(
                 severity: NoteValueChange(from: 'minor', to: 'major'),
+                forJudges: NoteValueChange(from: false, to: true),
               ),
             ),
           ]),
           photoIdsJson: '[]',
+          forJudges: false,
           isDeleted: false,
           version: 2,
           isSynced: true,
@@ -741,6 +744,10 @@ void main() {
 
         expect(
           find.bySemanticsLabel('Note Type: changed from Minor to Major'),
+          findsOneWidget,
+        );
+        expect(
+          find.bySemanticsLabel('For Judges: changed from No to Yes'),
           findsOneWidget,
         );
         expect(find.bySemanticsLabel(RegExp(r'→')), findsNothing);
@@ -933,6 +940,11 @@ void main() {
         await tester.tap(find.text('Add Note'));
         await tester.pumpAndSettle();
         await expectPassesScreenReaderTreeAudit(tester, screenName: 'AddIncidentSheet');
+        final judgeToggle = find.byKey(const ValueKey('for_judges_toggle'));
+        await tester.ensureVisible(judgeToggle);
+        await tester.tap(judgeToggle);
+        await tester.pumpAndSettle();
+        await expectPassesScreenReaderTreeAudit(tester, screenName: 'AddIncidentSheet (For Judges On)');
         final showMoreRules = find.widgetWithText(OutlinedButton, 'Show More Rules');
         await tester.ensureVisible(showMoreRules);
         await tester.tap(showMoreRules);

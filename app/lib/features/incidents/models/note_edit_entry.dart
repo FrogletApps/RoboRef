@@ -31,6 +31,7 @@ class NoteEditChanges {
   final NoteValueChange<List<String>>? ruleCodes;
   final NoteValueChange<String>? notes;
   final NoteValueChange<int>? photoCount;
+  final NoteValueChange<bool>? forJudges;
 
   const NoteEditChanges({
     this.teamNumber,
@@ -39,6 +40,7 @@ class NoteEditChanges {
     this.ruleCodes,
     this.notes,
     this.photoCount,
+    this.forJudges,
   });
 
   bool get isEmpty =>
@@ -47,7 +49,8 @@ class NoteEditChanges {
       severity == null &&
       ruleCodes == null &&
       notes == null &&
-      photoCount == null;
+      photoCount == null &&
+      forJudges == null;
 
   bool get isNotEmpty => !isEmpty;
 
@@ -70,6 +73,9 @@ class NoteEditChanges {
     }
     if (photoCount != null) {
       map['photoCount'] = {'from': photoCount!.from, 'to': photoCount!.to};
+    }
+    if (forJudges != null) {
+      map['forJudges'] = {'from': forJudges!.from, 'to': forJudges!.to};
     }
     return map;
   }
@@ -116,6 +122,20 @@ class NoteEditChanges {
       );
     }
 
+    NoteValueChange<bool>? parseBoolChange(dynamic raw) {
+      if (raw is! Map) return null;
+      bool parseBool(dynamic v) {
+        if (v is bool) return v;
+        if (v is num) return v != 0;
+        return v?.toString().trim().toLowerCase() == 'true';
+      }
+
+      return NoteValueChange<bool>(
+        from: parseBool(raw['from']),
+        to: parseBool(raw['to']),
+      );
+    }
+
     return NoteEditChanges(
       teamNumber: parseStringChange(json['teamNumber']),
       matchId: parseNullableStringChange(json['matchId']),
@@ -123,6 +143,7 @@ class NoteEditChanges {
       ruleCodes: parseRuleCodesChange(json['ruleCodes']),
       notes: parseStringChange(json['notes']),
       photoCount: parseIntChange(json['photoCount']),
+      forJudges: parseBoolChange(json['forJudges']),
     );
   }
 }
@@ -218,6 +239,8 @@ NoteEditChanges computeNoteEditChanges({
   required String newNotes,
   List<String>? oldPhotoIds,
   List<String>? newPhotoIds,
+  bool? oldForJudges,
+  bool? newForJudges,
 }) {
   final cleanOldTeam = oldTeamNumber.trim().toUpperCase();
   final cleanNewTeam = newTeamNumber.trim().toUpperCase();
@@ -265,6 +288,11 @@ NoteEditChanges computeNoteEditChanges({
         ? NoteValueChange<String>(from: cleanOldNotes, to: cleanNewNotes)
         : null,
     photoCount: photoChange,
+    forJudges: (oldForJudges != null &&
+            newForJudges != null &&
+            oldForJudges != newForJudges)
+        ? NoteValueChange<bool>(from: oldForJudges, to: newForJudges)
+        : null,
   );
 }
 

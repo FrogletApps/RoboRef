@@ -1795,6 +1795,16 @@ class $IncidentNotesTable extends IncidentNotes
       type: DriftSqlType.string,
       requiredDuringInsert: false,
       defaultValue: const Constant('[]'));
+  static const VerificationMeta _forJudgesMeta =
+      const VerificationMeta('forJudges');
+  @override
+  late final GeneratedColumn<bool> forJudges = GeneratedColumn<bool>(
+      'for_judges', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("for_judges" IN (0, 1))'),
+      defaultValue: const Constant(false));
   static const VerificationMeta _isDeletedMeta =
       const VerificationMeta('isDeleted');
   @override
@@ -1838,6 +1848,7 @@ class $IncidentNotesTable extends IncidentNotes
         updatedAt,
         editHistoryJson,
         photoIdsJson,
+        forJudges,
         isDeleted,
         version,
         isSynced
@@ -1933,6 +1944,10 @@ class $IncidentNotesTable extends IncidentNotes
           photoIdsJson.isAcceptableOrUnknown(
               data['photo_ids_json']!, _photoIdsJsonMeta));
     }
+    if (data.containsKey('for_judges')) {
+      context.handle(_forJudgesMeta,
+          forJudges.isAcceptableOrUnknown(data['for_judges']!, _forJudgesMeta));
+    }
     if (data.containsKey('is_deleted')) {
       context.handle(_isDeletedMeta,
           isDeleted.isAcceptableOrUnknown(data['is_deleted']!, _isDeletedMeta));
@@ -1980,6 +1995,8 @@ class $IncidentNotesTable extends IncidentNotes
           DriftSqlType.string, data['${effectivePrefix}edit_history_json'])!,
       photoIdsJson: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}photo_ids_json'])!,
+      forJudges: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}for_judges'])!,
       isDeleted: attachedDatabase.typeMapping
           .read(DriftSqlType.bool, data['${effectivePrefix}is_deleted'])!,
       version: attachedDatabase.typeMapping
@@ -2009,6 +2026,7 @@ class IncidentNote extends DataClass implements Insertable<IncidentNote> {
   final int updatedAt;
   final String editHistoryJson;
   final String photoIdsJson;
+  final bool forJudges;
   final bool isDeleted;
   final int version;
   final bool isSynced;
@@ -2026,6 +2044,7 @@ class IncidentNote extends DataClass implements Insertable<IncidentNote> {
       required this.updatedAt,
       required this.editHistoryJson,
       required this.photoIdsJson,
+      required this.forJudges,
       required this.isDeleted,
       required this.version,
       required this.isSynced});
@@ -2047,6 +2066,7 @@ class IncidentNote extends DataClass implements Insertable<IncidentNote> {
     map['updated_at'] = Variable<int>(updatedAt);
     map['edit_history_json'] = Variable<String>(editHistoryJson);
     map['photo_ids_json'] = Variable<String>(photoIdsJson);
+    map['for_judges'] = Variable<bool>(forJudges);
     map['is_deleted'] = Variable<bool>(isDeleted);
     map['version'] = Variable<int>(version);
     map['is_synced'] = Variable<bool>(isSynced);
@@ -2070,6 +2090,7 @@ class IncidentNote extends DataClass implements Insertable<IncidentNote> {
       updatedAt: Value(updatedAt),
       editHistoryJson: Value(editHistoryJson),
       photoIdsJson: Value(photoIdsJson),
+      forJudges: Value(forJudges),
       isDeleted: Value(isDeleted),
       version: Value(version),
       isSynced: Value(isSynced),
@@ -2093,6 +2114,7 @@ class IncidentNote extends DataClass implements Insertable<IncidentNote> {
       updatedAt: serializer.fromJson<int>(json['updatedAt']),
       editHistoryJson: serializer.fromJson<String>(json['editHistoryJson']),
       photoIdsJson: serializer.fromJson<String>(json['photoIdsJson']),
+      forJudges: serializer.fromJson<bool>(json['forJudges']),
       isDeleted: serializer.fromJson<bool>(json['isDeleted']),
       version: serializer.fromJson<int>(json['version']),
       isSynced: serializer.fromJson<bool>(json['isSynced']),
@@ -2115,6 +2137,7 @@ class IncidentNote extends DataClass implements Insertable<IncidentNote> {
       'updatedAt': serializer.toJson<int>(updatedAt),
       'editHistoryJson': serializer.toJson<String>(editHistoryJson),
       'photoIdsJson': serializer.toJson<String>(photoIdsJson),
+      'forJudges': serializer.toJson<bool>(forJudges),
       'isDeleted': serializer.toJson<bool>(isDeleted),
       'version': serializer.toJson<int>(version),
       'isSynced': serializer.toJson<bool>(isSynced),
@@ -2135,6 +2158,7 @@ class IncidentNote extends DataClass implements Insertable<IncidentNote> {
           int? updatedAt,
           String? editHistoryJson,
           String? photoIdsJson,
+          bool? forJudges,
           bool? isDeleted,
           int? version,
           bool? isSynced}) =>
@@ -2152,6 +2176,7 @@ class IncidentNote extends DataClass implements Insertable<IncidentNote> {
         updatedAt: updatedAt ?? this.updatedAt,
         editHistoryJson: editHistoryJson ?? this.editHistoryJson,
         photoIdsJson: photoIdsJson ?? this.photoIdsJson,
+        forJudges: forJudges ?? this.forJudges,
         isDeleted: isDeleted ?? this.isDeleted,
         version: version ?? this.version,
         isSynced: isSynced ?? this.isSynced,
@@ -2179,6 +2204,7 @@ class IncidentNote extends DataClass implements Insertable<IncidentNote> {
       photoIdsJson: data.photoIdsJson.present
           ? data.photoIdsJson.value
           : this.photoIdsJson,
+      forJudges: data.forJudges.present ? data.forJudges.value : this.forJudges,
       isDeleted: data.isDeleted.present ? data.isDeleted.value : this.isDeleted,
       version: data.version.present ? data.version.value : this.version,
       isSynced: data.isSynced.present ? data.isSynced.value : this.isSynced,
@@ -2201,6 +2227,7 @@ class IncidentNote extends DataClass implements Insertable<IncidentNote> {
           ..write('updatedAt: $updatedAt, ')
           ..write('editHistoryJson: $editHistoryJson, ')
           ..write('photoIdsJson: $photoIdsJson, ')
+          ..write('forJudges: $forJudges, ')
           ..write('isDeleted: $isDeleted, ')
           ..write('version: $version, ')
           ..write('isSynced: $isSynced')
@@ -2223,6 +2250,7 @@ class IncidentNote extends DataClass implements Insertable<IncidentNote> {
       updatedAt,
       editHistoryJson,
       photoIdsJson,
+      forJudges,
       isDeleted,
       version,
       isSynced);
@@ -2243,6 +2271,7 @@ class IncidentNote extends DataClass implements Insertable<IncidentNote> {
           other.updatedAt == this.updatedAt &&
           other.editHistoryJson == this.editHistoryJson &&
           other.photoIdsJson == this.photoIdsJson &&
+          other.forJudges == this.forJudges &&
           other.isDeleted == this.isDeleted &&
           other.version == this.version &&
           other.isSynced == this.isSynced);
@@ -2262,6 +2291,7 @@ class IncidentNotesCompanion extends UpdateCompanion<IncidentNote> {
   final Value<int> updatedAt;
   final Value<String> editHistoryJson;
   final Value<String> photoIdsJson;
+  final Value<bool> forJudges;
   final Value<bool> isDeleted;
   final Value<int> version;
   final Value<bool> isSynced;
@@ -2280,6 +2310,7 @@ class IncidentNotesCompanion extends UpdateCompanion<IncidentNote> {
     this.updatedAt = const Value.absent(),
     this.editHistoryJson = const Value.absent(),
     this.photoIdsJson = const Value.absent(),
+    this.forJudges = const Value.absent(),
     this.isDeleted = const Value.absent(),
     this.version = const Value.absent(),
     this.isSynced = const Value.absent(),
@@ -2299,6 +2330,7 @@ class IncidentNotesCompanion extends UpdateCompanion<IncidentNote> {
     required int updatedAt,
     this.editHistoryJson = const Value.absent(),
     this.photoIdsJson = const Value.absent(),
+    this.forJudges = const Value.absent(),
     this.isDeleted = const Value.absent(),
     this.version = const Value.absent(),
     this.isSynced = const Value.absent(),
@@ -2327,6 +2359,7 @@ class IncidentNotesCompanion extends UpdateCompanion<IncidentNote> {
     Expression<int>? updatedAt,
     Expression<String>? editHistoryJson,
     Expression<String>? photoIdsJson,
+    Expression<bool>? forJudges,
     Expression<bool>? isDeleted,
     Expression<int>? version,
     Expression<bool>? isSynced,
@@ -2346,6 +2379,7 @@ class IncidentNotesCompanion extends UpdateCompanion<IncidentNote> {
       if (updatedAt != null) 'updated_at': updatedAt,
       if (editHistoryJson != null) 'edit_history_json': editHistoryJson,
       if (photoIdsJson != null) 'photo_ids_json': photoIdsJson,
+      if (forJudges != null) 'for_judges': forJudges,
       if (isDeleted != null) 'is_deleted': isDeleted,
       if (version != null) 'version': version,
       if (isSynced != null) 'is_synced': isSynced,
@@ -2367,6 +2401,7 @@ class IncidentNotesCompanion extends UpdateCompanion<IncidentNote> {
       Value<int>? updatedAt,
       Value<String>? editHistoryJson,
       Value<String>? photoIdsJson,
+      Value<bool>? forJudges,
       Value<bool>? isDeleted,
       Value<int>? version,
       Value<bool>? isSynced,
@@ -2385,6 +2420,7 @@ class IncidentNotesCompanion extends UpdateCompanion<IncidentNote> {
       updatedAt: updatedAt ?? this.updatedAt,
       editHistoryJson: editHistoryJson ?? this.editHistoryJson,
       photoIdsJson: photoIdsJson ?? this.photoIdsJson,
+      forJudges: forJudges ?? this.forJudges,
       isDeleted: isDeleted ?? this.isDeleted,
       version: version ?? this.version,
       isSynced: isSynced ?? this.isSynced,
@@ -2434,6 +2470,9 @@ class IncidentNotesCompanion extends UpdateCompanion<IncidentNote> {
     if (photoIdsJson.present) {
       map['photo_ids_json'] = Variable<String>(photoIdsJson.value);
     }
+    if (forJudges.present) {
+      map['for_judges'] = Variable<bool>(forJudges.value);
+    }
     if (isDeleted.present) {
       map['is_deleted'] = Variable<bool>(isDeleted.value);
     }
@@ -2465,6 +2504,7 @@ class IncidentNotesCompanion extends UpdateCompanion<IncidentNote> {
           ..write('updatedAt: $updatedAt, ')
           ..write('editHistoryJson: $editHistoryJson, ')
           ..write('photoIdsJson: $photoIdsJson, ')
+          ..write('forJudges: $forJudges, ')
           ..write('isDeleted: $isDeleted, ')
           ..write('version: $version, ')
           ..write('isSynced: $isSynced, ')
@@ -4154,6 +4194,7 @@ typedef $$IncidentNotesTableCreateCompanionBuilder = IncidentNotesCompanion
   required int updatedAt,
   Value<String> editHistoryJson,
   Value<String> photoIdsJson,
+  Value<bool> forJudges,
   Value<bool> isDeleted,
   Value<int> version,
   Value<bool> isSynced,
@@ -4174,6 +4215,7 @@ typedef $$IncidentNotesTableUpdateCompanionBuilder = IncidentNotesCompanion
   Value<int> updatedAt,
   Value<String> editHistoryJson,
   Value<String> photoIdsJson,
+  Value<bool> forJudges,
   Value<bool> isDeleted,
   Value<int> version,
   Value<bool> isSynced,
@@ -4228,6 +4270,9 @@ class $$IncidentNotesTableFilterComposer
 
   ColumnFilters<String> get photoIdsJson => $composableBuilder(
       column: $table.photoIdsJson, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get forJudges => $composableBuilder(
+      column: $table.forJudges, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<bool> get isDeleted => $composableBuilder(
       column: $table.isDeleted, builder: (column) => ColumnFilters(column));
@@ -4290,6 +4335,9 @@ class $$IncidentNotesTableOrderingComposer
       column: $table.photoIdsJson,
       builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<bool> get forJudges => $composableBuilder(
+      column: $table.forJudges, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<bool> get isDeleted => $composableBuilder(
       column: $table.isDeleted, builder: (column) => ColumnOrderings(column));
 
@@ -4348,6 +4396,9 @@ class $$IncidentNotesTableAnnotationComposer
   GeneratedColumn<String> get photoIdsJson => $composableBuilder(
       column: $table.photoIdsJson, builder: (column) => column);
 
+  GeneratedColumn<bool> get forJudges =>
+      $composableBuilder(column: $table.forJudges, builder: (column) => column);
+
   GeneratedColumn<bool> get isDeleted =>
       $composableBuilder(column: $table.isDeleted, builder: (column) => column);
 
@@ -4397,6 +4448,7 @@ class $$IncidentNotesTableTableManager extends RootTableManager<
             Value<int> updatedAt = const Value.absent(),
             Value<String> editHistoryJson = const Value.absent(),
             Value<String> photoIdsJson = const Value.absent(),
+            Value<bool> forJudges = const Value.absent(),
             Value<bool> isDeleted = const Value.absent(),
             Value<int> version = const Value.absent(),
             Value<bool> isSynced = const Value.absent(),
@@ -4416,6 +4468,7 @@ class $$IncidentNotesTableTableManager extends RootTableManager<
             updatedAt: updatedAt,
             editHistoryJson: editHistoryJson,
             photoIdsJson: photoIdsJson,
+            forJudges: forJudges,
             isDeleted: isDeleted,
             version: version,
             isSynced: isSynced,
@@ -4435,6 +4488,7 @@ class $$IncidentNotesTableTableManager extends RootTableManager<
             required int updatedAt,
             Value<String> editHistoryJson = const Value.absent(),
             Value<String> photoIdsJson = const Value.absent(),
+            Value<bool> forJudges = const Value.absent(),
             Value<bool> isDeleted = const Value.absent(),
             Value<int> version = const Value.absent(),
             Value<bool> isSynced = const Value.absent(),
@@ -4454,6 +4508,7 @@ class $$IncidentNotesTableTableManager extends RootTableManager<
             updatedAt: updatedAt,
             editHistoryJson: editHistoryJson,
             photoIdsJson: photoIdsJson,
+            forJudges: forJudges,
             isDeleted: isDeleted,
             version: version,
             isSynced: isSynced,

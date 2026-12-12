@@ -2,6 +2,7 @@
 
 ## 2026.12.12+350
 
+- **Notes for Judges**: Added a "For Judges" toggle on incident notes with a badge on note cards and a filter on the Notes tab.
 - **Consistent Filter & Sort Pills**: Unified the pill color and compact size across the Matches, Teams, and Rules tabs.
 
 ## 2026.12.10+348

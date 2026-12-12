@@ -6,6 +6,7 @@ import '../../../database/app_database.dart';
 import '../../incidents/models/note_edit_entry.dart';
 import '../../incidents/state/incident_controller.dart';
 import '../../incidents/screens/incident_logger_screen.dart';
+import '../../incidents/widgets/for_judges_badge.dart';
 import '../../incidents/widgets/note_edit_history_sheet.dart';
 import '../../incidents/widgets/note_photo_strip.dart';
 import '../../incidents/widgets/severity_badge.dart';
@@ -632,17 +633,31 @@ class _TeamListScreenState extends State<TeamListScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  note.matchId != null && note.matchId!.isNotEmpty
-                                      ? formatMatchShortName(note.matchId!)
-                                      : c.l10n.teamListGeneralNote,
-                                  style: const TextStyle(fontWeight: FontWeight.bold),
-                                ),
-                                SeverityBadge(severity: note.severity),
-                              ],
+                            SizedBox(
+                              width: double.infinity,
+                              child: Wrap(
+                                alignment: WrapAlignment.spaceBetween,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: 8,
+                                runSpacing: 4,
+                                children: [
+                                  Text(
+                                    note.matchId != null && note.matchId!.isNotEmpty
+                                        ? formatMatchShortName(note.matchId!)
+                                        : c.l10n.teamListGeneralNote,
+                                    style: const TextStyle(fontWeight: FontWeight.bold),
+                                  ),
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 4,
+                                    crossAxisAlignment: WrapCrossAlignment.center,
+                                    children: [
+                                      if (note.forJudges) const ForJudgesBadge(),
+                                      SeverityBadge(severity: note.severity),
+                                    ],
+                                  ),
+                                ],
+                              ),
                             ),
                             if (ruleCodes.isNotEmpty) ...[
                               const SizedBox(height: 4),

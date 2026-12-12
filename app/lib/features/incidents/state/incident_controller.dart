@@ -68,6 +68,7 @@ class IncidentController extends Notifier<AsyncValue<void>> {
     required String severity,
     required String notes,
     List<PendingPhotoAttachment> photos = const [],
+    bool forJudges = false,
   }) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     final noteId = const Uuid().v4();
@@ -88,6 +89,7 @@ class IncidentController extends Notifier<AsyncValue<void>> {
         createdAt: Value(now),
         updatedAt: Value(now),
         photoIdsJson: Value(jsonEncode(photoIds)),
+        forJudges: Value(forJudges),
         isDeleted: const Value(false),
         version: const Value(0),
         isSynced: const Value(false),
@@ -137,6 +139,7 @@ class IncidentController extends Notifier<AsyncValue<void>> {
     required String notes,
     List<String>? keepPhotoIds,
     List<PendingPhotoAttachment> addedPhotos = const [],
+    bool? forJudges,
   }) async {
     final existing = await (_db.select(_db.incidentNotes)..where((tbl) => tbl.id.equals(id))).getSingleOrNull();
     if (existing == null) return;
@@ -147,6 +150,7 @@ class IncidentController extends Notifier<AsyncValue<void>> {
         : matchId.trim().toUpperCase();
     final cleanSeverity = severity.trim().toLowerCase();
     final cleanNotes = notes.trim();
+    final nextForJudges = forJudges ?? existing.forJudges;
     final existingRuleCodes = parseRuleCodesList(existing.ruleCodesJson);
     final existingPhotoIds = parsePhotoIdsList(existing.photoIdsJson);
 
@@ -176,6 +180,8 @@ class IncidentController extends Notifier<AsyncValue<void>> {
       newNotes: cleanNotes,
       oldPhotoIds: updatingPhotos ? existingPhotoIds : null,
       newPhotoIds: updatingPhotos ? nextPhotoIds : null,
+      oldForJudges: existing.forJudges,
+      newForJudges: nextForJudges,
     );
 
     if (changes.isEmpty) {
@@ -233,6 +239,7 @@ class IncidentController extends Notifier<AsyncValue<void>> {
         updatedAt: Value(updatedAt),
         editHistoryJson: Value(encodeNoteEditHistory(updatedHistory)),
         photoIdsJson: updatingPhotos ? Value(jsonEncode(nextPhotoIds)) : const Value.absent(),
+        forJudges: Value(nextForJudges),
         isSynced: const Value(false),
       ),
     );
@@ -398,6 +405,13 @@ class IncidentController extends Notifier<AsyncValue<void>> {
               : null;
           final hasPhotoIds = r.containsKey('photoIds') && r['photoIds'] != null;
           final parsedPhotoIds = hasPhotoIds ? parsePhotoIdsDynamic(r['photoIds']) : null;
+          final hasForJudges = r.containsKey('forJudges') && r['forJudges'] != null;
+          final rawForJudges = r['forJudges'];
+          final parsedForJudges = rawForJudges is bool
+              ? rawForJudges
+              : (rawForJudges is num
+                  ? rawForJudges != 0
+                  : rawForJudges?.toString().toLowerCase() == 'true');
           final noteId = r['id'] as String;
           final noteSku = r['sku'] as String;
           final createdAt = r['createdAt'] as int;
@@ -422,6 +436,7 @@ class IncidentController extends Notifier<AsyncValue<void>> {
               photoIdsJson: parsedPhotoIds != null
                   ? Value(jsonEncode(parsedPhotoIds))
                   : const Value.absent(),
+              forJudges: hasForJudges ? Value(parsedForJudges) : const Value.absent(),
               isDeleted: Value(isDeleted),
               version: Value(r['version'] as int? ?? 0),
               isSynced: const Value(true),

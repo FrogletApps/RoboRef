@@ -2638,5 +2638,37 @@
         "type": "String"
       }
     }
+  },
+  "commonYes": "Yes",
+  "@commonYes": {
+    "description": "Standard affirmative label"
+  },
+  "commonNo": "No",
+  "@commonNo": {
+    "description": "Standard negative label"
+  },
+  "incidentsForJudgesToggleTitle": "For Judges",
+  "@incidentsForJudgesToggleTitle": {
+    "description": "Title for the toggle marking an incident note for event judges"
+  },
+  "incidentsForJudgesToggleSubtitle": "Highlight this note for event judges",
+  "@incidentsForJudgesToggleSubtitle": {
+    "description": "Subtitle explaining the For Judges toggle on an incident note"
+  },
+  "incidentsForJudgesBadge": "FOR JUDGES",
+  "@incidentsForJudgesBadge": {
+    "description": "Uppercase badge label shown on incident notes flagged for judges"
+  },
+  "incidentsFilterForJudges": "For Judges",
+  "@incidentsFilterForJudges": {
+    "description": "Filter chip label on the Notes tab to show only notes flagged for judges"
+  },
+  "incidentsNoJudgeNotes": "No notes flagged for judges yet.",
+  "@incidentsNoJudgeNotes": {
+    "description": "Empty state message when filtering by For Judges with no matching notes"
+  },
+  "incidentsEditHistoryFieldForJudges": "For Judges",
+  "@incidentsEditHistoryFieldForJudges": {
+    "description": "Field label for For Judges flag changes in Edit History"
   }
 }

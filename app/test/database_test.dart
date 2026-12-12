@@ -905,4 +905,114 @@ Q2,Field 1,09:10 AM,1002B,1004D
     final updatedEntries = await v5Db.watchRefereeEntries().first;
     expect(updatedEntries.single.joinedAt, 5000);
   });
+
+  test('migrates schema v7 incident_notes table cleanly to v8 with for_judges defaulting to false', () async {
+    final v7Db = AppDatabase.forTesting(
+      DatabaseConnection(
+        NativeDatabase.memory(
+          setup: (rawDb) {
+            rawDb.execute('PRAGMA user_version = 7');
+            rawDb.execute('''
+              CREATE TABLE events (
+                sku TEXT NOT NULL PRIMARY KEY,
+                name TEXT NOT NULL,
+                program TEXT NOT NULL,
+                season TEXT NOT NULL,
+                start_date TEXT NOT NULL,
+                end_date TEXT NOT NULL,
+                venue TEXT,
+                city TEXT,
+                region TEXT,
+                is_hidden INTEGER NOT NULL DEFAULT 0,
+                is_shared INTEGER NOT NULL DEFAULT 0,
+                share_id TEXT,
+                share_role TEXT,
+                admin_referee_name TEXT,
+                admin_device_id TEXT,
+                updated_at INTEGER NOT NULL
+              )
+            ''');
+            rawDb.execute('''
+              CREATE TABLE teams (
+                team_number TEXT NOT NULL,
+                sku TEXT NOT NULL,
+                team_name TEXT,
+                organization TEXT,
+                city TEXT,
+                region TEXT,
+                country TEXT,
+                rank INTEGER,
+                PRIMARY KEY (team_number, sku)
+              )
+            ''');
+            rawDb.execute('''
+              CREATE TABLE matches (
+                match_id TEXT NOT NULL,
+                sku TEXT NOT NULL,
+                division_id INTEGER NOT NULL DEFAULT 1,
+                name TEXT NOT NULL,
+                field TEXT,
+                scheduled_time TEXT,
+                red_teams_json TEXT NOT NULL,
+                blue_teams_json TEXT NOT NULL,
+                red_score INTEGER,
+                blue_score INTEGER,
+                PRIMARY KEY (match_id, sku)
+              )
+            ''');
+            rawDb.execute('''
+              CREATE TABLE incident_notes (
+                id TEXT NOT NULL PRIMARY KEY,
+                sku TEXT NOT NULL,
+                team_number TEXT NOT NULL,
+                match_id TEXT,
+                rule_codes_json TEXT NOT NULL,
+                severity TEXT NOT NULL,
+                notes TEXT NOT NULL,
+                referee_name TEXT NOT NULL,
+                device_id TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL,
+                edit_history_json TEXT NOT NULL DEFAULT '[]',
+                photo_ids_json TEXT NOT NULL DEFAULT '[]',
+                is_deleted INTEGER NOT NULL DEFAULT 0,
+                version INTEGER NOT NULL DEFAULT 0,
+                is_synced INTEGER NOT NULL DEFAULT 0
+              )
+            ''');
+            rawDb.execute('''
+              INSERT INTO incident_notes (id, sku, team_number, match_id, rule_codes_json, severity, notes, referee_name, device_id, created_at, updated_at)
+              VALUES ('v7-note-1', 'RE-V5RC-26-1000', '1114A', 'Q1', '["<SG1>"]', 'minor', 'Legacy v7 note', 'Ref Alice', 'dev-1', 1000, 1000)
+            ''');
+          },
+        ),
+      ),
+    );
+    addTearDown(v7Db.close);
+
+    final migratedNotes = await v7Db.watchNotesForSku('RE-V5RC-26-1000').first;
+    expect(migratedNotes.length, 1);
+    expect(migratedNotes.first.id, 'v7-note-1');
+    expect(migratedNotes.first.forJudges, isFalse);
+
+    await v7Db.into(v7Db.incidentNotes).insert(
+      IncidentNotesCompanion.insert(
+        id: 'v8-note-1',
+        sku: 'RE-V5RC-26-1000',
+        teamNumber: '2056A',
+        ruleCodesJson: '[]',
+        severity: 'general',
+        notes: 'Great sportsmanship',
+        refereeName: 'Ref Alice',
+        deviceId: 'dev-1',
+        createdAt: 2000,
+        updatedAt: 2000,
+        forJudges: const Value(true),
+      ),
+    );
+
+    final allNotes = await v7Db.watchNotesForSku('RE-V5RC-26-1000').first;
+    expect(allNotes.length, 2);
+    expect(allNotes.firstWhere((n) => n.id == 'v8-note-1').forJudges, isTrue);
+  });
 }

@@ -2978,6 +2978,54 @@ abstract class AppLocalizations {
   /// **'{field}: changed from {fromValue} to {toValue}'**
   String incidentsEditHistoryFieldChangeSemantics(
       String field, String fromValue, String toValue);
+
+  /// Standard affirmative label
+  ///
+  /// In en, this message translates to:
+  /// **'Yes'**
+  String get commonYes;
+
+  /// Standard negative label
+  ///
+  /// In en, this message translates to:
+  /// **'No'**
+  String get commonNo;
+
+  /// Title for the toggle marking an incident note for event judges
+  ///
+  /// In en, this message translates to:
+  /// **'For Judges'**
+  String get incidentsForJudgesToggleTitle;
+
+  /// Subtitle explaining the For Judges toggle on an incident note
+  ///
+  /// In en, this message translates to:
+  /// **'Highlight this note for event judges'**
+  String get incidentsForJudgesToggleSubtitle;
+
+  /// Uppercase badge label shown on incident notes flagged for judges
+  ///
+  /// In en, this message translates to:
+  /// **'FOR JUDGES'**
+  String get incidentsForJudgesBadge;
+
+  /// Filter chip label on the Notes tab to show only notes flagged for judges
+  ///
+  /// In en, this message translates to:
+  /// **'For Judges'**
+  String get incidentsFilterForJudges;
+
+  /// Empty state message when filtering by For Judges with no matching notes
+  ///
+  /// In en, this message translates to:
+  /// **'No notes flagged for judges yet.'**
+  String get incidentsNoJudgeNotes;
+
+  /// Field label for For Judges flag changes in Edit History
+  ///
+  /// In en, this message translates to:
+  /// **'For Judges'**
+  String get incidentsEditHistoryFieldForJudges;
 }
 
 class _AppLocalizationsDelegate

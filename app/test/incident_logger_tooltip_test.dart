@@ -34,6 +34,7 @@ void main() {
       updatedAt: DateTime.now().millisecondsSinceEpoch,
       editHistoryJson: '[]',
       photoIdsJson: '[]',
+      forJudges: false,
     );
 
     await tester.pumpWidget(
@@ -368,6 +369,7 @@ void main() {
         updatedAt: DateTime.now().millisecondsSinceEpoch,
         editHistoryJson: '[]',
         photoIdsJson: '[]',
+        forJudges: false,
       ),
       IncidentNote(
         id: 'note-2',
@@ -386,6 +388,7 @@ void main() {
         updatedAt: DateTime.now().millisecondsSinceEpoch,
         editHistoryJson: '[]',
         photoIdsJson: '[]',
+        forJudges: false,
       ),
     ];
 
@@ -494,6 +497,7 @@ void main() {
       updatedAt: createdAt,
       editHistoryJson: '[]',
       photoIdsJson: '[]',
+      forJudges: false,
       isDeleted: false,
       version: 1,
       isSynced: true,
@@ -539,6 +543,7 @@ void main() {
         ),
       ]),
       photoIdsJson: '[]',
+      forJudges: false,
       isDeleted: false,
       version: 3,
       isSynced: true,
@@ -634,6 +639,7 @@ void main() {
         ),
       ]),
       photoIdsJson: '[]',
+      forJudges: false,
       isDeleted: false,
       version: 2,
       isSynced: true,
@@ -709,6 +715,7 @@ void main() {
         ),
       ]),
       photoIdsJson: '[]',
+      forJudges: false,
       isDeleted: false,
       version: 2,
       isSynced: true,
@@ -739,5 +746,232 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.text('Edit History'), findsOneWidget);
+  });
+
+  testWidgets('Creating and editing a note with For Judges toggle saves flag, displays badge, and logs edit history', (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({
+      'current_sku': 'RE-V5RC-26-4487',
+      'referee_name': 'Head Referee Jane',
+      'device_id': 'test-device-uuid',
+      'server_url': 'http://127.0.0.1:8080',
+    });
+    final prefs = await SharedPreferences.getInstance();
+    final testDb = AppDatabase.forTesting(
+      DatabaseConnection(NativeDatabase.memory()),
+    );
+    addTearDown(testDb.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(testDb),
+        ],
+        child: const MaterialApp(
+          home: IncidentLoggerScreen(showAppBar: false),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Open New Note sheet and create a note flagged for judges
+    await tester.tap(find.text('Add Note'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.widgetWithText(TextField, 'Team Number *'), '1114A');
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Referee Notes'),
+      'Helped opponent fix robot',
+    );
+    final toggleFinder = find.byKey(const ValueKey('for_judges_toggle'));
+    await tester.ensureVisible(toggleFinder);
+    await tester.tap(toggleFinder);
+    await tester.pumpAndSettle();
+
+    final saveNoteBtn = find.byKey(const ValueKey('save_note_button'));
+    await tester.ensureVisible(saveNoteBtn);
+    await tester.tap(saveNoteBtn);
+    await tester.runAsync(() async {
+      await Future.delayed(const Duration(milliseconds: 50));
+    });
+    await tester.pumpAndSettle();
+
+    var savedNotes = await testDb.select(testDb.incidentNotes).get();
+    expect(savedNotes.length, 1);
+    expect(savedNotes.single.forJudges, isTrue);
+    expect(find.text('FOR JUDGES'), findsOneWidget);
+
+    // Edit note: verify toggle is pre-filled, toggle it off, save, and verify edit history
+    await tester.tap(find.byTooltip('Edit Note'));
+    await tester.pumpAndSettle();
+
+    final switchInEdit = tester.widget<Switch>(
+      find.descendant(
+        of: find.byKey(const ValueKey('for_judges_toggle')),
+        matching: find.byType(Switch),
+      ),
+    );
+    expect(switchInEdit.value, isTrue);
+
+    await tester.ensureVisible(toggleFinder);
+    await tester.tap(toggleFinder);
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(saveNoteBtn);
+    await tester.tap(saveNoteBtn);
+    await tester.runAsync(() async {
+      await Future.delayed(const Duration(milliseconds: 50));
+    });
+    await tester.pumpAndSettle();
+
+    savedNotes = await testDb.select(testDb.incidentNotes).get();
+    expect(savedNotes.single.forJudges, isFalse);
+    expect(find.text('FOR JUDGES'), findsNothing);
+
+    await tester.tap(find.byTooltip('View Edit History'));
+    await tester.pumpAndSettle();
+    expect(find.text('For Judges'), findsOneWidget);
+    expect(find.text('Yes'), findsOneWidget);
+    expect(find.text('No'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('IncidentLoggerScreen For Judges filter chip filters notes and shows empty state when none match', (WidgetTester tester) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final judgeNote = IncidentNote(
+      id: 'judge-note-1',
+      sku: 'RE-V5RC-26-4487',
+      teamNumber: '1114A',
+      matchId: 'Q1',
+      ruleCodesJson: '[]',
+      severity: 'general',
+      notes: 'Outstanding sportsmanship',
+      refereeName: 'Ref 1',
+      deviceId: 'dev1',
+      createdAt: now,
+      updatedAt: now,
+      editHistoryJson: '[]',
+      photoIdsJson: '[]',
+      forJudges: true,
+      isDeleted: false,
+      version: 1,
+      isSynced: true,
+    );
+    final regularNote = IncidentNote(
+      id: 'regular-note-1',
+      sku: 'RE-V5RC-26-4487',
+      teamNumber: '2056A',
+      matchId: 'Q2',
+      ruleCodesJson: '["<SG1>"]',
+      severity: 'minor',
+      notes: 'Starting line warning',
+      refereeName: 'Ref 1',
+      deviceId: 'dev1',
+      createdAt: now - 1000,
+      updatedAt: now - 1000,
+      editHistoryJson: '[]',
+      photoIdsJson: '[]',
+      forJudges: false,
+      isDeleted: false,
+      version: 1,
+      isSynced: true,
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          activeTournamentNotesProvider.overrideWithValue(
+            AsyncValue.data([judgeNote, regularNote]),
+          ),
+          activeEventProvider.overrideWith((ref) => Stream.value(null)),
+        ],
+        child: const MaterialApp(
+          home: IncidentLoggerScreen(showAppBar: false),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('1114A'), findsOneWidget);
+    expect(find.text('2056A'), findsOneWidget);
+    expect(find.text('FOR JUDGES'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('notes_filter_for_judges')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('1114A'), findsOneWidget);
+    expect(find.text('2056A'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('notes_filter_all')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('1114A'), findsOneWidget);
+    expect(find.text('2056A'), findsOneWidget);
+
+    // Empty state when filtering For Judges and no notes are flagged
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          activeTournamentNotesProvider.overrideWithValue(
+            AsyncValue.data([regularNote]),
+          ),
+          activeEventProvider.overrideWith((ref) => Stream.value(null)),
+        ],
+        child: const MaterialApp(
+          home: IncidentLoggerScreen(showAppBar: false),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('notes_filter_for_judges')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('No notes flagged for judges yet.'), findsOneWidget);
+  });
+
+  testWidgets('TeamListScreen Team History sheet displays FOR JUDGES badge on flagged notes', (WidgetTester tester) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final judgeNote = IncidentNote(
+      id: 'team-judge-note',
+      sku: 'RE-V5RC-26-4487',
+      teamNumber: '1114A',
+      matchId: 'Q5',
+      ruleCodesJson: '[]',
+      severity: 'general',
+      notes: 'Clean pit organization and sportsmanship',
+      refereeName: 'Ref Jane',
+      deviceId: 'dev-jane',
+      createdAt: now,
+      updatedAt: now,
+      editHistoryJson: '[]',
+      photoIdsJson: '[]',
+      forJudges: true,
+      isDeleted: false,
+      version: 1,
+      isSynced: true,
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          activeTournamentNotesProvider.overrideWithValue(
+            AsyncValue.data([judgeNote]),
+          ),
+        ],
+        child: const MaterialApp(
+          home: TeamListScreen(showAppBar: false),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('1114A'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Team 1114A History'), findsOneWidget);
+    expect(find.text('FOR JUDGES'), findsOneWidget);
   });
 }

@@ -124,6 +124,7 @@ class SyncClient {
           'updatedAt': n.updatedAt,
           'editHistory': parseNoteEditHistory(n.editHistoryJson).map((e) => e.toJson()).toList(),
           'photoIds': parsePhotoIdsList(n.photoIdsJson),
+          'forJudges': n.forJudges,
           'isDeleted': n.isDeleted,
           'version': n.version,
         }).toList(),

@@ -36,7 +36,7 @@ class AppDatabase extends _$AppDatabase {
         );
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   Future<Set<String>> _getTableColumns(String tableName) async {
     final rows = await customSelect('PRAGMA table_info("$tableName")').get();
@@ -91,6 +91,12 @@ class AppDatabase extends _$AppDatabase {
       }
       await customStatement(
         'UPDATE "${incidentNotes.actualTableName}" SET "photo_ids_json" = \'[]\' WHERE "photo_ids_json" IS NULL',
+      );
+      if (!noteCols.contains('for_judges')) {
+        await m.addColumn(incidentNotes, incidentNotes.forJudges);
+      }
+      await customStatement(
+        'UPDATE "${incidentNotes.actualTableName}" SET "for_judges" = 0 WHERE "for_judges" IS NULL',
       );
     }
 
@@ -186,7 +192,7 @@ class AppDatabase extends _$AppDatabase {
           await m.createAll();
         },
         onUpgrade: (m, from, to) async {
-          if (from < 7) {
+          if (from < 8) {
             await _migrateAndRepairSchema(m);
           }
         },

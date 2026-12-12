@@ -9,6 +9,7 @@ import '../models/note_edit_entry.dart';
 import '../services/photo_constants.dart';
 import '../services/photo_picker_service.dart';
 import '../state/incident_controller.dart';
+import '../widgets/for_judges_badge.dart';
 import '../widgets/note_edit_history_sheet.dart';
 import '../widgets/note_photo_strip.dart';
 import '../widgets/note_photo_viewer_dialog.dart';
@@ -41,6 +42,7 @@ class IncidentLoggerScreen extends StatefulWidget {
 class _IncidentLoggerScreenState extends State<IncidentLoggerScreen> {
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
+  bool _onlyForJudges = false;
 
   @override
   void dispose() {
@@ -101,7 +103,7 @@ class _IncidentLoggerScreenState extends State<IncidentLoggerScreen> {
         children: [
           // Search / Filter bar
           Padding(
-            padding: const EdgeInsets.all(12.0),
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
             child: TextField(
               controller: _searchController,
               decoration: InputDecoration(
@@ -128,6 +130,78 @@ class _IncidentLoggerScreenState extends State<IncidentLoggerScreen> {
               onChanged: (val) => setState(() => _searchQuery = val.trim().toLowerCase()),
             ),
           ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Builder(
+                  builder: (context) {
+                    final colorScheme = Theme.of(context).colorScheme;
+                    return Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(right: 6.0),
+                          child: FilterChip(
+                            key: const ValueKey('notes_filter_all'),
+                            label: Text(context.l10n.commonAll),
+                            selected: !_onlyForJudges,
+                            onSelected: (_) => setState(() => _onlyForJudges = false),
+                            showCheckmark: false,
+                            backgroundColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
+                            selectedColor: colorScheme.primaryContainer,
+                            labelStyle: TextStyle(
+                              fontSize: 12,
+                              color: !_onlyForJudges
+                                  ? colorScheme.onPrimaryContainer
+                                  : colorScheme.onSurface,
+                              fontWeight: !_onlyForJudges ? FontWeight.bold : FontWeight.normal,
+                            ),
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.only(right: 6.0),
+                          child: FilterChip(
+                            key: const ValueKey('notes_filter_for_judges'),
+                            label: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                ExcludeSemantics(
+                                  child: Icon(
+                                    Icons.gavel,
+                                    size: 14,
+                                    color: _onlyForJudges
+                                        ? colorScheme.onPrimaryContainer
+                                        : colorScheme.onSurface,
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                Text(context.l10n.incidentsFilterForJudges),
+                              ],
+                            ),
+                            selected: _onlyForJudges,
+                            onSelected: (selected) => setState(() => _onlyForJudges = selected),
+                            showCheckmark: false,
+                            backgroundColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
+                            selectedColor: colorScheme.primaryContainer,
+                            labelStyle: TextStyle(
+                              fontSize: 12,
+                              color: _onlyForJudges
+                                  ? colorScheme.onPrimaryContainer
+                                  : colorScheme.onSurface,
+                              fontWeight: _onlyForJudges ? FontWeight.bold : FontWeight.normal,
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
 
           // Incident Notes List
           Expanded(
@@ -148,6 +222,7 @@ class _IncidentLoggerScreenState extends State<IncidentLoggerScreen> {
                 ),
                 data: (notes) {
                   final filtered = notes.where((note) {
+                    if (_onlyForJudges && !note.forJudges) return false;
                     if (_searchQuery.isEmpty) return true;
                     final matchQuery = note.matchId?.toLowerCase().contains(_searchQuery) ?? false;
                     final teamQuery = note.teamNumber.toLowerCase().contains(_searchQuery);
@@ -157,6 +232,11 @@ class _IncidentLoggerScreenState extends State<IncidentLoggerScreen> {
                   }).toList();
 
                   if (filtered.isEmpty) {
+                    final emptyMessage = _searchQuery.isNotEmpty
+                        ? context.l10n.incidentsNoMatchingNotes
+                        : (_onlyForJudges
+                            ? context.l10n.incidentsNoJudgeNotes
+                            : context.l10n.incidentsEmptyTournament);
                     return LayoutBuilder(
                       builder: (context, constraints) => SingleChildScrollView(
                         physics: const AlwaysScrollableScrollPhysics(),
@@ -169,9 +249,7 @@ class _IncidentLoggerScreenState extends State<IncidentLoggerScreen> {
                                 Icon(Symbols.note_stack, size: 64, color: Colors.grey.shade400),
                                 const SizedBox(height: 12),
                                 Text(
-                                  _searchQuery.isEmpty
-                                      ? context.l10n.incidentsEmptyTournament
-                                      : context.l10n.incidentsNoMatchingNotes,
+                                  emptyMessage,
                                   style: TextStyle(color: Colors.grey.shade600, fontSize: 16),
                                 ),
                               ],
@@ -235,7 +313,15 @@ class _IncidentLoggerScreenState extends State<IncidentLoggerScreen> {
                                       ],
                                     ],
                                   ),
-                                  SeverityBadge(severity: note.severity),
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 4,
+                                    crossAxisAlignment: WrapCrossAlignment.center,
+                                    children: [
+                                      if (note.forJudges) const ForJudgesBadge(),
+                                      SeverityBadge(severity: note.severity),
+                                    ],
+                                  ),
                                 ],
                               ),
                             ),
@@ -417,6 +503,7 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
   late final TextEditingController _notesController;
 
   String _severity = 'general';
+  bool _forJudges = false;
   final Set<String> _selectedRules = {};
   final List<_EditablePhotoItem> _photos = [];
   bool _photosDirty = false;
@@ -443,6 +530,7 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
       const validSeverities = {'general', 'minor', 'major', 'inspection', 'disabled'};
       final sev = existing.severity.trim().toLowerCase();
       _severity = validSeverities.contains(sev) ? sev : 'general';
+      _forJudges = existing.forJudges;
 
       try {
         final decoded = jsonDecode(existing.ruleCodesJson);
@@ -1070,6 +1158,92 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
                   ),
                 ),
                 const SizedBox(height: 16),
+                Builder(
+                  builder: (context) {
+                    final colorScheme = Theme.of(context).colorScheme;
+                    return MergeSemantics(
+                      child: Semantics(
+                        toggled: _forJudges,
+                        child: Material(
+                          color: _forJudges
+                              ? colorScheme.primaryContainer
+                              : colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            side: BorderSide(
+                              color: _forJudges
+                                  ? colorScheme.primary.withValues(alpha: 0.5)
+                                  : colorScheme.outlineVariant.withValues(alpha: 0.5),
+                            ),
+                          ),
+                          child: InkWell(
+                            key: const ValueKey('for_judges_toggle'),
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: () => setState(() => _forJudges = !_forJudges),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(minHeight: 48),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                child: Row(
+                                  children: [
+                                    ExcludeSemantics(
+                                      child: Icon(
+                                        Icons.gavel,
+                                        size: 20,
+                                        color: _forJudges
+                                            ? colorScheme.onPrimaryContainer
+                                            : colorScheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            context.l10n.incidentsForJudgesToggleTitle,
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w600,
+                                              color: _forJudges
+                                                  ? colorScheme.onPrimaryContainer
+                                                  : colorScheme.onSurface,
+                                            ),
+                                          ),
+                                          Text(
+                                            context.l10n.incidentsForJudgesToggleSubtitle,
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              color: _forJudges
+                                                  ? colorScheme.onPrimaryContainer
+                                                  : colorScheme.onSurfaceVariant,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    ExcludeSemantics(
+                                      child: ExcludeFocus(
+                                        child: IgnorePointer(
+                                          child: Switch(
+                                            value: _forJudges,
+                                            onChanged: (_) {},
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 16),
                 // Photos Section (M3)
                 SizedBox(
                   width: double.infinity,
@@ -1316,6 +1490,7 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
                                 notes: _notesController.text.trim(),
                                 keepPhotoIds: keepIds,
                                 addedPhotos: addedPhotos,
+                                forJudges: _forJudges,
                               );
                             } else {
                               final newPhotos = _photos
@@ -1337,6 +1512,7 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
                                 severity: _severity,
                                 notes: _notesController.text.trim(),
                                 photos: newPhotos,
+                                forJudges: _forJudges,
                               );
                             }
 

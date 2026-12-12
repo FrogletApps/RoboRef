@@ -336,6 +336,13 @@ class NoteEditHistorySheet extends ConsumerWidget {
                 fromValue: context.l10n.incidentsEditHistoryPhotosCount(changes.photoCount!.from),
                 toValue: context.l10n.incidentsEditHistoryPhotosCount(changes.photoCount!.to),
               ),
+            if (changes.forJudges != null)
+              _buildFieldChangeRow(
+                context,
+                label: context.l10n.incidentsEditHistoryFieldForJudges,
+                fromValue: changes.forJudges!.from ? context.l10n.commonYes : context.l10n.commonNo,
+                toValue: changes.forJudges!.to ? context.l10n.commonYes : context.l10n.commonNo,
+              ),
           ],
         ],
       ),

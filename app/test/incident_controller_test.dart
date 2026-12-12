@@ -783,5 +783,178 @@ void main() {
 
       expect(requestCount, 0);
     });
+
+    test('addNote defaults forJudges to false and persists true when set', () async {
+      final container = createContainer();
+      addTearDown(container.dispose);
+
+      final controller = container.read(incidentControllerProvider.notifier);
+
+      await controller.addNote(
+        teamNumber: '1114A',
+        ruleCodes: ['<G1>'],
+        severity: 'general',
+        notes: 'Regular note',
+      );
+      await controller.addNote(
+        teamNumber: '2056A',
+        ruleCodes: [],
+        severity: 'general',
+        notes: 'Helped opponent repair robot before match',
+        forJudges: true,
+      );
+
+      final notes = await db.select(db.incidentNotes).get();
+      expect(notes.length, 2);
+      expect(notes.firstWhere((n) => n.teamNumber == '1114A').forJudges, isFalse);
+      expect(notes.firstWhere((n) => n.teamNumber == '2056A').forJudges, isTrue);
+    });
+
+    test('updateNote toggling only forJudges records edit history, updates updatedAt, and marks unsynced', () async {
+      final container = createContainer();
+      addTearDown(container.dispose);
+
+      const noteId = 'note-toggle-judges';
+      const sku = 'RE-V5RC-24-1234';
+      final initialTime = DateTime.now().millisecondsSinceEpoch - 5000;
+
+      await db.into(db.incidentNotes).insert(
+        IncidentNotesCompanion(
+          id: const Value(noteId),
+          sku: const Value(sku),
+          teamNumber: const Value('1234A'),
+          matchId: const Value('Q1'),
+          ruleCodesJson: Value(jsonEncode(['<G1>'])),
+          severity: const Value('general'),
+          notes: const Value('Great teamwork in pits'),
+          refereeName: const Value('Ref Alice'),
+          deviceId: const Value('device-test-123'),
+          createdAt: Value(initialTime),
+          updatedAt: Value(initialTime),
+          forJudges: const Value(false),
+          isDeleted: const Value(false),
+          version: const Value(1),
+          isSynced: const Value(true),
+        ),
+      );
+
+      final controller = container.read(incidentControllerProvider.notifier);
+      await controller.updateNote(
+        id: noteId,
+        teamNumber: '1234A',
+        matchId: 'Q1',
+        ruleCodes: ['<G1>'],
+        severity: 'general',
+        notes: 'Great teamwork in pits',
+        forJudges: true,
+      );
+
+      final updated = await (db.select(db.incidentNotes)..where((t) => t.id.equals(noteId))).getSingle();
+      expect(updated.forJudges, isTrue);
+      expect(updated.updatedAt, greaterThan(initialTime));
+      expect(updated.isSynced, isFalse);
+
+      final history = parseNoteEditHistory(updated.editHistoryJson);
+      expect(history.length, 1);
+      expect(history.first.changes.forJudges, const NoteValueChange<bool>(from: false, to: true));
+      expect(history.first.changes.notes, isNull);
+    });
+
+    test('forJudges syncs across connected devices and legacy server omitting forJudges preserves local flag', () async {
+      const sku = 'RE-V5RC-24-1234';
+      final Map<String, Map<String, dynamic>> serverNotesById = {};
+      int serverVersionCounter = 0;
+
+      final mockSyncClient = MockClient((request) async {
+        if (request.url.path == '/api/sync/push' && request.method == 'POST') {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          final changes = (body['changes'] as List).cast<Map<String, dynamic>>();
+          for (final change in changes) {
+            serverVersionCounter += 1;
+            serverNotesById[change['id'] as String] = {
+              ...change,
+              'version': serverVersionCounter,
+            };
+          }
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'sku': body['sku'],
+              'latestVersion': serverVersionCounter,
+              'appliedCount': changes.length,
+            }),
+            200,
+          );
+        } else if (request.url.path == '/api/sync/pull' && request.method == 'GET') {
+          final reqSku = request.url.queryParameters['sku'] ?? '';
+          final since = int.tryParse(request.url.queryParameters['since'] ?? '0') ?? 0;
+          final matching = serverNotesById.values
+              .where((n) => n['sku'] == reqSku && (n['version'] as int) > since)
+              .toList()
+            ..sort((a, b) => (a['version'] as int).compareTo(b['version'] as int));
+          final latestVer = matching.fold<int>(
+            since,
+            (maxV, n) => (n['version'] as int) > maxV ? (n['version'] as int) : maxV,
+          );
+          return http.Response(
+            jsonEncode({
+              'sku': reqSku,
+              'latestVersion': latestVer,
+              'changes': matching,
+            }),
+            200,
+          );
+        }
+        return http.Response('Not Found', 404);
+      });
+
+      final dbB = AppDatabase.forTesting(DatabaseConnection(NativeDatabase.memory()));
+      addTearDown(dbB.close);
+
+      await db.updateEventShareState(sku, isShared: true, shareId: 'JDG123', shareRole: 'admin');
+      await dbB.updateEventShareState(sku, isShared: true, shareId: 'JDG123', shareRole: 'member');
+
+      final containerA = createContainer(customDb: db, syncHttpClient: mockSyncClient);
+      final containerB = createContainer(customDb: dbB, syncHttpClient: mockSyncClient);
+      addTearDown(containerA.dispose);
+      addTearDown(containerB.dispose);
+
+      final controllerA = containerA.read(incidentControllerProvider.notifier);
+      final controllerB = containerB.read(incidentControllerProvider.notifier);
+
+      await controllerA.addNote(
+        teamNumber: '1114A',
+        matchId: 'Q3',
+        ruleCodes: ['<G1>'],
+        severity: 'general',
+        notes: 'Sportsmanship note for judges',
+        forJudges: true,
+      );
+      await controllerA.triggerSync();
+
+      await controllerB.triggerSync();
+      final notesOnB = await dbB.watchNotesForSku(sku).first;
+      expect(notesOnB.length, 1);
+      expect(notesOnB.first.forJudges, isTrue);
+
+      // Now simulate legacy server omitting `forJudges` on pull while local note has forJudges == true
+      final noteId = notesOnB.first.id;
+      serverVersionCounter += 1;
+      final stripped = Map<String, dynamic>.from(serverNotesById[noteId]!)
+        ..remove('forJudges')
+        ..['version'] = serverVersionCounter
+        ..['updatedAt'] = notesOnB.first.updatedAt + 1000
+        ..['notes'] = 'Updated text from legacy server';
+      serverNotesById[noteId] = stripped;
+
+      await controllerB.triggerSync();
+      final notesOnBAfterLegacyPull = await dbB.watchNotesForSku(sku).first;
+      expect(notesOnBAfterLegacyPull.single.notes, 'Updated text from legacy server');
+      expect(
+        notesOnBAfterLegacyPull.single.forJudges,
+        isTrue,
+        reason: 'Legacy server omitting forJudges must preserve local forJudges flag',
+      );
+    });
   });
 }

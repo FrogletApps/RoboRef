@@ -14,6 +14,7 @@ class IncidentNotes extends Table {
   IntColumn get updatedAt => integer()();
   TextColumn get editHistoryJson => text().withDefault(const Constant('[]'))();
   TextColumn get photoIdsJson => text().withDefault(const Constant('[]'))();
+  BoolColumn get forJudges => boolean().withDefault(const Constant(false))();
   BoolColumn get isDeleted => boolean().withDefault(const Constant(false))();
   IntColumn get version => integer().withDefault(const Constant(0))();
   BoolColumn get isSynced => boolean().withDefault(const Constant(false))();

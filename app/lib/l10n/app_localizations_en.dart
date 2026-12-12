@@ -1821,4 +1821,29 @@ class AppLocalizationsEn extends AppLocalizations {
       String field, String fromValue, String toValue) {
     return '$field: changed from $fromValue to $toValue';
   }
+
+  @override
+  String get commonYes => 'Yes';
+
+  @override
+  String get commonNo => 'No';
+
+  @override
+  String get incidentsForJudgesToggleTitle => 'For Judges';
+
+  @override
+  String get incidentsForJudgesToggleSubtitle =>
+      'Highlight this note for event judges';
+
+  @override
+  String get incidentsForJudgesBadge => 'FOR JUDGES';
+
+  @override
+  String get incidentsFilterForJudges => 'For Judges';
+
+  @override
+  String get incidentsNoJudgeNotes => 'No notes flagged for judges yet.';
+
+  @override
+  String get incidentsEditHistoryFieldForJudges => 'For Judges';
 }
