@@ -830,9 +830,11 @@ void main() {
 
     await tester.tap(find.byTooltip('View Edit History'));
     await tester.pumpAndSettle();
-    expect(find.text('For Judges'), findsOneWidget);
-    expect(find.text('Yes'), findsOneWidget);
-    expect(find.text('No'), findsOneWidget);
+    final historySheet = find.byType(NoteEditHistorySheet);
+    expect(historySheet, findsOneWidget);
+    expect(find.descendant(of: historySheet, matching: find.text('For Judges')), findsOneWidget);
+    expect(find.descendant(of: historySheet, matching: find.text('Yes')), findsOneWidget);
+    expect(find.descendant(of: historySheet, matching: find.text('No')), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
