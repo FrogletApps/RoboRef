@@ -244,37 +244,40 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   },
                 ),
               ),
-              const SizedBox(height: 16),
-              DropdownButtonFormField<String>(
-                key: ValueKey('language_dropdown_$selectedLocaleCode'),
-                initialValue: selectedLocaleCode,
-                isExpanded: true,
-                decoration: InputDecoration(
-                  labelText: context.l10n.settingsLanguageLabel,
-                  border: const OutlineInputBorder(),
-                  isDense: true,
-                  prefixIcon: const Icon(Icons.language_outlined),
+              if ((env == AppEnvironment.local || env == AppEnvironment.test) &&
+                  settings.experimentalFeaturesEnabled) ...[
+                const SizedBox(height: 16),
+                DropdownButtonFormField<String>(
+                  key: ValueKey('language_dropdown_$selectedLocaleCode'),
+                  initialValue: selectedLocaleCode,
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    labelText: context.l10n.settingsLanguageLabel,
+                    border: const OutlineInputBorder(),
+                    isDense: true,
+                    prefixIcon: const Icon(Icons.language_outlined),
+                  ),
+                  items: [
+                    DropdownMenuItem<String>(
+                      value: 'system',
+                      child: Text(
+                        context.l10n.settingsLanguageSystemDefault,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    ...supportedLocaleOptions.map(
+                      (option) => DropdownMenuItem<String>(
+                        value: option.code,
+                        child: Text(option.nativeName),
+                      ),
+                    ),
+                  ],
+                  onChanged: (newCode) {
+                    if (newCode == null) return;
+                    ref.read(localeProvider.notifier).setLocaleByCode(newCode);
+                  },
                 ),
-                items: [
-                  DropdownMenuItem<String>(
-                    value: 'system',
-                    child: Text(
-                      context.l10n.settingsLanguageSystemDefault,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  ...supportedLocaleOptions.map(
-                    (option) => DropdownMenuItem<String>(
-                      value: option.code,
-                      child: Text(option.nativeName),
-                    ),
-                  ),
-                ],
-                onChanged: (newCode) {
-                  if (newCode == null) return;
-                  ref.read(localeProvider.notifier).setLocaleByCode(newCode);
-                },
-              ),
+              ],
               const SizedBox(height: 24),
               const Divider(),
               const SizedBox(height: 24),

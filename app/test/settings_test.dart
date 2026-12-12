@@ -769,9 +769,10 @@ void main() {
       // Custom URL textfield should NOT be displayed when Cloud Server is selected
       expect(find.widgetWithText(TextField, 'Custom Server URL'), findsNothing);
 
-      // Experimental features toggle should NOT be displayed in live releases
+      // Experimental features toggle and gated Language dropdown should NOT be displayed in live releases
       expect(find.text('Experimental Features'), findsNothing);
       expect(find.text('Enable extra features that may not work as intended'), findsNothing);
+      expect(find.text('Language'), findsNothing);
     });
 
     testWidgets('displays "About RoboRef" and does NOT display "Event Information" when on general settings', (tester) async {
@@ -885,9 +886,10 @@ void main() {
       final checkboxWidget = tester.widget<CheckboxListTile>(checkboxFinder);
       expect(checkboxWidget.value, isFalse);
 
-      // Import Event Data button is not present
+      // Import Event Data button and Language dropdown are not present
       expect(find.text('Import Event Data'), findsNothing);
       expect(find.widgetWithText(OutlinedButton, 'Import Event Data (TM CSV)'), findsNothing);
+      expect(find.text('Language'), findsNothing);
 
       // Tap the checkbox to enable
       await tester.tap(checkboxFinder);
@@ -903,10 +905,11 @@ void main() {
       await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
       await tester.pumpAndSettle();
 
-      // Dialog dismissed, still unchecked, Import Event Data still hidden
+      // Dialog dismissed, still unchecked, Import Event Data and Language dropdown still hidden
       expect(find.text('Warning!  Experimental Features!'), findsNothing);
       expect(tester.widget<CheckboxListTile>(checkboxFinder).value, isFalse);
       expect(find.text('Import Event Data'), findsNothing);
+      expect(find.text('Language'), findsNothing);
       expect(container.read(syncSettingsProvider).experimentalFeaturesEnabled, isFalse);
 
       // Tap checkbox again, this time tap Enable
@@ -922,9 +925,10 @@ void main() {
       expect(freshPrefs.getBool('experimental_features_enabled'), isTrue);
       expect(tester.widget<CheckboxListTile>(checkboxFinder).value, isTrue);
 
-      // Import Event Data section and button are now revealed
+      // Import Event Data section, button, and Language dropdown are now revealed
       expect(find.text('Import Event Data'), findsOneWidget);
       expect(find.widgetWithText(OutlinedButton, 'Import Event Data (TM CSV)'), findsOneWidget);
+      expect(find.text('Language'), findsOneWidget);
 
       // Tap checkbox again to uncheck (should disable immediately without dialog)
       await tester.tap(checkboxFinder);
@@ -934,6 +938,7 @@ void main() {
       expect(container.read(syncSettingsProvider).experimentalFeaturesEnabled, isFalse);
       expect(freshPrefs.getBool('experimental_features_enabled'), isFalse);
       expect(find.text('Import Event Data'), findsNothing);
+      expect(find.text('Language'), findsNothing);
     });
   });
 

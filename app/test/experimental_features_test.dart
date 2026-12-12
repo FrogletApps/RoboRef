@@ -232,11 +232,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Verify initial state: Checkbox is unchecked, TM CSV button is absent
+      // Verify initial state: Checkbox is unchecked, TM CSV button and Language dropdown are absent
       final checkboxFinder = find.byType(CheckboxListTile);
       expect(checkboxFinder, findsOneWidget);
       expect(tester.widget<CheckboxListTile>(checkboxFinder).value, isFalse);
       expect(find.text('Import Event Data (TM CSV)'), findsNothing);
+      expect(find.text('Language'), findsNothing);
 
       // Tap checkbox to enable
       await tester.tap(checkboxFinder);
@@ -252,6 +253,7 @@ void main() {
       expect(find.text('Warning!  Experimental Features!'), findsNothing);
       expect(tester.widget<CheckboxListTile>(checkboxFinder).value, isFalse);
       expect(find.text('Import Event Data (TM CSV)'), findsNothing);
+      expect(find.text('Language'), findsNothing);
 
       // Tap checkbox again and confirm Enable
       await tester.tap(checkboxFinder);
@@ -259,21 +261,23 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Enable'));
       await tester.pumpAndSettle();
 
-      // Checkbox is checked and button is revealed
+      // Checkbox is checked and button + Language dropdown are revealed
       expect(tester.widget<CheckboxListTile>(checkboxFinder).value, isTrue);
       expect(find.text('Import Event Data (TM CSV)'), findsOneWidget);
+      expect(find.text('Language'), findsOneWidget);
 
       // Untick disables immediately
       await tester.tap(checkboxFinder);
       await tester.pumpAndSettle();
       expect(tester.widget<CheckboxListTile>(checkboxFinder).value, isFalse);
       expect(find.text('Import Event Data (TM CSV)'), findsNothing);
+      expect(find.text('Language'), findsNothing);
 
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
     });
 
-    testWidgets('hides experimental features toggle in live / production releases', (tester) async {
+    testWidgets('hides experimental features toggle and Language dropdown in live / production releases', (tester) async {
       tester.view.physicalSize = const Size(800, 1400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -281,7 +285,9 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
 
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({
+        'experimental_features_enabled': true,
+      });
       final prefs = await SharedPreferences.getInstance();
 
       await tester.pumpWidget(
@@ -301,6 +307,7 @@ void main() {
       expect(find.text('Experimental Features'), findsNothing);
       expect(find.text('Enable extra features that may not work as intended'), findsNothing);
       expect(find.byType(CheckboxListTile), findsNothing);
+      expect(find.text('Language'), findsNothing);
 
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();

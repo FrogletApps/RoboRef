@@ -4,6 +4,7 @@
 
 - **Notes for Judges**: Added a "For Judges" toggle on incident notes with a badge on note cards and a filter on the Notes tab.
 - **Consistent Filter & Sort Pills**: Unified the pill color and compact size across the Matches, Teams, and Rules tabs.
+- **Update Settings UI**: Hid the Language dropdown and switched the VEX Events link and sync settings info
 
 ## 2026.12.10+348
 

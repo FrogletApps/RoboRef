@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:roboref/core/l10n/l10n.dart';
 import 'package:roboref/core/utils/match_utils.dart';
+import 'package:roboref/core/utils/sku_utils.dart';
 import 'package:roboref/features/rules/data/default_rules.dart';
 import 'package:roboref/features/rules/models/rule_model.dart';
 import 'package:roboref/features/settings/screens/settings_screen.dart';
@@ -152,8 +153,58 @@ void main() {
       expect(frFallbackRuleset.gameTitle, isNot('Juego de Prueba'));
     });
 
-    testWidgets('SettingsScreen displays Language dropdown under Appearance and updates localeProvider', (tester) async {
-      SharedPreferences.setMockInitialValues({});
+    testWidgets('SettingsScreen hides Language dropdown when experimental features are disabled or in production', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'experimental_features_enabled': false,
+      });
+      final prefs = await SharedPreferences.getInstance();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+          ],
+          child: const MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: SettingsScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Language'), findsNothing);
+      expect(find.byKey(const ValueKey('language_dropdown_system')), findsNothing);
+
+      // Even if experimental_features_enabled is true in prefs, production hides it
+      SharedPreferences.setMockInitialValues({
+        'experimental_features_enabled': true,
+      });
+      final prodPrefs = await SharedPreferences.getInstance();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prodPrefs),
+            syncSettingsEnvironmentProvider.overrideWithValue(AppEnvironment.production),
+          ],
+          child: const MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: SettingsScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Language'), findsNothing);
+      expect(find.byKey(const ValueKey('language_dropdown_system')), findsNothing);
+    });
+
+    testWidgets('SettingsScreen displays Language dropdown under Appearance when experimental features enabled and updates localeProvider', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'experimental_features_enabled': true,
+      });
       final prefs = await SharedPreferences.getInstance();
 
       await tester.pumpWidget(
