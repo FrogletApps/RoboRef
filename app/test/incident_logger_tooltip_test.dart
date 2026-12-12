@@ -12,6 +12,7 @@ import 'package:roboref/features/event_selection/state/event_controller.dart';
 import 'package:roboref/database/app_database.dart';
 import 'package:roboref/features/incidents/models/note_edit_entry.dart';
 import 'package:roboref/features/incidents/state/incident_controller.dart';
+import 'package:roboref/features/incidents/widgets/note_edit_history_sheet.dart';
 import 'package:roboref/features/settings/state/sync_settings_controller.dart';
 import 'package:roboref/features/teams/screens/team_list_screen.dart';
 
