@@ -92,6 +92,7 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
     required MatchRoundType? type,
   }) {
     final isSelected = _selectedRoundType == type;
+    final colorScheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(right: 6.0),
       child: FilterChip(
@@ -104,8 +105,13 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
           });
         },
         showCheckmark: false,
+        backgroundColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
+        selectedColor: colorScheme.primaryContainer,
         labelStyle: TextStyle(
           fontSize: 12,
+          color: isSelected
+              ? colorScheme.onPrimaryContainer
+              : colorScheme.onSurface,
           fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
         ),
       ),

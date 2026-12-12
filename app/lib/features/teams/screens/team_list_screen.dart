@@ -433,15 +433,15 @@ class _TeamListScreenState extends State<TeamListScreen> {
                         key: ValueKey('team_sort_chip_${field.name}'),
                         selected: isSelected,
                         showCheckmark: false,
-                        materialTapTargetSize: MaterialTapTargetSize.padded,
                         tooltip: tooltip,
                         backgroundColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
                         selectedColor: colorScheme.primaryContainer,
                         labelStyle: TextStyle(
+                          fontSize: 12,
                           color: isSelected
                               ? colorScheme.onPrimaryContainer
                               : colorScheme.onSurface,
-                          fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                         ),
                         label: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -454,7 +454,7 @@ class _TeamListScreenState extends State<TeamListScreen> {
                                   sortState.ascending
                                       ? Icons.arrow_upward
                                       : Icons.arrow_downward,
-                                  size: 16,
+                                  size: 14,
                                   color: colorScheme.onPrimaryContainer,
                                 ),
                               ),

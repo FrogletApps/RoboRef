@@ -296,6 +296,7 @@ class _RulesScreenState extends ConsumerState<RulesScreen> {
                   child: Row(
                     children: groups.map((g) {
                       final isSelected = _selectedGroup == g;
+                      final colorScheme = Theme.of(context).colorScheme;
                       return Padding(
                         padding: const EdgeInsets.only(right: 6.0),
                         child: FilterChip(
@@ -307,8 +308,13 @@ class _RulesScreenState extends ConsumerState<RulesScreen> {
                             });
                           },
                           showCheckmark: false,
+                          backgroundColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
+                          selectedColor: colorScheme.primaryContainer,
                           labelStyle: TextStyle(
                             fontSize: 12,
+                            color: isSelected
+                                ? colorScheme.onPrimaryContainer
+                                : colorScheme.onSurface,
                             fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                           ),
                         ),

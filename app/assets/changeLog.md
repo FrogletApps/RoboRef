@@ -1,5 +1,9 @@
 # Change Log
 
+## 2026.12.12+350
+
+- **Consistent Filter & Sort Pills**: Unified the pill color and compact size across the Matches, Teams, and Rules tabs.
+
 ## 2026.12.10+348
 
 - **Cancel Note Button**: Added a Cancel button to the New and Edit Note sheets, and renamed the save button to "Save Changes" when editing.

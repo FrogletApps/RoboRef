@@ -329,6 +329,12 @@ void main() {
 
     await tester.pumpAndSettle();
 
+    final colorScheme = Theme.of(tester.element(find.byType(TeamListScreen))).colorScheme;
+    final numberChip = tester.widget<ChoiceChip>(find.byKey(const ValueKey('team_sort_chip_number')));
+    expect(numberChip.selectedColor, colorScheme.primaryContainer);
+    expect(numberChip.backgroundColor, colorScheme.surfaceContainerHighest.withValues(alpha: 0.6));
+    expect(numberChip.labelStyle?.fontSize, 12);
+
     // Default: Team # ascending
     expect(_extractVisibleTeamNumbers(tester), equals(['1A', '96F', '224A', '1016X']));
 

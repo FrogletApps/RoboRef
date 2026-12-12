@@ -93,6 +93,13 @@ void main() {
       expect(practiceFilter, findsNothing);
       expect(qualFilter, findsOneWidget);
       expect(finalsFilter, findsOneWidget);
+
+      final colorScheme = Theme.of(tester.element(find.byType(MatchScheduleScreen))).colorScheme;
+      final allChip = tester.widget<FilterChip>(allFilter);
+      expect(allChip.selectedColor, colorScheme.primaryContainer);
+      expect(allChip.backgroundColor, colorScheme.surfaceContainerHighest.withValues(alpha: 0.6));
+      expect(allChip.labelStyle?.fontSize, 12);
+
       expect(find.text('Q 1'), findsOneWidget);
       expect(find.text('F 1-1'), findsOneWidget);
 

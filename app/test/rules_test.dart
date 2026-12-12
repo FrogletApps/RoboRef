@@ -89,6 +89,12 @@ void main() {
       expect(find.widgetWithText(FilterChip, 'Specific Game Rules'), findsOneWidget);
       expect(find.widgetWithText(FilterChip, 'Safety Rules'), findsOneWidget);
 
+      final colorScheme = Theme.of(tester.element(find.byType(RulesScreen))).colorScheme;
+      final allChip = tester.widget<FilterChip>(find.widgetWithText(FilterChip, 'All'));
+      expect(allChip.selectedColor, colorScheme.primaryContainer);
+      expect(allChip.backgroundColor, colorScheme.surfaceContainerHighest.withValues(alpha: 0.6));
+      expect(allChip.labelStyle?.fontSize, 12);
+
       // Verify rules list displays rule SG1 (first in list)
       expect(find.text('<SG1>'), findsOneWidget);
 
