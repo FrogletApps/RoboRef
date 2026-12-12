@@ -153,7 +153,7 @@ void main() {
       expect(frFallbackRuleset.gameTitle, isNot('Juego de Prueba'));
     });
 
-    testWidgets('SettingsScreen hides Language dropdown when experimental features are disabled or in production', (tester) async {
+    testWidgets('SettingsScreen hides Language dropdown when experimental features are disabled', (tester) async {
       SharedPreferences.setMockInitialValues({
         'experimental_features_enabled': false,
       });
@@ -175,8 +175,9 @@ void main() {
 
       expect(find.text('Language'), findsNothing);
       expect(find.byKey(const ValueKey('language_dropdown_system')), findsNothing);
+    });
 
-      // Even if experimental_features_enabled is true in prefs, production hides it
+    testWidgets('SettingsScreen hides Language dropdown in production even if experimental pref is true', (tester) async {
       SharedPreferences.setMockInitialValues({
         'experimental_features_enabled': true,
       });
