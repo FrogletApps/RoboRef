@@ -306,6 +306,41 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               const Divider(),
               const SizedBox(height: 24),
 
+
+              // Event Information Section (if on the manage page for the event)
+              if (_isEventManagePage) ...[
+                Text(
+                  context.l10n.settingsEventInfoSection,
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 12),
+                Card(
+                  margin: EdgeInsets.zero,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    side: BorderSide(
+                      color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: ListTile(
+                    leading: Icon(
+                      Icons.public,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    title: Text(
+                      context.l10n.settingsVexEventsPage,
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                    ),
+                    trailing: const Icon(Icons.chevron_right, size: 20),
+                    onTap: () => _openExternalUrl(context, vexEventsUrl),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                const Divider(),
+                const SizedBox(height: 24),
+              ],
+
+
               // Sync & Sharing Section (on Event Manage Page when sharing is NOT enabled)
               if (_isEventManagePage && !isEventShared) ...[
                 Text(
@@ -679,39 +714,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ),
                     ],
                   ],
-                ),
-                const SizedBox(height: 24),
-                const Divider(),
-                const SizedBox(height: 24),
-              ],
-
-              // Event Information Section (if on the manage page for the event)
-              if (_isEventManagePage) ...[
-                Text(
-                  context.l10n.settingsEventInfoSection,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 12),
-                Card(
-                  margin: EdgeInsets.zero,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    side: BorderSide(
-                      color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.35),
-                    ),
-                  ),
-                  child: ListTile(
-                    leading: Icon(
-                      Icons.public,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                    title: Text(
-                      context.l10n.settingsVexEventsPage,
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                    ),
-                    trailing: const Icon(Icons.chevron_right, size: 20),
-                    onTap: () => _openExternalUrl(context, vexEventsUrl),
-                  ),
                 ),
                 const SizedBox(height: 24),
                 const Divider(),
