@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <!--
     If you are serving your web app in a path other than the root, change the
@@ -26,7 +26,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="RoboRef">
   <meta name="application-name" content="RoboRef">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#00731F">
   <link rel="icon" href="favicon.ico" sizes="32x32">
   <link rel="icon" type="image/svg+xml" href="roboref.svg">
@@ -184,6 +184,27 @@
         width: 40%;
       }
     }
+
+    @media (prefers-reduced-motion: reduce) {
+      .splash-logo,
+      .splash-progress-bar {
+        animation: none;
+      }
+
+      .splash-progress-bar {
+        left: 30%;
+      }
+
+      .splash-container,
+      .splash-status,
+      .splash-reload-btn {
+        transition: none;
+      }
+
+      .splash-reload-btn:active {
+        transform: none;
+      }
+    }
   </style>
 
   <script>
@@ -236,7 +257,7 @@
       <div class="splash-progress-track">
         <div class="splash-progress-bar"></div>
       </div>
-      <p id="splash-status" class="splash-status"></p>
+      <p id="splash-status" class="splash-status" aria-live="polite"></p>
       <button id="splash-reload-btn" class="splash-reload-btn" onclick="window.location.reload(true)">
         Reload RoboRef
       </button>

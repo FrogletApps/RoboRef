@@ -5,6 +5,7 @@
 - **New/Edit Note Rules List**: Dynamically show between 2 and 6 rule chips based on available screen space to avoid scrolling.
 - **Label changed**: Renamed "Rule Violations" to "Most Common Rule Violations" in New/Edit Note
 - **Notes Badge Consistency**: Renamed the "MAJOR VIOLATION" badge on notes to "MAJOR".
+- **Web/PWA Accessibility**: Enabled pinch-to-zoom, declared page language, added live status announcements on the loading splash screen, and respected reduced motion preferences.
 - **Backend changes**: Updated how the application is deployed
 
 ## 2026.12.12+350
