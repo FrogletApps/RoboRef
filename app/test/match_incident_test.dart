@@ -418,12 +418,16 @@ void main() {
     await tester.tap(find.widgetWithText(ElevatedButton, 'Done (2)'));
     await tester.pumpAndSettle();
 
+    // Verify section heading says "Most Common Rule Violations"
+    expect(find.text('Most Common Rule Violations'), findsOneWidget);
+    expect(find.text('Rule Violations'), findsNothing);
+
     // Verify selected rule chips are shown consistently as selected FilterChips
     expect(find.widgetWithText(FilterChip, "<SG1> Starting a Match"), findsOneWidget);
     expect(find.widgetWithText(FilterChip, "<GG2> A Team's Robot should attend every Match"), findsOneWidget);
 
-    // Total chips rendered: 2 selected + 4 unselected = 6 total chips
-    expect(find.byType(FilterChip), findsNWidgets(6));
+    // On default 800x600 viewport (which requires scrolling), rule chips are reduced to min 2 (the 2 selected rules)
+    expect(find.byType(FilterChip), findsNWidgets(2));
 
     // Save note
     final saveButton = find.text('Save Note');
@@ -463,8 +467,8 @@ void main() {
 
     await tester.pumpAndSettle();
 
-    // With 0 selected rules, exactly 6 unselected candidate chips are shown
-    expect(find.byType(FilterChip), findsNWidgets(6));
+    // On default 800x600 viewport (which requires scrolling), minimum 2 unselected candidate chips are shown
+    expect(find.byType(FilterChip), findsNWidgets(2));
 
     // Enter team number only
     await tester.enterText(
@@ -498,7 +502,14 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
-  testWidgets('AddIncidentSheet displays consistent chips with max 6 unselected chips and unlimited selected chips', (WidgetTester tester) async {
+  testWidgets('AddIncidentSheet displays consistent chips with max 6 on tall screens and unlimited selected chips', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
     // Seed existing notes at this event with GG16 (3 times), S5 (2 times), and SC1 (1 time)
     await testDb.into(testDb.incidentNotes).insert(
       IncidentNotesCompanion(
@@ -559,8 +570,22 @@ void main() {
 
     await tester.pumpAndSettle();
 
-    // 0 selected -> 6 unselected chips total
+    // Title should be "Most Common Rule Violations"
+    expect(find.text('Most Common Rule Violations'), findsOneWidget);
+    expect(find.text('Rule Violations'), findsNothing);
+
+    // 0 selected on tall screen -> maximum 6 unselected chips total, no scrolling needed
     expect(find.byType(FilterChip), findsNWidgets(6));
+    final scrollable = tester.state<ScrollableState>(
+      find.descendant(
+        of: find.descendant(
+          of: find.byType(AddIncidentSheet),
+          matching: find.byType(SingleChildScrollView),
+        ),
+        matching: find.byType(Scrollable),
+      ).first,
+    );
+    expect(scrollable.position.maxScrollExtent, equals(0.0));
     expect(find.widgetWithText(FilterChip, "<GG16> You can't force an opponent into a penalty"), findsOneWidget);
     expect(find.widgetWithText(FilterChip, "<S5> Wear safety glasses"), findsOneWidget);
 
@@ -581,7 +606,7 @@ void main() {
     // Now 2 selected + 4 unselected = 6 chips total
     expect(find.byType(FilterChip), findsNWidgets(6));
 
-    // Open "Show More Rules" and select 5 more rules (total 7 selected)
+    // Open "Show More Rules" and select 5 more rules (total 7 selected, > max 6)
     await tester.tap(find.widgetWithText(OutlinedButton, 'Show More Rules'));
     await tester.pumpAndSettle();
 
@@ -598,6 +623,201 @@ void main() {
 
     // When 7 are selected (which is > 6), all 7 selected chips are visible (no limit), and 0 unselected chips
     expect(find.byType(FilterChip), findsNWidgets(7));
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  test('computeOptimalRuleChipCount respects max, min, and wrap height bounds', () {
+    // 10 uniform chips: 2 per row at width 320 (150 + 6 + 150 = 306 <= 320), each 40px tall
+    // Row heights with runSpacing=6:
+    // 1-2 chips -> 1 row = 40
+    // 3-4 chips -> 2 rows = 86
+    // 5-6 chips -> 3 rows = 132
+    // 7-8 chips -> 4 rows = 178
+    // 9-10 chips -> 5 rows = 224
+    final chips = List.generate(10, (_) => const Size(150, 40));
+
+    expect(computeRuleChipsWrapHeight(chips, 2, maxWidth: 320), equals(40.0));
+    expect(computeRuleChipsWrapHeight(chips, 4, maxWidth: 320), equals(86.0));
+    expect(computeRuleChipsWrapHeight(chips, 10, maxWidth: 320), equals(224.0));
+
+    // Plenty of space -> max 10
+    expect(
+      computeOptimalRuleChipCount(
+        chipSizes: chips,
+        maxWidth: 320,
+        availableWrapHeight: 300,
+        minCount: 2,
+        maxCount: 10,
+      ),
+      equals(10),
+    );
+
+    // Space for 3 rows (132px) -> 6 chips
+    expect(
+      computeOptimalRuleChipCount(
+        chipSizes: chips,
+        maxWidth: 320,
+        availableWrapHeight: 140,
+        minCount: 2,
+        maxCount: 10,
+      ),
+      equals(6),
+    );
+
+    // Space for 2 rows (86px) -> 4 chips
+    expect(
+      computeOptimalRuleChipCount(
+        chipSizes: chips,
+        maxWidth: 320,
+        availableWrapHeight: 90,
+        minCount: 2,
+        maxCount: 10,
+      ),
+      equals(4),
+    );
+
+    // Zero or negative space -> still clamps to min 2
+    expect(
+      computeOptimalRuleChipCount(
+        chipSizes: chips,
+        maxWidth: 320,
+        availableWrapHeight: -50,
+        minCount: 2,
+        maxCount: 10,
+      ),
+      equals(2),
+    );
+  });
+
+  testWidgets('AddIncidentSheet adapts Most Common Rule Violations count between 2 and 6 to avoid scrolling', (WidgetTester tester) async {
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    // 1. Tall screen: shows max 6 chips without needing to scroll
+    tester.view.physicalSize = const Size(420, 1500);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(testDb),
+        ],
+        child: const MaterialApp(
+          home: Scaffold(
+            body: AddIncidentSheet(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Most Common Rule Violations'), findsOneWidget);
+    expect(find.byType(FilterChip), findsNWidgets(6));
+    ScrollableState sheetScrollable() => tester.state<ScrollableState>(
+          find.descendant(
+            of: find.descendant(
+              of: find.byType(AddIncidentSheet),
+              matching: find.byType(SingleChildScrollView),
+            ),
+            matching: find.byType(Scrollable),
+          ).first,
+        );
+    expect(sheetScrollable().position.maxScrollExtent, equals(0.0));
+
+    // Measure exact sheet height with all 6 chips vs a shorter height where only some chips fit
+    final tallHeightWithMax =
+        tester.getBottomLeft(find.byKey(const ValueKey('save_note_button'))).dy + 16.0;
+
+    // 2. Medium screen: 80px shorter than needed for 6 chips -> reduces count strictly between 2 and 6 with no scroll!
+    final mediumHeight = (tallHeightWithMax - 80).clamp(720.0, 1400.0);
+    tester.view.physicalSize = Size(420, mediumHeight);
+    await tester.pumpAndSettle();
+
+    final mediumChipCount = tester.widgetList<FilterChip>(find.byType(FilterChip)).length;
+    expect(mediumChipCount, greaterThan(2));
+    expect(mediumChipCount, lessThan(6));
+    expect(sheetScrollable().position.maxScrollExtent, equals(0.0));
+
+    // 3. Very short screen: even 2 chips require scrolling -> clamps to minimum of 2 chips
+    tester.view.physicalSize = const Size(420, 500);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(FilterChip), findsNWidgets(2));
+    expect(sheetScrollable().position.maxScrollExtent, greaterThan(0.0));
+
+    // 4. Resize back to tall screen: grows back to max 6 chips without scrolling
+    tester.view.physicalSize = const Size(420, 1500);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(FilterChip), findsNWidgets(6));
+    expect(sheetScrollable().position.maxScrollExtent, equals(0.0));
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('Edit Note sheet shows Most Common Rule Violations and adapts count while preserving selected rules', (WidgetTester tester) async {
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final existingNote = IncidentNote(
+      id: 'edit-note-rules',
+      sku: 'RE-V5RC-26-4487',
+      teamNumber: '1114A',
+      matchId: 'Q 12',
+      ruleCodesJson: jsonEncode(['<SG1>', '<GG2>', '<S1>']),
+      severity: 'minor',
+      notes: 'Existing note',
+      refereeName: 'Ref A',
+      deviceId: 'd1',
+      createdAt: now,
+      updatedAt: now,
+      editHistoryJson: '[]',
+      photoIdsJson: '[]',
+      forJudges: false,
+      isDeleted: false,
+      version: 1,
+      isSynced: false,
+    );
+
+    // Tall screen: 3 selected + 3 unselected = 6 chips
+    tester.view.physicalSize = const Size(800, 1400);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(testDb),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: AddIncidentSheet(existingNote: existingNote),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit Note'), findsOneWidget);
+    expect(find.text('Most Common Rule Violations'), findsOneWidget);
+    expect(find.text('Rule Violations'), findsNothing);
+    expect(find.byType(FilterChip), findsNWidgets(6));
+
+    // Short screen: reduces unselected chips to 0, but preserves all 3 existing selected rules
+    tester.view.physicalSize = const Size(800, 500);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(FilterChip), findsNWidgets(3));
+    expect(find.widgetWithText(FilterChip, '<SG1> Starting a Match'), findsOneWidget);
+    expect(find.widgetWithText(FilterChip, "<GG2> A Team's Robot should attend every Match"), findsOneWidget);
+    expect(find.widgetWithText(FilterChip, '<S1> Be safe out there'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));

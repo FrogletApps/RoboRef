@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -481,6 +483,109 @@ class _EditablePhotoItem {
   });
 }
 
+const int kMaxMostCommonRuleViolations = 6;
+const int kMinMostCommonRuleViolations = 2;
+
+/// Computes the rendered height of a [Wrap] containing the first [count]
+/// rule chips given their laid-out [chipSizes] and available [maxWidth].
+@visibleForTesting
+double computeRuleChipsWrapHeight(
+  List<Size> chipSizes,
+  int count, {
+  required double maxWidth,
+  double spacing = 6.0,
+  double runSpacing = 6.0,
+}) {
+  final limit = count.clamp(0, chipSizes.length);
+  if (limit <= 0) return 0.0;
+
+  double totalHeight = 0.0;
+  double currentRunWidth = 0.0;
+  double currentRunHeight = 0.0;
+  int itemsInRun = 0;
+  int runCount = 0;
+
+  for (int i = 0; i < limit; i++) {
+    final size = chipSizes[i];
+    final nextWidth = itemsInRun == 0 ? size.width : currentRunWidth + spacing + size.width;
+    if (itemsInRun > 0 && nextWidth > maxWidth) {
+      if (runCount > 0) {
+        totalHeight += runSpacing;
+      }
+      totalHeight += currentRunHeight;
+      runCount++;
+      currentRunWidth = size.width;
+      currentRunHeight = size.height;
+      itemsInRun = 1;
+    } else {
+      currentRunWidth = nextWidth;
+      if (size.height > currentRunHeight) {
+        currentRunHeight = size.height;
+      }
+      itemsInRun++;
+    }
+  }
+
+  if (itemsInRun > 0) {
+    if (runCount > 0) {
+      totalHeight += runSpacing;
+    }
+    totalHeight += currentRunHeight;
+  }
+
+  return totalHeight;
+}
+
+/// Computes the maximum number of rule chips (between [minCount] and [maxCount])
+/// that fit within [availableWrapHeight] without causing the sheet to scroll.
+@visibleForTesting
+int computeOptimalRuleChipCount({
+  required List<Size> chipSizes,
+  required double maxWidth,
+  required double availableWrapHeight,
+  required int minCount,
+  required int maxCount,
+  double spacing = 6.0,
+  double runSpacing = 6.0,
+}) {
+  if (chipSizes.isEmpty) return 0;
+  final effectiveMax = maxCount.clamp(0, chipSizes.length);
+  final effectiveMin = minCount.clamp(0, effectiveMax);
+  if (effectiveMax <= effectiveMin) return effectiveMin;
+
+  for (int count = effectiveMax; count >= effectiveMin; count--) {
+    final wrapHeight = computeRuleChipsWrapHeight(
+      chipSizes,
+      count,
+      maxWidth: maxWidth,
+      spacing: spacing,
+      runSpacing: runSpacing,
+    );
+    if (wrapHeight <= availableWrapHeight) {
+      return count;
+    }
+  }
+  return effectiveMin;
+}
+
+class _RuleChipMeasurementRequest {
+  final List<({RuleModel rule, bool isSelected})> allCandidateChips;
+  final List<({RuleModel rule, bool isSelected})> displayedChips;
+  final double availableContentWidth;
+  final double availableContentHeight;
+  final int minCount;
+  final int maxCount;
+
+  const _RuleChipMeasurementRequest({
+    required this.allCandidateChips,
+    required this.displayedChips,
+    required this.availableContentWidth,
+    required this.availableContentHeight,
+    required this.minCount,
+    required this.maxCount,
+  });
+}
+
 class AddIncidentSheet extends ConsumerStatefulWidget {
   final String? initialMatch;
   final String? initialTeam;
@@ -511,6 +616,18 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
   String? _photoError;
   String? _teamError;
   int _teamFieldVersion = 0;
+
+  final GlobalKey _topSectionKey = GlobalKey();
+  final GlobalKey _chipsWrapKey = GlobalKey();
+  final GlobalKey _bottomSectionKey = GlobalKey();
+  final Map<String, Size> _measuredChipSizes = {};
+  double? _chipSizeCacheWidth;
+  double? _chipSizeCacheTextScale;
+  VisualDensity? _chipSizeCacheVisualDensity;
+  MaterialTapTargetSize? _chipSizeCacheTapTargetSize;
+  int? _resolvedChipCount;
+  bool _measurementScheduled = false;
+  _RuleChipMeasurementRequest? _pendingMeasurement;
 
   @override
   void initState() {
@@ -765,6 +882,78 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
     super.dispose();
   }
 
+  String _chipCacheKey(RuleModel rule, bool isSelected) {
+    final label = rule.title.isNotEmpty ? '${rule.code} ${rule.title}' : rule.code;
+    return '${isSelected ? '1' : '0'}|$label';
+  }
+
+  void _scheduleChipCountMeasurement(_RuleChipMeasurementRequest request) {
+    _pendingMeasurement = request;
+    if (_measurementScheduled) return;
+    _measurementScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _measurementScheduled = false;
+      final currentRequest = _pendingMeasurement;
+      _pendingMeasurement = null;
+      if (!mounted || currentRequest == null) return;
+      if (!currentRequest.availableContentHeight.isFinite ||
+          currentRequest.maxCount <= currentRequest.minCount) {
+        return;
+      }
+
+      final topBox = _topSectionKey.currentContext?.findRenderObject() as RenderBox?;
+      final bottomBox = _bottomSectionKey.currentContext?.findRenderObject() as RenderBox?;
+      final wrapRender = _chipsWrapKey.currentContext?.findRenderObject();
+      if (topBox == null || !topBox.hasSize || bottomBox == null || !bottomBox.hasSize) {
+        return;
+      }
+      if (wrapRender is! RenderWrap || !wrapRender.hasSize) {
+        return;
+      }
+
+      // Record exact rendered sizes of all currently displayed chips.
+      RenderBox? child = wrapRender.firstChild;
+      int idx = 0;
+      while (child != null && idx < currentRequest.displayedChips.length) {
+        if (child.hasSize) {
+          final item = currentRequest.displayedChips[idx];
+          _measuredChipSizes[_chipCacheKey(item.rule, item.isSelected)] = child.size;
+        }
+        child = wrapRender.childAfter(child);
+        idx++;
+      }
+
+      // Compute exact Wrap height for each candidate count using measured chip sizes.
+      final List<Size> candidateSizes = [];
+      for (final item in currentRequest.allCandidateChips) {
+        final size = _measuredChipSizes[_chipCacheKey(item.rule, item.isSelected)];
+        if (size == null) return;
+        candidateSizes.add(size);
+      }
+
+      final availableWrapHeight =
+          currentRequest.availableContentHeight - topBox.size.height - bottomBox.size.height;
+
+      final optimalCount = computeOptimalRuleChipCount(
+        chipSizes: candidateSizes,
+        maxWidth: currentRequest.availableContentWidth,
+        availableWrapHeight: availableWrapHeight,
+        minCount: currentRequest.minCount,
+        maxCount: currentRequest.maxCount,
+        spacing: 6.0,
+        runSpacing: 6.0,
+      );
+
+      if (optimalCount != currentRequest.displayedChips.length) {
+        setState(() {
+          _resolvedChipCount = optimalCount;
+        });
+      } else {
+        _resolvedChipCount = optimalCount;
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final registeredTeams = ref.watch(activeTournamentTeamsProvider).value ?? [];
@@ -845,17 +1034,20 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
           }
         }
 
-        // Unselected chips to show: maximum of 6 unselected chips, decreasing as selected chips increase
-        final int unselectedCount = (6 - selectedRuleModels.length).clamp(0, 6);
+        // Candidate unselected chips: up to (kMaxMostCommonRuleViolations - selected.length),
+        // dynamically reduced to fit the screen without scrolling (minimum kMinMostCommonRuleViolations).
+        final int maxUnselectedCount =
+            (kMaxMostCommonRuleViolations - selectedRuleModels.length)
+                .clamp(0, kMaxMostCommonRuleViolations);
         final List<RuleModel> unselectedRuleModels = allRankedRules
             .where((r) => !_selectedRules.contains(r.code) &&
                           !_selectedRules.contains(r.cleanCode) &&
                           !_selectedRules.contains(r.formattedCode))
-            .take(unselectedCount)
+            .take(maxUnselectedCount)
             .toList();
 
-        // Combined visible chips (selected ones first with no limit, followed by unselected ones)
-        final visibleRuleChips = [
+        // All candidate chips in priority order (all selected rules first, then most common unselected)
+        final allCandidateChips = [
           ...selectedRuleModels.map((r) => (rule: r, isSelected: true)),
           ...unselectedRuleModels.map((r) => (rule: r, isSelected: false)),
         ];
@@ -885,27 +1077,90 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
           }
         }
 
-        return Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(context).viewInsets.bottom + 16,
-            top: 16,
-            left: 16,
-            right: 16,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SheetDragHandle(color: Colors.grey.shade300),
-                const SizedBox(height: 12),
-                Text(
-                  widget.existingNote != null
-                      ? context.l10n.incidentsEditNoteTitle
-                      : context.l10n.incidentsNewNoteTitle,
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        final scaledChipFontSize = MediaQuery.textScalerOf(context).scale(12.0);
+        final theme = Theme.of(context);
+        final visualDensity = theme.visualDensity;
+        final tapTargetSize = theme.materialTapTargetSize;
+
+        return LayoutBuilder(
+          builder: (context, outerConstraints) {
+            final availableContentWidth =
+                (outerConstraints.maxWidth - 32.0).clamp(0.0, double.infinity);
+            final availableContentHeight = outerConstraints.maxHeight.isFinite
+                ? (outerConstraints.maxHeight - 32.0).clamp(0.0, double.infinity)
+                : double.infinity;
+
+            final cacheInvalid = _chipSizeCacheWidth == null ||
+                (_chipSizeCacheWidth! - availableContentWidth).abs() > 0.1 ||
+                _chipSizeCacheTextScale == null ||
+                (_chipSizeCacheTextScale! - scaledChipFontSize).abs() > 0.01 ||
+                _chipSizeCacheVisualDensity != visualDensity ||
+                _chipSizeCacheTapTargetSize != tapTargetSize;
+            if (cacheInvalid) {
+              _measuredChipSizes.clear();
+              _chipSizeCacheWidth = availableContentWidth;
+              _chipSizeCacheTextScale = scaledChipFontSize;
+              _chipSizeCacheVisualDensity = visualDensity;
+              _chipSizeCacheTapTargetSize = tapTargetSize;
+            }
+
+            final int maxCount = allCandidateChips.length;
+            final int minCount = math
+                .max(kMinMostCommonRuleViolations, selectedRuleModels.length)
+                .clamp(0, maxCount);
+
+            final int displayCount;
+            if (!availableContentHeight.isFinite || maxCount <= minCount) {
+              displayCount = maxCount;
+            } else {
+              final currentCount = (_resolvedChipCount ?? maxCount).clamp(minCount, maxCount);
+              final hasUncachedHiddenChip = allCandidateChips.skip(currentCount).any(
+                    (item) => !_measuredChipSizes.containsKey(_chipCacheKey(item.rule, item.isSelected)),
+                  );
+              displayCount = hasUncachedHiddenChip ? maxCount : currentCount;
+            }
+
+            final visibleRuleChips = allCandidateChips.take(displayCount).toList();
+
+            if (availableContentHeight.isFinite && maxCount > minCount) {
+              _scheduleChipCountMeasurement(
+                _RuleChipMeasurementRequest(
+                  allCandidateChips: allCandidateChips,
+                  displayedChips: visibleRuleChips,
+                  availableContentWidth: availableContentWidth,
+                  availableContentHeight: availableContentHeight,
+                  minCount: minCount,
+                  maxCount: maxCount,
                 ),
-                const SizedBox(height: 16),
+              );
+            }
+
+            return Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+                top: 16,
+                left: 16,
+                right: 16,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Column(
+                      key: _topSectionKey,
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SheetDragHandle(color: Colors.grey.shade300),
+                        const SizedBox(height: 12),
+                        Text(
+                          widget.existingNote != null
+                              ? context.l10n.incidentsEditNoteTitle
+                              : context.l10n.incidentsNewNoteTitle,
+                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 16),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -1088,10 +1343,13 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
                 const SizedBox(height: 16),
                 Text(context.l10n.incidentsRuleViolationsLabel, style: const TextStyle(fontWeight: FontWeight.w600)),
                 const SizedBox(height: 8),
+                      ],
+                    ),
 
-                // Consistent Rule Chips (all selected rules with no limit + up to (6 - selected.length) unselected candidate rules)
-                if (visibleRuleChips.isNotEmpty) ...[
+                // Most Common Rule Violation Chips (all selected rules + up to max 6 total, reduced to fit without scrolling, min 2)
+                if (visibleRuleChips.isNotEmpty)
                   Wrap(
+                    key: _chipsWrapKey,
                     spacing: 6,
                     runSpacing: 6,
                     children: visibleRuleChips.map((item) {
@@ -1122,8 +1380,13 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
                       );
                     }).toList(),
                   ),
-                  const SizedBox(height: 10),
-                ],
+
+                Column(
+                  key: _bottomSectionKey,
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (visibleRuleChips.isNotEmpty) const SizedBox(height: 10),
 
                 // "Show More Rules" button positioned below the most commonly selected rules
                 SizedBox(
@@ -1527,11 +1790,15 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
                   ),
                 ),
                     ),
+                      ],
+                    ),
                   ],
                 ),
-              ],
-            ),
-          ),
+                  ],
+                ),
+              ),
+            );
+          },
         );
   }
 }

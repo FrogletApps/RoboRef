@@ -1,5 +1,10 @@
 # Change Log
 
+## 2026.12.13+352
+
+- **New/Edit Note Rules List**: Dynamically show between 2 and 6 rule chips based on available screen space to avoid scrolling.
+- **Label changed**: Renamed "Rule Violations" to "Most Common Rule Violations" in New/Edit Note
+
 ## 2026.12.12+350
 
 - **Notes for Judges**: Added a "For Judges" toggle on incident notes with a badge on note cards and a filter on the Notes tab.

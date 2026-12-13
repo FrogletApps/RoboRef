@@ -1235,9 +1235,9 @@
   "@incidentsNoteTypeLabel": {
     "description": "Section label for selecting the incident severity/type"
   },
-  "incidentsRuleViolationsLabel": "Rule Violations",
+  "incidentsRuleViolationsLabel": "Most Common Rule Violations",
   "@incidentsRuleViolationsLabel": {
-    "description": "Section label for selecting violated rules"
+    "description": "Section label for selecting the most common violated rules"
   },
   "incidentsShowMoreRules": "Show More Rules",
   "@incidentsShowMoreRules": {

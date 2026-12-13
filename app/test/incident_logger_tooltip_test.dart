@@ -69,6 +69,13 @@ void main() {
   });
 
   testWidgets('IncidentLoggerScreen can edit a saved note with pre-filled values and overwrite it on save', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
     SharedPreferences.setMockInitialValues({
       'current_sku': 'RE-V5RC-26-4487',
       'referee_name': 'Head Referee Jane',

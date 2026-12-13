@@ -854,7 +854,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get incidentsNoteTypeLabel => 'Note Type';
 
   @override
-  String get incidentsRuleViolationsLabel => 'Rule Violations';
+  String get incidentsRuleViolationsLabel => 'Most Common Rule Violations';
 
   @override
   String get incidentsShowMoreRules => 'Show More Rules';
