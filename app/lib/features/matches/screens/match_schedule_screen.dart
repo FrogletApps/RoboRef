@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:math' as math;
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -796,66 +798,60 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
             color: allianceColor.withValues(alpha: 0.3),
           ),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: _MatchTeamCardLayout(
+          textDirection: Directionality.of(context),
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                ExcludeSemantics(
-                  child: _buildTeamPill(teamNumber, allianceColor),
-                ),
-              FilledButton.tonalIcon(
-                key: ValueKey('add_note_$teamNumber'),
-                onPressed: () {
-                  Navigator.pop(sheetContext);
-                  showModalBottomSheet(
-                    context: context,
-                    isScrollControlled: true,
-                    useSafeArea: true,
-                    shape: const RoundedRectangleBorder(
-                      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-                    ),
-                    builder: (c) => AddIncidentSheet(
-                      initialMatch: displayMatchName,
-                      initialTeam: teamNumber,
-                    ),
-                  );
-                },
-                icon: const Icon(Symbols.note_stack_add, size: 16),
-                label: Text(context.l10n.commonAddNote),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(48, 48),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          if (teamNotes.isEmpty)
-            Text(
-              context.l10n.matchScheduleNoNotesLogged,
-              style: TextStyle(
-                fontSize: 12,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            )
-          else
-            Wrap(
-              spacing: 6,
-              runSpacing: 4,
-              children: violationEntries
-                  .map((entry) => _buildViolationPill(
-                        context: context,
-                        ruleset: ruleset,
-                        severity: entry.key.severity,
-                        ruleCode: entry.key.ruleCode,
-                        count: entry.value,
-                      ))
-                  .toList(),
+            ExcludeSemantics(
+              child: _buildTeamPill(teamNumber, allianceColor),
             ),
-        ],
+            FilledButton.tonalIcon(
+              key: ValueKey('add_note_$teamNumber'),
+              onPressed: () {
+                Navigator.pop(sheetContext);
+                showModalBottomSheet(
+                  context: context,
+                  isScrollControlled: true,
+                  useSafeArea: true,
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+                  ),
+                  builder: (c) => AddIncidentSheet(
+                    initialMatch: displayMatchName,
+                    initialTeam: teamNumber,
+                  ),
+                );
+              },
+              icon: const Icon(Symbols.note_stack_add, size: 16),
+              label: Text(context.l10n.commonAddNote),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+              ),
+            ),
+            if (teamNotes.isEmpty)
+              Text(
+                context.l10n.matchScheduleNoNotesLogged,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              )
+            else
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: violationEntries
+                    .map((entry) => _buildViolationPill(
+                          context: context,
+                          ruleset: ruleset,
+                          severity: entry.key.severity,
+                          ruleCode: entry.key.ruleCode,
+                          count: entry.value,
+                        ))
+                    .toList(),
+              ),
+          ],
         ),
       ),
     );
@@ -934,5 +930,262 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
         ),
       ),
     );
+  }
+}
+
+class _MatchTeamCardParentData extends ContainerBoxParentData<RenderBox> {}
+
+/// Lays out a match team details card with `[teamPill, addNoteButton, content]`.
+///
+/// When `teamPill` and `content` both fit on a single row beside `addNoteButton`,
+/// `addNoteButton` is centered vertically in the card. When `content` needs more
+/// width (for example, multiple violation pills), `addNoteButton` moves up beside
+/// `teamPill` so `content` can wrap across the full card width underneath it.
+class _MatchTeamCardLayout extends MultiChildRenderObjectWidget {
+  final TextDirection textDirection;
+
+  const _MatchTeamCardLayout({
+    required this.textDirection,
+    required super.children,
+  }) : assert(children.length == 3);
+
+  @override
+  RenderObject createRenderObject(BuildContext context) {
+    return _RenderMatchTeamCardLayout(
+      textDirection: textDirection,
+    );
+  }
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    covariant _RenderMatchTeamCardLayout renderObject,
+  ) {
+    renderObject.textDirection = textDirection;
+  }
+}
+
+class _RenderMatchTeamCardLayout extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _MatchTeamCardParentData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _MatchTeamCardParentData> {
+  static const double _horizontalSpacing = 12.0;
+  static const double _verticalSpacing = 8.0;
+
+  TextDirection _textDirection;
+
+  _RenderMatchTeamCardLayout({
+    required TextDirection textDirection,
+  }) : _textDirection = textDirection;
+
+  TextDirection get textDirection => _textDirection;
+  set textDirection(TextDirection value) {
+    if (_textDirection == value) return;
+    _textDirection = value;
+    markNeedsLayout();
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _MatchTeamCardParentData) {
+      child.parentData = _MatchTeamCardParentData();
+    }
+  }
+
+  (RenderBox teamPill, RenderBox addNoteButton, RenderBox content) _children() {
+    final teamPill = firstChild!;
+    final addNoteButton = childAfter(teamPill)!;
+    final content = childAfter(addNoteButton)!;
+    assert(childAfter(content) == null);
+    return (teamPill, addNoteButton, content);
+  }
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) {
+    final (teamPill, addNoteButton, content) = _children();
+    final hasBoundedWidth = constraints.hasBoundedWidth;
+    final maxWidth = constraints.maxWidth;
+
+    final addNoteSize = addNoteButton.getDryLayout(BoxConstraints(maxWidth: maxWidth));
+    final teamPillSize = teamPill.getDryLayout(BoxConstraints(maxWidth: maxWidth));
+
+    final sideWidth = hasBoundedWidth
+        ? math.max(0.0, maxWidth - addNoteSize.width - _horizontalSpacing)
+        : double.infinity;
+    final singleLineContentSize = content.getDryLayout(const BoxConstraints());
+    final fitsBesideButton =
+        sideWidth > 0 &&
+        teamPillSize.width <= sideWidth &&
+        singleLineContentSize.width <= sideWidth;
+
+    if (fitsBesideButton) {
+      final contentSize = content.getDryLayout(BoxConstraints(maxWidth: sideWidth));
+      final leftHeight = teamPillSize.height + _verticalSpacing + contentSize.height;
+      final totalHeight = math.max(leftHeight, addNoteSize.height);
+      final width = hasBoundedWidth
+          ? maxWidth
+          : math.max(teamPillSize.width, contentSize.width) +
+              _horizontalSpacing +
+              addNoteSize.width;
+      return constraints.constrain(Size(width, totalHeight));
+    }
+
+    final contentSize = content.getDryLayout(BoxConstraints(maxWidth: maxWidth));
+    final width = hasBoundedWidth
+        ? maxWidth
+        : math.max(
+            teamPillSize.width + _horizontalSpacing + addNoteSize.width,
+            contentSize.width,
+          );
+    if (teamPillSize.width + _horizontalSpacing + addNoteSize.width <= width) {
+      final topRowHeight = math.max(teamPillSize.height, addNoteSize.height);
+      final totalHeight = topRowHeight + _verticalSpacing + contentSize.height;
+      return constraints.constrain(Size(width, totalHeight));
+    }
+
+    final totalHeight =
+        teamPillSize.height +
+        _verticalSpacing +
+        addNoteSize.height +
+        _verticalSpacing +
+        contentSize.height;
+    return constraints.constrain(Size(width, totalHeight));
+  }
+
+  @override
+  void performLayout() {
+    final (teamPill, addNoteButton, content) = _children();
+    final hasBoundedWidth = constraints.hasBoundedWidth;
+    final maxWidth = constraints.maxWidth;
+
+    addNoteButton.layout(BoxConstraints(maxWidth: maxWidth), parentUsesSize: true);
+    teamPill.layout(BoxConstraints(maxWidth: maxWidth), parentUsesSize: true);
+    final addNoteSize = addNoteButton.size;
+    final teamPillSize = teamPill.size;
+
+    final sideWidth = hasBoundedWidth
+        ? math.max(0.0, maxWidth - addNoteSize.width - _horizontalSpacing)
+        : double.infinity;
+    final singleLineContentSize = content.getDryLayout(const BoxConstraints());
+    final fitsBesideButton =
+        sideWidth > 0 &&
+        teamPillSize.width <= sideWidth &&
+        singleLineContentSize.width <= sideWidth;
+
+    final isRtl = _textDirection == TextDirection.rtl;
+    final teamPillParentData = teamPill.parentData! as _MatchTeamCardParentData;
+    final addNoteParentData = addNoteButton.parentData! as _MatchTeamCardParentData;
+    final contentParentData = content.parentData! as _MatchTeamCardParentData;
+
+    if (fitsBesideButton) {
+      content.layout(BoxConstraints(maxWidth: sideWidth), parentUsesSize: true);
+      final contentSize = content.size;
+      final leftHeight = teamPillSize.height + _verticalSpacing + contentSize.height;
+      final totalHeight = math.max(leftHeight, addNoteSize.height);
+      final width = hasBoundedWidth
+          ? maxWidth
+          : math.max(teamPillSize.width, contentSize.width) +
+              _horizontalSpacing +
+              addNoteSize.width;
+      size = constraints.constrain(Size(width, totalHeight));
+
+      final leftStartY = (size.height - leftHeight) / 2.0;
+      final teamPillY = leftStartY;
+      final contentY = leftStartY + teamPillSize.height + _verticalSpacing;
+      final addNoteY = (size.height - addNoteSize.height) / 2.0;
+
+      final teamPillX = isRtl ? size.width - teamPillSize.width : 0.0;
+      final contentX = isRtl ? size.width - contentSize.width : 0.0;
+      final addNoteX = isRtl ? 0.0 : size.width - addNoteSize.width;
+
+      teamPillParentData.offset = Offset(teamPillX, teamPillY);
+      addNoteParentData.offset = Offset(addNoteX, addNoteY);
+      contentParentData.offset = Offset(contentX, contentY);
+      return;
+    }
+
+    content.layout(BoxConstraints(maxWidth: maxWidth), parentUsesSize: true);
+    final contentSize = content.size;
+    final width = hasBoundedWidth
+        ? maxWidth
+        : math.max(
+            teamPillSize.width + _horizontalSpacing + addNoteSize.width,
+            contentSize.width,
+          );
+
+    if (teamPillSize.width + _horizontalSpacing + addNoteSize.width <= width) {
+      final topRowHeight = math.max(teamPillSize.height, addNoteSize.height);
+      final totalHeight = topRowHeight + _verticalSpacing + contentSize.height;
+      size = constraints.constrain(Size(width, totalHeight));
+
+      final teamPillY = (topRowHeight - teamPillSize.height) / 2.0;
+      final addNoteY = (topRowHeight - addNoteSize.height) / 2.0;
+      final contentY = topRowHeight + _verticalSpacing;
+
+      final teamPillX = isRtl ? size.width - teamPillSize.width : 0.0;
+      final addNoteX = isRtl ? 0.0 : size.width - addNoteSize.width;
+      final contentX = isRtl ? size.width - contentSize.width : 0.0;
+
+      teamPillParentData.offset = Offset(teamPillX, teamPillY);
+      addNoteParentData.offset = Offset(addNoteX, addNoteY);
+      contentParentData.offset = Offset(contentX, contentY);
+      return;
+    }
+
+    final addNoteY = teamPillSize.height + _verticalSpacing;
+    final contentY = addNoteY + addNoteSize.height + _verticalSpacing;
+    final totalHeight = contentY + contentSize.height;
+    size = constraints.constrain(Size(width, totalHeight));
+
+    final teamPillX = isRtl ? size.width - teamPillSize.width : 0.0;
+    final addNoteX = isRtl ? size.width - addNoteSize.width : 0.0;
+    final contentX = isRtl ? size.width - contentSize.width : 0.0;
+
+    teamPillParentData.offset = Offset(teamPillX, 0.0);
+    addNoteParentData.offset = Offset(addNoteX, addNoteY);
+    contentParentData.offset = Offset(contentX, contentY);
+  }
+
+  @override
+  double computeMinIntrinsicWidth(double height) {
+    final (teamPill, addNoteButton, content) = _children();
+    return math.max(
+      teamPill.getMinIntrinsicWidth(double.infinity),
+      math.max(
+        addNoteButton.getMinIntrinsicWidth(double.infinity),
+        content.getMinIntrinsicWidth(double.infinity),
+      ),
+    );
+  }
+
+  @override
+  double computeMaxIntrinsicWidth(double height) {
+    final (teamPill, addNoteButton, content) = _children();
+    return math.max(
+          teamPill.getMaxIntrinsicWidth(double.infinity),
+          content.getMaxIntrinsicWidth(double.infinity),
+        ) +
+        _horizontalSpacing +
+        addNoteButton.getMaxIntrinsicWidth(double.infinity);
+  }
+
+  @override
+  double computeMinIntrinsicHeight(double width) {
+    return getDryLayout(BoxConstraints(maxWidth: width)).height;
+  }
+
+  @override
+  double computeMaxIntrinsicHeight(double width) {
+    return getDryLayout(BoxConstraints(maxWidth: width)).height;
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    defaultPaint(context, offset);
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
+    return defaultHitTestChildren(result, position: position);
   }
 }

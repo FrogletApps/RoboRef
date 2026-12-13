@@ -444,5 +444,181 @@ void main() {
         },
       );
     }
+
+    testWidgets(
+      'MatchScheduleScreen match sheet centers Add Note vertically when there is space and moves it up when pills wrap underneath',
+      (tester) async {
+        tester.view.physicalSize = const Size(412, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        // 1 note for 2056A (fits beside Add Note button on one line)
+        await testDb.into(testDb.incidentNotes).insert(
+          IncidentNotesCompanion(
+            id: const Value('n_2056_1'),
+            sku: const Value('RE-V5RC-26-4487'),
+            teamNumber: const Value('2056A'),
+            matchId: const Value('Q 12'),
+            severity: const Value('minor'),
+            notes: const Value('Single minor'),
+            refereeName: const Value('Head Referee Jane'),
+            deviceId: const Value('d1'),
+            ruleCodesJson: Value(jsonEncode(['<SG1>'])),
+            createdAt: Value(nowMs),
+            updatedAt: Value(nowMs),
+          ),
+        );
+
+        // 4 distinct notes for 1114A (does not fit beside Add Note button -> wraps underneath)
+        final multiNotes = [
+          ('n_1114_1', 'major', ['<SG1>']),
+          ('n_1114_2', 'minor', ['<GG2>']),
+          ('n_1114_3', 'disabled', ['<S1>']),
+          ('n_1114_4', 'minor', ['<G4>']),
+        ];
+        for (final (id, severity, rules) in multiNotes) {
+          await testDb.into(testDb.incidentNotes).insert(
+            IncidentNotesCompanion(
+              id: Value(id),
+              sku: const Value('RE-V5RC-26-4487'),
+              teamNumber: const Value('1114A'),
+              matchId: const Value('Q 12'),
+              severity: Value(severity),
+              notes: Value('Note $id'),
+              refereeName: const Value('Head Referee Jane'),
+              deviceId: const Value('d1'),
+              ruleCodesJson: Value(jsonEncode(rules)),
+              createdAt: Value(nowMs),
+              updatedAt: Value(nowMs),
+            ),
+          );
+        }
+
+        final semanticsHandle = tester.ensureSemantics();
+        try {
+          await tester.pumpWidget(
+            buildTestableScreen(child: const MatchScheduleScreen()),
+          );
+          await tester.pumpAndSettle();
+
+          await tester.tap(find.text('Q 12'));
+          await tester.pumpAndSettle();
+
+          expect(find.text('Qualification 12'), findsOneWidget);
+
+          // Case 1: Team with no notes logged (148A) -> Add Note centered vertically
+          final card148 = find.descendant(
+            of: find.byKey(const ValueKey('match_team_148A')),
+            matching: find.byType(DecoratedBox),
+          ).first;
+          final addNote148 = find.byKey(const ValueKey('add_note_148A'));
+          final noNotes148 = find.descendant(
+            of: find.byKey(const ValueKey('match_team_148A')),
+            matching: find.text('No notes logged'),
+          );
+          final card148Rect = tester.getRect(card148);
+          final addNote148Rect = tester.getRect(addNote148);
+          final noNotes148Rect = tester.getRect(noNotes148);
+
+          expect(addNote148Rect.width, greaterThanOrEqualTo(48.0));
+          expect(addNote148Rect.height, greaterThanOrEqualTo(48.0));
+          expect(
+            (card148Rect.center.dy - addNote148Rect.center.dy).abs(),
+            lessThanOrEqualTo(1.0),
+            reason: 'Add Note button for 148A should be centered vertically when no notes are logged',
+          );
+          expect(
+            noNotes148Rect.right,
+            lessThanOrEqualTo(addNote148Rect.left),
+            reason: '"No notes logged" should sit to the left of the centered Add Note button',
+          );
+
+          // Case 2: Team with 1 violation pill (2056A) -> fits beside Add Note, centered vertically
+          final card2056 = find.descendant(
+            of: find.byKey(const ValueKey('match_team_2056A')),
+            matching: find.byType(DecoratedBox),
+          ).first;
+          final addNote2056 = find.byKey(const ValueKey('add_note_2056A'));
+          final pill2056 = find.descendant(
+            of: find.byKey(const ValueKey('match_team_2056A')),
+            matching: find.text('Minor <SG1> ×1'),
+          );
+          final card2056Rect = tester.getRect(card2056);
+          final addNote2056Rect = tester.getRect(addNote2056);
+          final pill2056Rect = tester.getRect(pill2056);
+
+          expect(addNote2056Rect.width, greaterThanOrEqualTo(48.0));
+          expect(addNote2056Rect.height, greaterThanOrEqualTo(48.0));
+          expect(
+            (card2056Rect.center.dy - addNote2056Rect.center.dy).abs(),
+            lessThanOrEqualTo(1.0),
+            reason: 'Add Note button for 2056A should be centered vertically when 1 pill fits beside it',
+          );
+          expect(
+            pill2056Rect.right,
+            lessThanOrEqualTo(addNote2056Rect.left),
+            reason: 'Single violation pill should sit to the left of the centered Add Note button',
+          );
+
+          // Case 3: Team with many violation pills (1114A) -> Add Note moves up, pills go underneath
+          final card1114 = find.descendant(
+            of: find.byKey(const ValueKey('match_team_1114A')),
+            matching: find.byType(DecoratedBox),
+          ).first;
+          final addNote1114 = find.byKey(const ValueKey('add_note_1114A'));
+          final card1114Rect = tester.getRect(card1114);
+          final addNote1114Rect = tester.getRect(addNote1114);
+
+          expect(addNote1114Rect.width, greaterThanOrEqualTo(48.0));
+          expect(addNote1114Rect.height, greaterThanOrEqualTo(48.0));
+          expect(
+            (addNote1114Rect.top - (card1114Rect.top + 12.0)).abs(),
+            lessThanOrEqualTo(1.0),
+            reason: 'Add Note button for 1114A should move up to the top row when pills overflow',
+          );
+          expect(
+            addNote1114Rect.center.dy,
+            lessThan(card1114Rect.center.dy),
+            reason: 'Add Note button for 1114A should be above the vertical center of the card',
+          );
+
+          final pillLabels1114 = [
+            'Major <SG1> ×1',
+            'Disabled <S1> ×1',
+            'Minor <G4> ×1',
+            'Minor <GG2> ×1',
+          ];
+          double maxPillRight = 0;
+          for (final label in pillLabels1114) {
+            final pillFinder = find.descendant(
+              of: find.byKey(const ValueKey('match_team_1114A')),
+              matching: find.text(label),
+            );
+            expect(pillFinder, findsOneWidget);
+            final pillRect = tester.getRect(pillFinder);
+            expect(
+              pillRect.top,
+              greaterThanOrEqualTo(addNote1114Rect.bottom),
+              reason: 'Pill "$label" should be placed underneath the Add Note button',
+            );
+            if (pillRect.right > maxPillRight) {
+              maxPillRight = pillRect.right;
+            }
+          }
+          expect(
+            maxPillRight,
+            greaterThan(addNote1114Rect.left),
+            reason: 'Violation pills underneath should use the full width beneath the Add Note button',
+          );
+
+          await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        } finally {
+          semanticsHandle.dispose();
+        }
+      },
+    );
   });
 }
