@@ -154,7 +154,10 @@ class _ChangeLogScreenState extends State<ChangeLogScreen> {
                     children: [
                       const CircularProgressIndicator(),
                       const SizedBox(height: 16),
-                      Text(context.l10n.changelogLoading, style: const TextStyle(color: Colors.grey)),
+                      Text(
+                        context.l10n.changelogLoading,
+                        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                      ),
                     ],
                   ),
                 ),
@@ -185,7 +188,10 @@ class _ChangeLogScreenState extends State<ChangeLogScreen> {
                           Text(
                             '${snapshot.error}',
                             textAlign: TextAlign.center,
-                            style: const TextStyle(fontSize: 13, color: Colors.grey),
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            ),
                           ),
                           const SizedBox(height: 16),
                           ElevatedButton.icon(
@@ -311,12 +317,19 @@ class _ChangeLogScreenState extends State<ChangeLogScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.search_off_rounded, size: 40, color: Colors.grey),
+              Icon(
+                Icons.search_off_rounded,
+                size: 40,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
               const SizedBox(height: 12),
               Text(
                 context.l10n.changelogNoEntriesMatching(_searchQuery),
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 14, color: Colors.grey),
+                style: TextStyle(
+                  fontSize: 14,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
               const SizedBox(height: 12),
               TextButton(

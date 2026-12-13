@@ -239,7 +239,11 @@ class _TeamListScreenState extends State<TeamListScreen> {
                                   child: Column(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
-                                      Icon(Symbols.groups, size: 64, color: Colors.grey.shade400),
+                                      Icon(
+                                        Symbols.groups,
+                                        size: 64,
+                                        color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                                      ),
                                       const SizedBox(height: 12),
                                       Text(
                                         _search.isEmpty

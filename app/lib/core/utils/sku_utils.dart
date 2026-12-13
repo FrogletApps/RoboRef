@@ -173,6 +173,22 @@ Color getSkuColor(String? sku) {
   return const Color(0xFF66BB6A); // Emerald
 }
 
+/// Get accessible foreground text color for SKU badges based on theme brightness.
+/// Ensures >= 4.5:1 WCAG AA contrast on tinted badge backgrounds in both Light and Dark modes.
+Color getSkuForegroundColor(String? sku, Brightness brightness) {
+  final isDark = brightness == Brightness.dark;
+  if (isVIQRC(sku)) {
+    return isDark ? const Color(0xFF90CAF9) : const Color(0xFF1565C0);
+  }
+  if (isVAIRC(sku)) {
+    return isDark ? const Color(0xFFCE93D8) : const Color(0xFF6A1B9A);
+  }
+  if (isV5(sku)) {
+    return isDark ? const Color(0xFFEF9A9A) : const Color(0xFFC62828);
+  }
+  return isDark ? const Color(0xFFA5D6A7) : const Color(0xFF2E7D32);
+}
+
 /// Get background badge tint for SKU
 Color getSkuBadgeBackground(String? sku, BuildContext context) {
   final color = getSkuColor(sku);

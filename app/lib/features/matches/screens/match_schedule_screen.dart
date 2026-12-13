@@ -325,13 +325,17 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
                                 child: Column(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    Icon(Symbols.format_list_numbered, size: 64, color: Colors.grey.shade400),
+                                    Icon(
+                                      Symbols.format_list_numbered,
+                                      size: 64,
+                                      color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                                    ),
                                     const SizedBox(height: 12),
                                     Text(
                                       matches.isEmpty
                                           ? context.l10n.matchScheduleEmpty
                                           : context.l10n.matchScheduleNoMatchesMatching(_searchQuery),
-                                      style: TextStyle(color: Colors.grey.shade600, fontSize: 16),
+                                      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 16),
                                     ),
                                     if (matches.isEmpty) ...[
                                       const SizedBox(height: 16),
@@ -379,6 +383,7 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
                       itemCount: filtered.length,
                       separatorBuilder: (ctx, i) => const SizedBox(height: 8),
                       itemBuilder: (context, index) {
+                        final isDark = Theme.of(context).brightness == Brightness.dark;
                         final match = filtered[index];
                         List<dynamic> redTeams = [];
                         List<dynamic> blueTeams = [];
@@ -432,7 +437,7 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
                                             style: TextStyle(
                                               fontWeight: FontWeight.bold,
                                               fontSize: 16,
-                                              color: isOldSchedule ? Colors.grey : null,
+                                              color: isOldSchedule ? Theme.of(context).colorScheme.onSurfaceVariant : null,
                                             ),
                                           ),
                                           if (redTeams.isNotEmpty || blueTeams.isNotEmpty) ...[
@@ -460,7 +465,11 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
                                               Row(
                                                 crossAxisAlignment: CrossAxisAlignment.start,
                                                 children: [
-                                                  _buildAllianceLabel(context.l10n.matchScheduleAllianceRed, Colors.red.shade700),
+                                                  _buildAllianceLabel(
+                                                    context.l10n.matchScheduleAllianceRed,
+                                                    Colors.red.shade700,
+                                                    textColor: isDark ? Colors.red.shade200 : Colors.red.shade800,
+                                                  ),
                                                   const SizedBox(width: 6),
                                                   Expanded(
                                                     child: Wrap(
@@ -479,7 +488,11 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
                                               Row(
                                                 crossAxisAlignment: CrossAxisAlignment.start,
                                                 children: [
-                                                  _buildAllianceLabel(context.l10n.matchScheduleAllianceBlue, Colors.blue.shade700),
+                                                  _buildAllianceLabel(
+                                                    context.l10n.matchScheduleAllianceBlue,
+                                                    Colors.blue.shade700,
+                                                    textColor: isDark ? Colors.blue.shade200 : Colors.blue.shade800,
+                                                  ),
                                                   const SizedBox(width: 6),
                                                   Expanded(
                                                     child: Wrap(
@@ -573,20 +586,25 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
     );
   }
 
-  Widget _buildAllianceLabel(String text, Color color, {double width = 44}) {
+  Widget _buildAllianceLabel(String text, Color color, {Color? textColor, double? width = 44}) {
     return Container(
       width: width,
-      padding: const EdgeInsets.symmetric(vertical: 3),
+      constraints: width != null ? BoxConstraints(minWidth: width) : null,
+      padding: EdgeInsets.symmetric(
+        horizontal: width == null ? 8 : 4,
+        vertical: 3,
+      ),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.1),
         border: Border.all(color: color.withValues(alpha: 0.3)),
         borderRadius: BorderRadius.circular(6),
       ),
       child: Center(
+        widthFactor: width == null ? 1.0 : null,
         child: Text(
           text,
           style: TextStyle(
-            color: color,
+            color: textColor ?? color,
             fontSize: 10,
             fontWeight: FontWeight.bold,
           ),
@@ -650,6 +668,7 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
               locale: Localizations.maybeLocaleOf(context),
             );
             final fullMatchName = localizeMatchName(context, matchName);
+            final isDark = Theme.of(context).brightness == Brightness.dark;
 
             return ConstrainedBox(
               constraints: BoxConstraints(
@@ -668,7 +687,7 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
-                        color: isOldSchedule ? Colors.grey : null,
+                        color: isOldSchedule ? Theme.of(context).colorScheme.onSurfaceVariant : null,
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -692,6 +711,12 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
                                     allianceColor: isSingleAlliance
                                         ? Theme.of(context).colorScheme.primary
                                         : Colors.red.shade700,
+                                    allianceLabel: isSingleAlliance
+                                        ? null
+                                        : context.l10n.matchScheduleAllianceRed,
+                                    allianceLabelTextColor: isSingleAlliance
+                                        ? null
+                                        : (isDark ? Colors.red.shade200 : Colors.red.shade800),
                                     allianceSemanticsLabel: isSingleAlliance
                                         ? context.l10n.matchScheduleTeamCardSemanticsSingle(teamStr)
                                         : context.l10n.matchScheduleTeamCardSemanticsRed(teamStr),
@@ -704,6 +729,8 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
                                     teamNumber: teamStr,
                                     displayMatchName: displayMatchName,
                                     allianceColor: Colors.blue.shade700,
+                                    allianceLabel: context.l10n.matchScheduleAllianceBlue,
+                                    allianceLabelTextColor: isDark ? Colors.blue.shade200 : Colors.blue.shade800,
                                     allianceSemanticsLabel:
                                         context.l10n.matchScheduleTeamCardSemanticsBlue(teamStr),
                                     allNotes: notes,
@@ -729,6 +756,8 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
     required String teamNumber,
     required String displayMatchName,
     required Color allianceColor,
+    String? allianceLabel,
+    Color? allianceLabelTextColor,
     required String allianceSemanticsLabel,
     required List<IncidentNote> allNotes,
     required GameRuleset ruleset,
@@ -802,9 +831,26 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                ExcludeSemantics(
-                  child: _buildTeamPill(teamNumber, allianceColor),
+                Flexible(
+                  child: ExcludeSemantics(
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        _buildTeamPill(teamNumber, allianceColor),
+                        if (allianceLabel != null)
+                          _buildAllianceLabel(
+                            allianceLabel,
+                            allianceColor,
+                            textColor: allianceLabelTextColor,
+                            width: null,
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
+                const SizedBox(width: 8),
               FilledButton.tonalIcon(
                 key: ValueKey('add_note_$teamNumber'),
                 onPressed: () {

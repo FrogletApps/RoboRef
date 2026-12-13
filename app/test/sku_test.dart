@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -108,6 +109,62 @@ void main() {
       expect(getSkuColor('RE-V5RC-24-8909'), equals(const Color(0xFFEF5350)));
       expect(getSkuColor('VE-V5-26-65764'), equals(const Color(0xFFEF5350)));
       expect(getSkuColor('VE-U-26-65535'), equals(const Color(0xFFEF5350)));
+    });
+
+    test('getSkuForegroundColor returns WCAG AA contrast foreground colors for Light and Dark modes', () {
+      double linearize(double c) =>
+          c <= 0.03928 ? c / 12.92 : math.pow((c + 0.055) / 1.055, 2.4).toDouble();
+
+      double relativeLuminance(Color color) {
+        return 0.2126 * linearize(color.r) +
+            0.7152 * linearize(color.g) +
+            0.0722 * linearize(color.b);
+      }
+
+      double contrastRatio(Color a, Color b) {
+        final l1 = relativeLuminance(a);
+        final l2 = relativeLuminance(b);
+        return (math.max(l1, l2) + 0.05) / (math.min(l1, l2) + 0.05);
+      }
+
+      // Light mode exact expected colors
+      expect(getSkuForegroundColor('RE-VIQRC-24-8913', Brightness.light), equals(const Color(0xFF1565C0)));
+      expect(getSkuForegroundColor('RE-VAIRC-24-8912', Brightness.light), equals(const Color(0xFF6A1B9A)));
+      expect(getSkuForegroundColor('RE-V5RC-24-8909', Brightness.light), equals(const Color(0xFFC62828)));
+      expect(getSkuForegroundColor('RE-OTHER-24-0001', Brightness.light), equals(const Color(0xFF2E7D32)));
+
+      // Dark mode exact expected colors
+      expect(getSkuForegroundColor('RE-VIQRC-24-8913', Brightness.dark), equals(const Color(0xFF90CAF9)));
+      expect(getSkuForegroundColor('RE-VAIRC-24-8912', Brightness.dark), equals(const Color(0xFFCE93D8)));
+      expect(getSkuForegroundColor('RE-V5RC-24-8909', Brightness.dark), equals(const Color(0xFFEF9A9A)));
+      expect(getSkuForegroundColor('RE-OTHER-24-0001', Brightness.dark), equals(const Color(0xFFA5D6A7)));
+
+      // Verify >= 4.5:1 contrast on tinted badge backgrounds in both themes
+      final sampleSkus = [
+        'RE-VIQRC-24-8913',
+        'RE-VAIRC-24-8912',
+        'RE-V5RC-24-8909',
+        'RE-OTHER-24-0001',
+      ];
+      for (final sku in sampleSkus) {
+        final baseColor = getSkuColor(sku);
+
+        final lightBadgeBg = Color.alphaBlend(baseColor.withValues(alpha: 0.15), Colors.white);
+        final lightFg = getSkuForegroundColor(sku, Brightness.light);
+        expect(
+          contrastRatio(lightFg, lightBadgeBg),
+          greaterThanOrEqualTo(4.5),
+          reason: '$sku light foreground contrast should be >= 4.5:1',
+        );
+
+        final darkBadgeBg = Color.alphaBlend(baseColor.withValues(alpha: 0.20), const Color(0xFF1E1E1E));
+        final darkFg = getSkuForegroundColor(sku, Brightness.dark);
+        expect(
+          contrastRatio(darkFg, darkBadgeBg),
+          greaterThanOrEqualTo(4.5),
+          reason: '$sku dark foreground contrast should be >= 4.5:1',
+        );
+      }
     });
 
     test('Formats date ranges accurately in user locale', () {

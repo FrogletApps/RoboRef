@@ -97,6 +97,7 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
         : widget.sku;
     final skuColor = getSkuColor(widget.sku);
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final skuTextColor = getSkuForegroundColor(widget.sku, Theme.of(context).brightness);
 
     return Container(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
@@ -140,7 +141,7 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
                             child: Text(
                               widget.sku,
                               style: TextStyle(
-                                color: skuColor,
+                                color: skuTextColor,
                                 fontWeight: FontWeight.bold,
                                 fontSize: 12,
                                 fontFamily: 'monospace',
@@ -239,14 +240,21 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
                             ),
                             child: Row(
                               children: [
-                                const ExcludeSemantics(
-                                  child: Icon(Icons.error_outline, color: Colors.red, size: 20),
+                                ExcludeSemantics(
+                                  child: Icon(
+                                    Icons.error_outline,
+                                    color: isDark ? Colors.red.shade300 : Colors.red.shade800,
+                                    size: 20,
+                                  ),
                                 ),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
                                     shareState.errorMessage ?? '',
-                                    style: const TextStyle(color: Colors.red, fontSize: 13),
+                                    style: TextStyle(
+                                      color: isDark ? Colors.red.shade300 : Colors.red.shade800,
+                                      fontSize: 13,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -442,20 +450,24 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
-                      color: Colors.grey.withValues(alpha: 0.2),
+                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.lock_outline, size: 14, color: Colors.grey),
+                        Icon(
+                          Icons.lock_outline,
+                          size: 14,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
                         const SizedBox(width: 4),
                         Text(
                           context.l10n.eventShareBadgeLocalOnly,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
-                            color: Colors.grey,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                         ),
                       ],
@@ -473,7 +485,7 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
               const SizedBox(height: 8),
               Text(
                 context.l10n.eventShareLocalOnlyDescription,
-                style: const TextStyle(fontSize: 13, color: Colors.grey),
+                style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
               ),
             ],
           ),
@@ -655,7 +667,11 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
                 },
                 child: Text(
                   context.l10n.eventShareCreateSeparateAnywayButton,
-                  style: const TextStyle(color: Colors.orange),
+                  style: TextStyle(
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? Colors.orange.shade300
+                        : const Color(0xFFB45309),
+                  ),
                 ),
               ),
             ],
@@ -741,7 +757,9 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
             children: [
               Icon(
                 isAdmin ? Icons.admin_panel_settings : Icons.cloud_done,
-                color: isAdmin ? Colors.green : Colors.blue,
+                color: isAdmin
+                    ? (isDark ? Colors.green.shade300 : Colors.green.shade800)
+                    : (isDark ? Colors.blue.shade300 : Colors.blue.shade800),
                 size: 24,
               ),
               const SizedBox(width: 10),
@@ -756,7 +774,9 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 14,
-                        color: isAdmin ? Colors.green : Colors.blue,
+                        color: isAdmin
+                            ? (isDark ? Colors.green.shade300 : Colors.green.shade800)
+                            : (isDark ? Colors.blue.shade300 : Colors.blue.shade800),
                       ),
                     ),
                     Text(
@@ -766,7 +786,10 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
                               adminDisplayName,
                               serverType,
                             ),
-                      style: const TextStyle(fontSize: 12, color: Colors.grey),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
@@ -822,7 +845,10 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
                     children: [
                       Text(
                         context.l10n.eventShareCodeLabel,
-                        style: const TextStyle(fontSize: 12, color: Colors.grey),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
                       ),
                       SelectableText(
                         shareId,
@@ -938,10 +964,17 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                         decoration: BoxDecoration(
-                          color: Colors.grey.withValues(alpha: 0.2),
+                          color: Theme.of(context).colorScheme.surfaceContainerHighest,
                           borderRadius: BorderRadius.circular(4),
                         ),
-                        child: Text(context.l10n.eventShareBadgeYou, style: const TextStyle(fontSize: 10)),
+                        child: Text(
+                          context.l10n.eventShareBadgeYou,
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ),
                     ],
                     if (isItemAdmin) ...[
@@ -949,12 +982,16 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                         decoration: BoxDecoration(
-                          color: Colors.green.withValues(alpha: 0.2),
+                          color: Colors.green.withValues(alpha: isDark ? 0.2 : 0.12),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
                           context.l10n.eventShareBadgeAdmin,
-                          style: const TextStyle(fontSize: 10, color: Colors.green, fontWeight: FontWeight.bold),
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: isDark ? Colors.green.shade300 : Colors.green.shade800,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
                     ],
@@ -1001,8 +1038,8 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
           // Admin leave button (prevented if other participants exist)
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
-              foregroundColor: Colors.red,
-              side: const BorderSide(color: Colors.red),
+              foregroundColor: isDark ? Colors.red.shade300 : Colors.red.shade800,
+              side: BorderSide(color: isDark ? Colors.red.shade300 : Colors.red.shade800),
               padding: const EdgeInsets.symmetric(vertical: 12),
             ),
             onPressed: () => _handleAdminLeave(context, participantCount),
@@ -1013,7 +1050,10 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
             const SizedBox(height: 6),
             Text(
               context.l10n.eventShareAdminCannotLeaveNote,
-              style: const TextStyle(fontSize: 11.5, color: Colors.orange),
+              style: TextStyle(
+                fontSize: 11.5,
+                color: isDark ? Colors.orange.shade300 : const Color(0xFFB45309),
+              ),
               textAlign: TextAlign.center,
             ),
           ],
@@ -1021,8 +1061,8 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
           // Member leave button
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
-              foregroundColor: Colors.red,
-              side: const BorderSide(color: Colors.red),
+              foregroundColor: isDark ? Colors.red.shade300 : Colors.red.shade800,
+              side: BorderSide(color: isDark ? Colors.red.shade300 : Colors.red.shade800),
               padding: const EdgeInsets.symmetric(vertical: 12),
             ),
             onPressed: () => _confirmMemberLeave(context),
@@ -1085,7 +1125,7 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
             child: Text(ctx.l10n.commonCancel),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red.shade700, foregroundColor: Colors.white),
             onPressed: () async {
               Navigator.of(ctx).pop();
               await ref
@@ -1143,7 +1183,7 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
                   child: Text(dialogContext.l10n.commonCancel),
                 ),
                 ElevatedButton(
-                  style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
+                  style: ElevatedButton.styleFrom(backgroundColor: Colors.red.shade700, foregroundColor: Colors.white),
                   onPressed: isSubmitting
                       ? null
                       : () async {
@@ -1201,7 +1241,7 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
                   child: Text(dialogContext.l10n.commonCancel),
                 ),
                 ElevatedButton(
-                  style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
+                  style: ElevatedButton.styleFrom(backgroundColor: Colors.red.shade700, foregroundColor: Colors.white),
                   onPressed: isSubmitting
                       ? null
                       : () async {
@@ -1273,7 +1313,10 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
                 const SizedBox(height: 12),
                 Text(
                   dialogContext.l10n.eventSharePreviousNamesLabel,
-                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Theme.of(dialogContext).colorScheme.onSurfaceVariant,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 if (participant.previousNames.isEmpty)
@@ -1286,12 +1329,19 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.info_outline, size: 16, color: Colors.grey),
+                        Icon(
+                          Icons.info_outline,
+                          size: 16,
+                          color: Theme.of(dialogContext).colorScheme.onSurfaceVariant,
+                        ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             dialogContext.l10n.eventShareNoPreviousNamesForReferee,
-                            style: const TextStyle(fontSize: 13, color: Colors.grey),
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: Theme.of(dialogContext).colorScheme.onSurfaceVariant,
+                            ),
                           ),
                         ),
                       ],
@@ -1312,7 +1362,11 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.person_outline, size: 16, color: Colors.grey),
+                          Icon(
+                            Icons.person_outline,
+                            size: 16,
+                            color: Theme.of(dialogContext).colorScheme.onSurfaceVariant,
+                          ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(

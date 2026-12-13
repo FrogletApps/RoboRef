@@ -182,6 +182,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         final env = ref.watch(syncSettingsEnvironmentProvider) ?? getAppEnvironment();
         final cloudUrl = (env == AppEnvironment.test) ? 'https://test.roboref.app' : 'https://roboref.app';
         const venueLanUrl = 'http://roboref.local:8080';
+        final colorScheme = Theme.of(context).colorScheme;
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        final successGreen = isDark ? Colors.green.shade300 : Colors.green.shade800;
+        final errorRed = isDark ? Colors.red.shade300 : Colors.red.shade800;
+        final infoBlue = isDark ? Colors.blue.shade300 : Colors.blue.shade800;
 
         if (!_initialized) {
           _nameController = TextEditingController(text: settings.refereeName);
@@ -215,7 +220,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               const SizedBox(height: 6),
               Text(
                 context.l10n.settingsThemeDescription,
-                style: const TextStyle(color: Colors.grey, fontSize: 13),
+                style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 13),
               ),
               const SizedBox(height: 12),
               SizedBox(
@@ -366,7 +371,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       children: [
                         Row(
                           children: [
-                            Icon(Icons.cloud_off_outlined, color: Colors.grey.shade600, size: 22),
+                            Icon(Icons.cloud_off_outlined, color: colorScheme.onSurfaceVariant, size: 22),
                             const SizedBox(width: 8),
                             Text(
                               context.l10n.settingsSharingNotEnabled,
@@ -377,7 +382,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         const SizedBox(height: 8),
                         Text(
                           context.l10n.settingsSharingNotEnabledDescription,
-                          style: const TextStyle(fontSize: 13, color: Colors.grey),
+                          style: TextStyle(fontSize: 13, color: colorScheme.onSurfaceVariant),
                         ),
                         const SizedBox(height: 14),
                         ElevatedButton.icon(
@@ -414,7 +419,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   isShareAdmin
                       ? context.l10n.settingsSyncServerConfigAdminDesc
                       : context.l10n.settingsSyncServerConfigMemberDesc,
-                  style: const TextStyle(color: Colors.grey, fontSize: 13),
+                  style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 13),
                 ),
                 const SizedBox(height: 12),
 
@@ -429,12 +434,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.lock_outline, size: 20, color: Colors.blue),
+                        Icon(Icons.lock_outline, size: 20, color: infoBlue),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
                             context.l10n.settingsManagedByHostNotice(adminName),
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Colors.blue),
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: infoBlue),
                           ),
                         ),
                       ],
@@ -446,7 +451,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
                       side: BorderSide(
-                        color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.35),
+                        color: colorScheme.outlineVariant.withValues(alpha: 0.35),
                       ),
                     ),
                     child: ListTile(
@@ -458,7 +463,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ),
                       subtitle: Text(
                         getLocalizedServerTypeDisplayName(context, settings.serverUrl),
-                        style: const TextStyle(fontSize: 12, color: Colors.grey),
+                        style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
                       ),
                     ),
                   ),
@@ -561,8 +566,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                         : Icons.error_outline,
                                     size: 14,
                                     color: settings.lastConnectionSuccess == true
-                                        ? Colors.green
-                                        : Colors.redAccent,
+                                        ? successGreen
+                                        : errorRed,
                                   ),
                                 ),
                                 const SizedBox(width: 6),
@@ -573,8 +578,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                       fontSize: 12,
                                       fontWeight: FontWeight.w500,
                                       color: settings.lastConnectionSuccess == true
-                                          ? Colors.green
-                                          : Colors.redAccent,
+                                          ? successGreen
+                                          : errorRed,
                                     ),
                                   ),
                                 ),
@@ -592,25 +597,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 children: [
                                   const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
                                   const SizedBox(width: 6),
-                                  Text(context.l10n.settingsSyncingStatus, style: const TextStyle(color: Colors.blue)),
+                                  Text(context.l10n.settingsSyncingStatus, style: TextStyle(color: infoBlue)),
                                 ],
                               )
                             else
-                              Text(context.l10n.settingsIdleReadyStatus, style: const TextStyle(color: Colors.green, fontWeight: FontWeight.bold)),
+                              Text(context.l10n.settingsIdleReadyStatus, style: TextStyle(color: successGreen, fontWeight: FontWeight.bold)),
                           ],
                         ),
                         const SizedBox(height: 6),
-                        Text(context.l10n.settingsDeviceUuid(settings.deviceId), style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                        Text(context.l10n.settingsDeviceUuid(settings.deviceId), style: TextStyle(fontSize: 11, color: colorScheme.onSurfaceVariant)),
                         if (settings.lastSyncTime != null) ...[
                           const SizedBox(height: 4),
-                          Text(context.l10n.settingsLastSync(settings.lastSyncTime!), style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                          Text(context.l10n.settingsLastSync(settings.lastSyncTime!), style: TextStyle(fontSize: 11, color: colorScheme.onSurfaceVariant)),
                         ],
                         if (settings.lastError != null) ...[
                           const SizedBox(height: 6),
                           Semantics(
                             container: true,
                             liveRegion: true,
-                            child: Text(context.l10n.settingsErrorPrefix(settings.lastError!), style: const TextStyle(fontSize: 12, color: Colors.redAccent)),
+                            child: Text(context.l10n.settingsErrorPrefix(settings.lastError!), style: TextStyle(fontSize: 12, color: errorRed)),
                           ),
                         ],
                       ],
@@ -892,7 +897,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   const SizedBox(height: 6),
                   Text(
                     context.l10n.settingsImportEventDataDescription,
-                    style: const TextStyle(color: Colors.grey, fontSize: 13),
+                    style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 13),
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
@@ -1074,7 +1079,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
         );
       case ServerConnectionStatus.unknown:
-        return Text(context.l10n.settingsBadgeChecking, style: const TextStyle(color: Colors.grey, fontSize: 12));
+        return Text(
+          context.l10n.settingsBadgeChecking,
+          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
+        );
     }
   }
 

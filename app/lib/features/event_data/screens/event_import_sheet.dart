@@ -53,7 +53,10 @@ class _EventImportSheetState extends ConsumerState<EventImportSheet> {
             const SizedBox(height: 6),
             Text(
               context.l10n.eventImportSubtitle,
-              style: const TextStyle(color: Colors.grey, fontSize: 13),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontSize: 13,
+              ),
             ),
             const SizedBox(height: 16),
             if (_statusMessage != null) ...[
@@ -119,16 +122,15 @@ class _EventImportSheetState extends ConsumerState<EventImportSheet> {
               width: double.infinity,
               height: 48,
               child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Theme.of(context).colorScheme.primary,
-                  foregroundColor: Colors.white,
-                ),
                 onPressed: _isLoading ? null : _handleCsvImport,
                 icon: _isLoading
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 18,
                         height: 18,
-                        child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                        child: CircularProgressIndicator(
+                          color: Theme.of(context).colorScheme.onPrimary,
+                          strokeWidth: 2,
+                        ),
                       )
                     : const Icon(Icons.file_upload_outlined),
                 label: Text(

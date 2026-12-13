@@ -132,6 +132,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       final isShared = event.isShared;
                       final serverType = getLocalizedServerTypeDisplayName(context, settings.serverUrl);
                       final color = getSkuColor(event.sku);
+                      final colorScheme = Theme.of(context).colorScheme;
+                      final brightness = Theme.of(context).brightness;
+                      final isDark = brightness == Brightness.dark;
+                      final skuTextColor = getSkuForegroundColor(event.sku, brightness);
+                      final shareBadgeFg = isDark ? Colors.green.shade300 : Colors.green.shade800;
                       final dateRange = formatEventDateRange(
                         event.startDate,
                         event.endDate,
@@ -144,7 +149,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                           side: BorderSide(
-                            color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.3),
+                            color: colorScheme.outlineVariant.withValues(alpha: 0.3),
                             width: 1.0,
                           ),
                         ),
@@ -176,7 +181,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                       child: Text(
                                         event.sku,
                                         style: TextStyle(
-                                          color: color,
+                                          color: skuTextColor,
                                           fontWeight: FontWeight.bold,
                                           fontSize: 12,
                                           fontFamily: 'monospace',
@@ -185,14 +190,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                     ),
                                     if (dateRange.isNotEmpty) ...[
                                       const SizedBox(width: 8),
-                                      const ExcludeSemantics(
-                                        child: Text('•', style: TextStyle(color: Colors.grey)),
+                                      ExcludeSemantics(
+                                        child: Text('•', style: TextStyle(color: colorScheme.onSurfaceVariant)),
                                       ),
                                       const SizedBox(width: 8),
                                       Expanded(
                                         child: Text(
                                           dateRange,
-                                          style: const TextStyle(fontSize: 12, color: Colors.grey),
+                                          style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
                                           overflow: TextOverflow.ellipsis,
                                         ),
                                       ),
@@ -202,20 +207,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                       Container(
                                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                         decoration: BoxDecoration(
-                                          color: Colors.green.withValues(alpha: 0.15),
+                                          color: Colors.green.withValues(alpha: isDark ? 0.2 : 0.12),
                                           borderRadius: BorderRadius.circular(4),
                                         ),
                                         child: Row(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
-                                            const Icon(Icons.share, size: 12, color: Colors.green),
+                                            Icon(Icons.share, size: 12, color: shareBadgeFg),
                                             const SizedBox(width: 4),
                                             Text(
                                               context.l10n.homeSharingLabel(serverType),
-                                              style: const TextStyle(
+                                              style: TextStyle(
                                                 fontSize: 10,
                                                 fontWeight: FontWeight.bold,
-                                                color: Colors.green,
+                                                color: shareBadgeFg,
                                               ),
                                             ),
                                           ],
@@ -223,7 +228,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                       ),
 
                                     PopupMenuButton<String>(
-                                      icon: const Icon(Icons.more_vert, size: 18, color: Colors.grey),
+                                      icon: Icon(Icons.more_vert, size: 18, color: colorScheme.onSurfaceVariant),
                                       padding: EdgeInsets.zero,
                                       constraints: const BoxConstraints(),
                                       onSelected: (action) {
@@ -281,14 +286,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   const SizedBox(height: 4),
                                   Row(
                                     children: [
-                                      const Icon(Icons.location_on_outlined, size: 13, color: Colors.grey),
+                                      Icon(Icons.location_on_outlined, size: 13, color: colorScheme.onSurfaceVariant),
                                       const SizedBox(width: 4),
                                       Expanded(
                                         child: Text(
                                           [event.venue, event.city, event.region]
                                               .where((s) => s != null && s.isNotEmpty)
                                               .join(', '),
-                                          style: const TextStyle(fontSize: 12, color: Colors.grey),
+                                          style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
                                           overflow: TextOverflow.ellipsis,
                                         ),
                                       ),
