@@ -4,6 +4,7 @@
 
 - **New/Edit Note Rules List**: Dynamically show between 2 and 6 rule chips based on available screen space to avoid scrolling.
 - **Label changed**: Renamed "Rule Violations" to "Most Common Rule Violations" in New/Edit Note
+- **Backend changes**: Updated how the application is deployed
 
 ## 2026.12.12+350
 
