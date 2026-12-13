@@ -84,7 +84,8 @@ RoboRef/
 │   ├── deploy.ps1        # Automated Web PWA build + deploy script for Cloudflare (test/live)
 │   ├── deploy.sh         # Automated Linux / Bash Web PWA deploy script for Cloudflare
 │   └── generate_icons.py # Icon generation pipeline for Android, iOS, and Web assets
-└── wrangler.toml         # Root Cloudflare configuration (Web PWA Static Assets + /privacy worker)
+├── cloudflare.config.ts  # Root Cloudflare configuration (Web PWA Static Assets + /privacy worker)
+└── wrangler.config.ts    # Wrangler bundler settings (assetsDirectory) for cf CLI
 ```
 
 ---
@@ -196,9 +197,9 @@ flutter build ipa --release
 
 ### Deploying the Web PWA to Cloudflare
 
-RoboRef deploys its **Flutter Web PWA** via Cloudflare Workers Static Assets (`wrangler.toml` at the repository root), paired with a minimal Worker in `worker/` solely to render `/privacy` from `app/assets/privacy.md`. Backend `/api/*` traffic is routed to the standalone **RoboApps Server** Worker.
+RoboRef deploys its **Flutter Web PWA** via Cloudflare Workers Static Assets (`cloudflare.config.ts` and `wrangler.config.ts` at the repository root), paired with a minimal Worker in `worker/` solely to render `/privacy` from `app/assets/privacy.md`. Backend `/api/*` traffic is routed to the standalone **RoboApps Server** Worker.
 
-Ensure you are logged into Wrangler (`npx wrangler login`) before deploying.
+Ensure you are logged into the Cloudflare CLI (`npx cf auth login`) before deploying.
 
 #### 1. Automated Build & Deploy Scripts
 
@@ -226,13 +227,13 @@ Ensure you are logged into Wrangler (`npx wrangler login`) before deploying.
 ./scripts/deploy.sh test --skip-build
 ```
 
-#### 2. Direct Wrangler CLI Commands
+#### 2. Direct Cloudflare CLI (`cf`) Commands
 ```bash
 # Test environment
-npx wrangler deploy --env test
+npx cf deploy --mode test
 
 # Live / Production environment
-npx wrangler deploy --env live
+npx cf deploy --mode live
 ```
 
 ---

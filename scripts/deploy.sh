@@ -41,4 +41,4 @@ fi
 # Step 2: Cloudflare deploy
 echo -e "\n>>> Step 2/2: Deploying RoboRef Web to Cloudflare ($ENV environment)..."
 cd "$ROOT_DIR"
-npx wrangler deploy --env "$ENV"
+npx cf deploy --mode "$ENV"

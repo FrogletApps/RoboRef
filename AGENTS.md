@@ -47,8 +47,8 @@ All new UI features, screens, modal sheets, and refactors **MUST** preserve and 
 - **Localization & Verification**: Define all semantic labels and tooltips in `app/lib/l10n/app_en.arb` (regenerate via `flutter gen-l10n`) and verify changes pass `flutter test test/screen_reader_semantics_test.dart`.
 
 ### G. Environment & Deployment Guardrails
-- **Test Environment Only**: AI agents may build, test, and deploy ONLY to the **Test** environment (e.g. `npm run deploy:test`, `npx wrangler deploy --env test`, `.\scripts\deploy.ps1 test`, or `test.roboref.app`).
-- **Live / Production Protection**: AI agents are strictly **PROHIBITED** from executing production deployment commands (e.g. `npm run deploy:live`, `npx wrangler deploy --env live`, `.\scripts\deploy.ps1 live`) or modifying live production infrastructure directly. Production deployments must be executed or triggered manually by the maintainer.
+- **Test Environment Only**: AI agents may build, test, and deploy ONLY to the **Test** environment (e.g. `npm run deploy:test`, `npx cf deploy --mode test`, `.\scripts\deploy.ps1 test`, or `test.roboref.app`).
+- **Live / Production Protection**: AI agents are strictly **PROHIBITED** from executing production deployment commands (e.g. `npm run deploy:live`, `npx cf deploy --mode live`, `.\scripts\deploy.ps1 live`) or modifying live production infrastructure directly. Production deployments must be executed or triggered manually by the maintainer.
 
 ---
 
@@ -66,7 +66,7 @@ flutter analyze
 
 # Web Worker (/privacy & Static Assets, at repo root)
 npm run test:worker     # Run lightweight /privacy worker tests
-npm run dev:cf          # Run Cloudflare Worker + Web assets locally (wrangler)
+npm run dev:cf          # Run Cloudflare Worker + Web assets locally (cf)
 
 # Deployments (Test Only)
 npm run deploy:test     # Deploy Cloudflare Web assets & /privacy worker to test environment

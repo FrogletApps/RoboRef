@@ -39,7 +39,7 @@ if (-not $SkipBuild -and -not $SkipWebBuild) {
 Write-Host "`n>>> Step 2/2: Deploying RoboRef Web to Cloudflare ($Environment environment)..." -ForegroundColor Cyan
 Push-Location $rootDir
 try {
-    npx wrangler deploy --env $Environment
+    npx cf deploy --mode $Environment
 } finally {
     Pop-Location
 }

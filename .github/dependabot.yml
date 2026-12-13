@@ -12,7 +12,7 @@ updates:
       - "dependencies"
       - "flutter"
 
-  # Root workspace npm packages (Wrangler / tooling)
+  # Root workspace npm packages (Cloudflare CLI / tooling)
   - package-ecosystem: "npm"
     directory: "/"
     schedule:
