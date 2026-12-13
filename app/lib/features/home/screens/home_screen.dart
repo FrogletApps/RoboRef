@@ -159,73 +159,85 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             }
                           },
                           child: Padding(
-                            padding: const EdgeInsets.all(14.0),
+                            padding: const EdgeInsets.fromLTRB(14.0, 6.0, 4.0, 14.0),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 // Top Row: SKU Badge + Dates + Sharing indicator
                                 Row(
                                   children: [
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                      decoration: BoxDecoration(
-                                        color: color.withValues(alpha: 0.15),
-                                        borderRadius: BorderRadius.circular(6),
-                                        border: Border.all(color: color.withValues(alpha: 0.4)),
-                                      ),
-                                      child: Text(
-                                        event.sku,
-                                        style: TextStyle(
-                                          color: color,
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 12,
-                                          fontFamily: 'monospace',
-                                        ),
-                                      ),
-                                    ),
-                                    if (dateRange.isNotEmpty) ...[
-                                      const SizedBox(width: 8),
-                                      const ExcludeSemantics(
-                                        child: Text('•', style: TextStyle(color: Colors.grey)),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Text(
-                                          dateRange,
-                                          style: const TextStyle(fontSize: 12, color: Colors.grey),
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    ] else
-                                      const Spacer(),
-                                    if (isShared)
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color: Colors.green.withValues(alpha: 0.15),
-                                          borderRadius: BorderRadius.circular(4),
-                                        ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            const Icon(Icons.share, size: 12, color: Colors.green),
-                                            const SizedBox(width: 4),
-                                            Text(
-                                              context.l10n.homeSharingLabel(serverType),
-                                              style: const TextStyle(
-                                                fontSize: 10,
+                                    Expanded(
+                                      child: Wrap(
+                                        spacing: 8,
+                                        runSpacing: 4,
+                                        crossAxisAlignment: WrapCrossAlignment.center,
+                                        children: [
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                            decoration: BoxDecoration(
+                                              color: color.withValues(alpha: 0.15),
+                                              borderRadius: BorderRadius.circular(6),
+                                              border: Border.all(color: color.withValues(alpha: 0.4)),
+                                            ),
+                                            child: Text(
+                                              event.sku,
+                                              style: TextStyle(
+                                                color: color,
                                                 fontWeight: FontWeight.bold,
-                                                color: Colors.green,
+                                                fontSize: 12,
+                                                fontFamily: 'monospace',
                                               ),
                                             ),
-                                          ],
-                                        ),
+                                          ),
+                                          if (dateRange.isNotEmpty)
+                                            Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                const ExcludeSemantics(
+                                                  child: Text('•', style: TextStyle(color: Colors.grey)),
+                                                ),
+                                                const SizedBox(width: 8),
+                                                Flexible(
+                                                  child: Text(
+                                                    dateRange,
+                                                    style: const TextStyle(fontSize: 12, color: Colors.grey),
+                                                    overflow: TextOverflow.ellipsis,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          if (isShared)
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                              decoration: BoxDecoration(
+                                                color: Colors.green.withValues(alpha: 0.15),
+                                                borderRadius: BorderRadius.circular(4),
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  const Icon(Icons.share, size: 12, color: Colors.green),
+                                                  const SizedBox(width: 4),
+                                                  Flexible(
+                                                    child: Text(
+                                                      context.l10n.homeSharingLabel(serverType),
+                                                      style: const TextStyle(
+                                                        fontSize: 10,
+                                                        fontWeight: FontWeight.bold,
+                                                        color: Colors.green,
+                                                      ),
+                                                      overflow: TextOverflow.ellipsis,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                        ],
                                       ),
-
+                                    ),
                                     PopupMenuButton<String>(
                                       icon: const Icon(Icons.more_vert, size: 18, color: Colors.grey),
-                                      padding: EdgeInsets.zero,
-                                      constraints: const BoxConstraints(),
+                                      tooltip: context.l10n.homeMoreOptionsForEventTooltip(event.name),
                                       onSelected: (action) {
                                         if (action == 'share') {
                                           showModalBottomSheet(
@@ -250,7 +262,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                             children: [
                                               const Icon(Icons.share_outlined, size: 16),
                                               const SizedBox(width: 8),
-                                              Text(context.l10n.commonShareEventOnline),
+                                              Flexible(
+                                                child: Text(context.l10n.commonShareEventOnline),
+                                              ),
                                             ],
                                           ),
                                         ),
@@ -260,7 +274,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                             children: [
                                               const Icon(Icons.visibility_off, size: 16),
                                               const SizedBox(width: 8),
-                                              Text(context.l10n.homeRemoveFromRecent),
+                                              Flexible(
+                                                child: Text(context.l10n.homeRemoveFromRecent),
+                                              ),
                                             ],
                                           ),
                                         ),
@@ -268,31 +284,37 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                     ),
                                   ],
                                 ),
-                                const SizedBox(height: 8),
+                                const SizedBox(height: 4),
 
                                 // Event Name
-                                Text(
-                                  event.name,
-                                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                                Padding(
+                                  padding: const EdgeInsets.only(right: 10.0),
+                                  child: Text(
+                                    event.name,
+                                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                                  ),
                                 ),
 
                                 // Venue / City Location
                                 if (event.venue != null || event.city != null) ...[
                                   const SizedBox(height: 4),
-                                  Row(
-                                    children: [
-                                      const Icon(Icons.location_on_outlined, size: 13, color: Colors.grey),
-                                      const SizedBox(width: 4),
-                                      Expanded(
-                                        child: Text(
-                                          [event.venue, event.city, event.region]
-                                              .where((s) => s != null && s.isNotEmpty)
-                                              .join(', '),
-                                          style: const TextStyle(fontSize: 12, color: Colors.grey),
-                                          overflow: TextOverflow.ellipsis,
+                                  Padding(
+                                    padding: const EdgeInsets.only(right: 10.0),
+                                    child: Row(
+                                      children: [
+                                        const Icon(Icons.location_on_outlined, size: 13, color: Colors.grey),
+                                        const SizedBox(width: 4),
+                                        Expanded(
+                                          child: Text(
+                                            [event.venue, event.city, event.region]
+                                                .where((s) => s != null && s.isNotEmpty)
+                                                .join(', '),
+                                            style: const TextStyle(fontSize: 12, color: Colors.grey),
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
                                         ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
                                 ],
                               ],
@@ -538,12 +560,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             children: [
               Icon(Icons.info_outline, color: Theme.of(context).colorScheme.primary, size: 22),
               const SizedBox(width: 8),
-              Text(
-                context.l10n.homeWelcomeTitle,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: isDark ? Colors.white : Colors.black87,
+              Expanded(
+                child: Text(
+                  context.l10n.homeWelcomeTitle,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: isDark ? Colors.white : Colors.black87,
+                  ),
                 ),
               ),
             ],

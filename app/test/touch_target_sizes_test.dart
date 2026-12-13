@@ -1,0 +1,448 @@
+import 'dart:convert';
+
+import 'package:drift/drift.dart' hide isNotNull, isNull;
+import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:roboref/core/theme/app_theme.dart';
+import 'package:roboref/database/app_database.dart';
+import 'package:roboref/features/event_data/services/vex_events_client.dart';
+import 'package:roboref/features/event_selection/screens/event_selection_screen.dart';
+import 'package:roboref/features/event_selection/services/event_cache_service.dart';
+import 'package:roboref/features/event_selection/state/event_controller.dart';
+import 'package:roboref/features/home/screens/home_screen.dart';
+import 'package:roboref/features/incidents/state/incident_controller.dart';
+import 'package:roboref/features/matches/screens/match_schedule_screen.dart';
+import 'package:roboref/features/rules/screens/rules_screen.dart';
+import 'package:roboref/features/settings/state/sync_settings_controller.dart';
+import 'package:roboref/features/sharing/models/share_models.dart';
+import 'package:roboref/features/sharing/state/share_controller.dart';
+import 'package:roboref/features/sharing/widgets/event_share_sheet.dart';
+import 'package:roboref/l10n/app_localizations.dart';
+
+class _FakeShareController extends ShareController {
+  final EventShareState initialState;
+  _FakeShareController(this.initialState);
+
+  @override
+  EventShareState build() => initialState;
+
+  @override
+  Future<void> loadEventShareState(String sku) async {}
+
+  @override
+  Future<void> refreshShareStatus(String sku) async {}
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(() {
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+  });
+
+  late AppDatabase testDb;
+  late SharedPreferences prefs;
+  late MockClient mockHttpClient;
+  final int nowMs = DateTime(2026, 10, 24, 10, 30).millisecondsSinceEpoch;
+
+  setUp(() async {
+    HomeScreen.resetDeepLinkCheckForTesting();
+    SharedPreferences.setMockInitialValues({
+      'current_sku': 'RE-V5RC-26-4487',
+      'referee_name': 'Head Referee Jane',
+      'device_id': 'test-device-uuid',
+      'server_url': 'https://test.roboref.app',
+    });
+    prefs = await SharedPreferences.getInstance();
+    testDb = AppDatabase.forTesting(
+      DatabaseConnection(NativeDatabase.memory()),
+    );
+
+    await testDb.upsertEvent(
+      EventsCompanion.insert(
+        sku: 'RE-V5RC-26-4487',
+        name: '2026 Signature V5RC Regional',
+        program: 'V5RC',
+        season: '2026-2027',
+        startDate: '2026-10-24T08:00:00Z',
+        endDate: '2026-10-25T17:00:00Z',
+        venue: const Value('Convention Center'),
+        city: const Value('Austin'),
+        region: const Value('Texas'),
+        isShared: const Value(true),
+        shareRole: const Value('admin'),
+        adminRefereeName: const Value('Head Referee Jane'),
+        updatedAt: nowMs,
+      ),
+    );
+    await testDb.upsertEvent(
+      EventsCompanion.insert(
+        sku: 'RE-VIQRC-26-1002',
+        name: '2026 State VIQRC Championship',
+        program: 'VIQRC',
+        season: '2026-2027',
+        startDate: '2026-11-01T08:00:00Z',
+        endDate: '2026-11-01T17:00:00Z',
+        venue: const Value('High School Gym'),
+        city: const Value('Dallas'),
+        region: const Value('Texas'),
+        isShared: const Value(false),
+        updatedAt: nowMs - 1000,
+      ),
+    );
+
+    await testDb.into(testDb.matches).insert(
+      MatchesCompanion(
+        matchId: const Value('m1'),
+        divisionId: const Value(1),
+        sku: const Value('RE-V5RC-26-4487'),
+        name: const Value('Qualifier #12'),
+        field: const Value('Field 1'),
+        scheduledTime: const Value('2026-10-24T09:30:00Z'),
+        redTeamsJson: Value(jsonEncode(['1114A', '2056A'])),
+        blueTeamsJson: Value(jsonEncode(['217A', '148A'])),
+      ),
+    );
+
+    mockHttpClient = MockClient((request) async {
+      return http.Response(
+        jsonEncode({
+          'data': [
+            {
+              'id': 1,
+              'sku': 'RE-V5RC-26-4487',
+              'name': '2026 Signature V5RC Regional',
+              'program': {'code': 'V5RC'},
+              'start': '2026-10-24T00:00:00Z',
+              'end': '2026-10-25T00:00:00Z',
+              'location': {
+                'venue': 'Convention Center',
+                'city': 'Austin',
+                'region': 'Texas',
+                'country': 'United States',
+              },
+            },
+          ],
+        }),
+        200,
+      );
+    });
+  });
+
+  tearDown(() async {
+    await testDb.close();
+  });
+
+  Widget buildTestableScreen({
+    required Widget child,
+    TargetPlatform platform = TargetPlatform.android,
+    MockClient? httpClientOverride,
+    List<Override> extraOverrides = const [],
+  }) {
+    final effectiveClient = httpClientOverride ?? mockHttpClient;
+    return ProviderScope(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        databaseProvider.overrideWithValue(testDb),
+        syncSettingsHttpClientProvider.overrideWithValue(effectiveClient),
+        vexEventsClientProvider.overrideWithValue(
+          VexEventsClient(
+            client: effectiveClient,
+            serverUrl: 'https://test.roboref.app',
+          ),
+        ),
+        eventCacheServiceProvider.overrideWithValue(EventCacheService(prefs)),
+        ...extraOverrides,
+      ],
+      child: MaterialApp(
+        theme: AppTheme.lightTheme.copyWith(platform: platform),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: child,
+      ),
+    );
+  }
+
+  group('Issue #168 Touch Target Sizes (WCAG 2.5.5 / 2.5.8)', () {
+    testWidgets(
+      'HomeScreen recent event PopupMenuButton is >= 48x48, exposes localized tooltip, and does not overflow on narrow viewports',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final semanticsHandle = tester.ensureSemantics();
+        try {
+          await tester.pumpWidget(buildTestableScreen(child: const HomeScreen()));
+          await tester.pumpAndSettle();
+
+          expect(tester.takeException(), isNull);
+
+          final menuButtons = find.byType(PopupMenuButton<String>);
+          expect(menuButtons, findsNWidgets(2));
+
+          for (final element in menuButtons.evaluate()) {
+            final size = tester.getSize(find.byWidget(element.widget));
+            expect(size.width, greaterThanOrEqualTo(48.0));
+            expect(size.height, greaterThanOrEqualTo(48.0));
+            final widget = element.widget as PopupMenuButton<String>;
+            expect(widget.padding, isNot(EdgeInsets.zero));
+            expect(widget.constraints, isNull);
+          }
+
+          final regionalMenuFinder = find.byTooltip(
+            'More options for 2026 Signature V5RC Regional',
+          );
+          expect(regionalMenuFinder, findsOneWidget);
+          expect(
+            find.byTooltip('More options for 2026 State VIQRC Championship'),
+            findsOneWidget,
+          );
+
+          await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+          await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+
+          await tester.tap(regionalMenuFinder);
+          await tester.pumpAndSettle();
+
+          expect(find.text('Share Event Online'), findsOneWidget);
+          expect(find.text('Remove from recent'), findsOneWidget);
+        } finally {
+          semanticsHandle.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'EventSelectionScreen Reset Filters button is >= 48x48 and does not collide with Region/Division chips',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final semanticsHandle = tester.ensureSemantics();
+        try {
+          final emptyEventsClient = MockClient(
+            (request) async => http.Response(jsonEncode({'data': []}), 200),
+          );
+          await tester.pumpWidget(
+            buildTestableScreen(
+              httpClientOverride: emptyEventsClient,
+              child: const EventSelectionScreen(),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          // Activate V5RC and United States so Region, Division, and Reset Filters render
+          await tester.tap(find.widgetWithText(FilterChip, 'V5RC'));
+          await tester.pumpAndSettle();
+
+          await tester.tap(find.text('All Regions'));
+          await tester.pumpAndSettle();
+          await tester.enterText(
+            find.widgetWithText(
+              TextField,
+              'Search region (e.g. United States, UK, Australia)...',
+            ),
+            'USA',
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.widgetWithText(ListTile, 'United States'));
+          await tester.pumpAndSettle();
+
+          final resetBtnFinder = find.widgetWithText(TextButton, 'Reset Filters');
+          expect(resetBtnFinder, findsOneWidget);
+
+          final resetSize = tester.getSize(resetBtnFinder);
+          expect(resetSize.width, greaterThanOrEqualTo(48.0));
+          expect(resetSize.height, greaterThanOrEqualTo(48.0));
+
+          final resetSemantics = tester.getSemantics(resetBtnFinder);
+          expect(resetSemantics.rect.width, greaterThanOrEqualTo(48.0));
+          expect(resetSemantics.rect.height, greaterThanOrEqualTo(48.0));
+
+          final resetRect = tester.getRect(resetBtnFinder);
+          final regionRect = tester.getRect(
+            find.widgetWithText(FilterChip, 'Region: United States'),
+          );
+          final divisionRect = tester.getRect(
+            find.widgetWithText(FilterChip, 'All States'),
+          );
+
+          expect(resetRect.overlaps(regionRect), isFalse);
+          expect(resetRect.overlaps(divisionRect), isFalse);
+          expect(regionRect.overlaps(divisionRect), isFalse);
+        } finally {
+          semanticsHandle.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'EventShareSheet Copy Share Code IconButton is >= 48x48 and copies share code on tap',
+      (tester) async {
+        final sharedAdminState = EventShareState(
+          sku: 'RE-V5RC-26-4487',
+          isShared: true,
+          shareId: 'ABC123',
+          role: ShareRole.admin,
+          adminRefereeName: 'Head Referee Jane',
+          participants: [
+            ShareParticipantModel(
+              deviceId: 'test-device-uuid',
+              refereeName: 'Head Referee Jane',
+              role: ShareRole.admin,
+              joinedAt: 1000,
+            ),
+          ],
+        );
+
+        final semanticsHandle = tester.ensureSemantics();
+        try {
+          await tester.pumpWidget(
+            buildTestableScreen(
+              extraOverrides: [
+                shareControllerProvider.overrideWith(
+                  () => _FakeShareController(sharedAdminState),
+                ),
+              ],
+              child: const Scaffold(
+                body: EventShareSheet(sku: 'RE-V5RC-26-4487'),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final copyTooltipFinder = find.byTooltip('Copy Share Code');
+          expect(copyTooltipFinder, findsOneWidget);
+
+          final copyBtnFinder = find.ancestor(
+            of: find.byIcon(Icons.copy),
+            matching: find.byType(IconButton),
+          );
+          expect(copyBtnFinder, findsOneWidget);
+
+          final copyBtnWidget = tester.widget<IconButton>(copyBtnFinder);
+          expect(copyBtnWidget.padding, isNot(EdgeInsets.zero));
+          expect(copyBtnWidget.constraints, isNull);
+
+          final copyBtnSize = tester.getSize(copyBtnFinder);
+          expect(copyBtnSize.width, greaterThanOrEqualTo(48.0));
+          expect(copyBtnSize.height, greaterThanOrEqualTo(48.0));
+
+          await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+
+          await tester.tap(copyBtnFinder);
+          await tester.pumpAndSettle();
+
+          expect(find.text('Share code copied to clipboard!'), findsOneWidget);
+        } finally {
+          semanticsHandle.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'RulesScreen Dismiss disclaimer IconButton is >= 48x48 and dismisses the banner on tap',
+      (tester) async {
+        final semanticsHandle = tester.ensureSemantics();
+        try {
+          await tester.pumpWidget(buildTestableScreen(child: const RulesScreen()));
+          await tester.pumpAndSettle();
+
+          final dismissTooltipFinder = find.byTooltip('Dismiss disclaimer');
+          expect(dismissTooltipFinder, findsOneWidget);
+
+          final dismissFinder = find.ancestor(
+            of: find.byIcon(Icons.close),
+            matching: find.byType(IconButton),
+          );
+          expect(dismissFinder, findsOneWidget);
+
+          final dismissWidget = tester.widget<IconButton>(dismissFinder);
+          expect(dismissWidget.padding, isNot(EdgeInsets.zero));
+          expect(dismissWidget.constraints?.minWidth, greaterThanOrEqualTo(48.0));
+          expect(dismissWidget.constraints?.minHeight, greaterThanOrEqualTo(48.0));
+
+          final dismissSize = tester.getSize(dismissFinder);
+          expect(dismissSize.width, greaterThanOrEqualTo(48.0));
+          expect(dismissSize.height, greaterThanOrEqualTo(48.0));
+
+          await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+
+          await tester.tap(dismissFinder);
+          await tester.pumpAndSettle();
+
+          expect(find.textContaining('DISCLAIMER:'), findsNothing);
+        } finally {
+          semanticsHandle.dispose();
+        }
+      },
+    );
+
+    for (final platform in [TargetPlatform.android, TargetPlatform.windows]) {
+      testWidgets(
+        'MatchScheduleScreen match sheet Add Note buttons are >= 48x48 (${platform.name}) and open AddIncidentSheet',
+        (tester) async {
+          final semanticsHandle = tester.ensureSemantics();
+          try {
+            await tester.pumpWidget(
+              buildTestableScreen(
+                platform: platform,
+                child: const MatchScheduleScreen(),
+              ),
+            );
+            await tester.pumpAndSettle();
+
+            await tester.tap(find.text('Q 12'));
+            await tester.pumpAndSettle();
+
+            expect(find.text('Qualification 12'), findsOneWidget);
+
+            for (final team in ['1114A', '2056A', '148A', '217A']) {
+              final addNoteFinder = find.byKey(ValueKey('add_note_$team'));
+              expect(addNoteFinder, findsOneWidget);
+              final size = tester.getSize(addNoteFinder);
+              expect(
+                size.width,
+                greaterThanOrEqualTo(48.0),
+                reason: 'Add Note button for $team width must be >= 48dp',
+              );
+              expect(
+                size.height,
+                greaterThanOrEqualTo(48.0),
+                reason: 'Add Note button for $team height must be >= 48dp',
+              );
+            }
+
+            if (platform == TargetPlatform.android) {
+              await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+            }
+
+            final addNote1114A = find.byKey(const ValueKey('add_note_1114A'));
+            await tester.ensureVisible(addNote1114A);
+            await tester.tap(addNote1114A);
+            await tester.pumpAndSettle();
+
+            expect(find.text('New Note'), findsOneWidget);
+          } finally {
+            semanticsHandle.dispose();
+          }
+        },
+      );
+    }
+  });
+}

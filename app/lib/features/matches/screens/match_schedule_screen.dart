@@ -825,9 +825,8 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
                 icon: const Icon(Symbols.note_stack_add, size: 16),
                 label: Text(context.l10n.commonAddNote),
                 style: FilledButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  minimumSize: const Size(0, 34),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  minimumSize: const Size(48, 48),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                 ),
               ),
