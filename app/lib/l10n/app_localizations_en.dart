@@ -931,7 +931,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get severityBadgeDisabled => 'DISABLED';
 
   @override
-  String get severityBadgeMajor => 'MAJOR VIOLATION';
+  String get severityBadgeMajor => 'MAJOR';
 
   @override
   String get severityBadgeInspection => 'INSPECTION';

@@ -1549,7 +1549,7 @@ abstract class AppLocalizations {
   /// Uppercase badge label for Major violation severity
   ///
   /// In en, this message translates to:
-  /// **'MAJOR VIOLATION'**
+  /// **'MAJOR'**
   String get severityBadgeMajor;
 
   /// Uppercase badge label for Inspection severity

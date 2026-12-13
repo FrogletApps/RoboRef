@@ -415,6 +415,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byTooltip('Clear search'), findsNothing);
+    expect(find.text('MINOR'), findsOneWidget);
+    expect(find.text('MAJOR'), findsOneWidget);
+    expect(find.text('MAJOR VIOLATION'), findsNothing);
 
     await tester.enterText(find.byType(TextField), '5678');
     await tester.pumpAndSettle();

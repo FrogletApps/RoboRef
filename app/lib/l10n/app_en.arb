@@ -1348,7 +1348,7 @@
   "@severityBadgeDisabled": {
     "description": "Uppercase badge label for Disabled severity"
   },
-  "severityBadgeMajor": "MAJOR VIOLATION",
+  "severityBadgeMajor": "MAJOR",
   "@severityBadgeMajor": {
     "description": "Uppercase badge label for Major violation severity"
   },

@@ -116,7 +116,7 @@ void main() {
       );
       expect(delegateTitle, 'RoboRef');
       expect(formattedMatch, 'Qualification 15');
-      expect(severityBadge, 'MAJOR VIOLATION');
+      expect(severityBadge, 'MAJOR');
       expect(ruleGroupLabel, 'Specific Game Rules');
     });
 
