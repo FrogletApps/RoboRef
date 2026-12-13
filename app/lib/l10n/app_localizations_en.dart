@@ -123,6 +123,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeRemoveFromRecent => 'Remove from recent';
 
   @override
+  String homeMoreOptionsForEventTooltip(String eventName) {
+    return 'More options for $eventName';
+  }
+
+  @override
   String get homeShareRoboRef => 'Share RoboRef';
 
   @override
