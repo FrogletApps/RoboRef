@@ -165,62 +165,68 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               children: [
                                 // Top Row: SKU Badge + Dates + Sharing indicator
                                 Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                      decoration: BoxDecoration(
-                                        color: color.withValues(alpha: 0.15),
-                                        borderRadius: BorderRadius.circular(6),
-                                        border: Border.all(color: color.withValues(alpha: 0.4)),
-                                      ),
-                                      child: Text(
-                                        event.sku,
-                                        style: TextStyle(
-                                          color: color,
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 12,
-                                          fontFamily: 'monospace',
-                                        ),
-                                      ),
-                                    ),
-                                    if (dateRange.isNotEmpty) ...[
-                                      const SizedBox(width: 8),
-                                      const ExcludeSemantics(
-                                        child: Text('•', style: TextStyle(color: Colors.grey)),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Text(
-                                          dateRange,
-                                          style: const TextStyle(fontSize: 12, color: Colors.grey),
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    ] else
-                                      const Spacer(),
-                                    if (isShared)
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color: Colors.green.withValues(alpha: 0.15),
-                                          borderRadius: BorderRadius.circular(4),
-                                        ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            const Icon(Icons.share, size: 12, color: Colors.green),
-                                            const SizedBox(width: 4),
-                                            Text(
-                                              context.l10n.homeSharingLabel(serverType),
-                                              style: const TextStyle(
-                                                fontSize: 10,
+                                    Expanded(
+                                      child: Wrap(
+                                        spacing: 8,
+                                        runSpacing: 4,
+                                        crossAxisAlignment: WrapCrossAlignment.center,
+                                        children: [
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                            decoration: BoxDecoration(
+                                              color: color.withValues(alpha: 0.15),
+                                              borderRadius: BorderRadius.circular(6),
+                                              border: Border.all(color: color.withValues(alpha: 0.4)),
+                                            ),
+                                            child: Text(
+                                              event.sku,
+                                              style: TextStyle(
+                                                color: color,
                                                 fontWeight: FontWeight.bold,
-                                                color: Colors.green,
+                                                fontSize: 12,
+                                                fontFamily: 'monospace',
                                               ),
                                             ),
+                                          ),
+                                          if (dateRange.isNotEmpty) ...[
+                                            const ExcludeSemantics(
+                                              child: Text('•', style: TextStyle(color: Colors.grey)),
+                                            ),
+                                            Text(
+                                              dateRange,
+                                              style: const TextStyle(fontSize: 12, color: Colors.grey),
+                                            ),
                                           ],
-                                        ),
+                                          if (isShared)
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                              decoration: BoxDecoration(
+                                                color: Colors.green.withValues(alpha: 0.15),
+                                                borderRadius: BorderRadius.circular(4),
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  const Icon(Icons.share, size: 12, color: Colors.green),
+                                                  const SizedBox(width: 4),
+                                                  Flexible(
+                                                    child: Text(
+                                                      context.l10n.homeSharingLabel(serverType),
+                                                      style: const TextStyle(
+                                                        fontSize: 10,
+                                                        fontWeight: FontWeight.bold,
+                                                        color: Colors.green,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                        ],
                                       ),
+                                    ),
 
                                     PopupMenuButton<String>(
                                       icon: const Icon(Icons.more_vert, size: 18, color: Colors.grey),
@@ -318,7 +324,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Container(
-      height: 56,
+      constraints: const BoxConstraints(minHeight: 56),
       padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF18181B) : const Color(0xFFF4F4F5),
@@ -357,9 +363,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
           // Title
           Expanded(
-            child: RichText(
-              overflow: TextOverflow.ellipsis,
-              text: TextSpan(
+            child: Text.rich(
+              TextSpan(
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
@@ -377,6 +382,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ),
                 ],
               ),
+              overflow: TextOverflow.ellipsis,
             ),
           ),
 
@@ -538,12 +544,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             children: [
               Icon(Icons.info_outline, color: Theme.of(context).colorScheme.primary, size: 22),
               const SizedBox(width: 8),
-              Text(
-                context.l10n.homeWelcomeTitle,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: isDark ? Colors.white : Colors.black87,
+              Expanded(
+                child: Text(
+                  context.l10n.homeWelcomeTitle,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: isDark ? Colors.white : Colors.black87,
+                  ),
                 ),
               ),
             ],

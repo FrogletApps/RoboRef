@@ -6,6 +6,7 @@
 - **Label changed**: Renamed "Rule Violations" to "Most Common Rule Violations" in New/Edit Note
 - **Notes Badge Consistency**: Renamed the "MAJOR VIOLATION" badge on notes to "MAJOR".
 - **Web/PWA Accessibility**: Enabled pinch-to-zoom, declared page language, added live status announcements on the loading splash screen, and respected reduced motion preferences.
+- **Text Scaling Accessibility**: Respected OS font scaling on the Home and Share screens and wrapped Note Type options into chips on narrow or enlarged-text screens.
 - **Backend changes**: Updated how the application is deployed
 
 ## 2026.12.12+350

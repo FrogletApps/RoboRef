@@ -1077,13 +1077,20 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
           }
         }
 
+        final textScale = MediaQuery.textScalerOf(context).scale(1.0);
         final scaledChipFontSize = MediaQuery.textScalerOf(context).scale(12.0);
+        final screenWidth = MediaQuery.sizeOf(context).width;
         final theme = Theme.of(context);
+        final colorScheme = theme.colorScheme;
         final visualDensity = theme.visualDensity;
         final tapTargetSize = theme.materialTapTargetSize;
 
         return LayoutBuilder(
           builder: (context, outerConstraints) {
+            final effectiveWidth = outerConstraints.maxWidth.isFinite
+                ? math.min(screenWidth, outerConstraints.maxWidth)
+                : screenWidth;
+            final useWrappedNoteTypeSelector = textScale > 1.2 || effectiveWidth < 380;
             final availableContentWidth =
                 (outerConstraints.maxWidth - 32.0).clamp(0.0, double.infinity);
             final availableContentHeight = outerConstraints.maxHeight.isFinite
@@ -1323,23 +1330,57 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
                 const SizedBox(height: 16),
                 Text(context.l10n.incidentsNoteTypeLabel, style: const TextStyle(fontWeight: FontWeight.w600)),
                 const SizedBox(height: 8),
-                SegmentedButton<String>(
-                  expandedInsets: EdgeInsets.zero,
-                  showSelectedIcon: false,
-                  style: const ButtonStyle(
-                    visualDensity: VisualDensity.compact,
-                    padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 2)),
+                if (useWrappedNoteTypeSelector)
+                  Wrap(
+                    key: const ValueKey('note_type_choice_chips'),
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      (value: 'general', label: context.l10n.severityGeneral),
+                      (value: 'minor', label: context.l10n.severityMinor),
+                      (value: 'major', label: context.l10n.severityMajor),
+                      (value: 'inspection', label: context.l10n.severityInspection),
+                      (value: 'disabled', label: context.l10n.severityDisabled),
+                    ].map((option) {
+                      final isSelected = _severity == option.value;
+                      return ChoiceChip(
+                        label: Text(option.label),
+                        selected: isSelected,
+                        backgroundColor: colorScheme.surfaceContainerHighest,
+                        selectedColor: colorScheme.primaryContainer,
+                        checkmarkColor: colorScheme.onPrimaryContainer,
+                        labelStyle: TextStyle(
+                          color: isSelected
+                              ? colorScheme.onPrimaryContainer
+                              : colorScheme.onSurface,
+                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                        ),
+                        onSelected: (selected) {
+                          if (selected) {
+                            setState(() => _severity = option.value);
+                          }
+                        },
+                      );
+                    }).toList(),
+                  )
+                else
+                  SegmentedButton<String>(
+                    expandedInsets: EdgeInsets.zero,
+                    showSelectedIcon: false,
+                    style: const ButtonStyle(
+                      visualDensity: VisualDensity.compact,
+                      padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 2)),
+                    ),
+                    segments: [
+                      ButtonSegment(value: 'general', label: FittedBox(fit: BoxFit.scaleDown, child: Text(context.l10n.severityGeneral))),
+                      ButtonSegment(value: 'minor', label: FittedBox(fit: BoxFit.scaleDown, child: Text(context.l10n.severityMinor))),
+                      ButtonSegment(value: 'major', label: FittedBox(fit: BoxFit.scaleDown, child: Text(context.l10n.severityMajor))),
+                      ButtonSegment(value: 'inspection', label: FittedBox(fit: BoxFit.scaleDown, child: Text(context.l10n.severityInspection))),
+                      ButtonSegment(value: 'disabled', label: FittedBox(fit: BoxFit.scaleDown, child: Text(context.l10n.severityDisabled))),
+                    ],
+                    selected: {_severity},
+                    onSelectionChanged: (val) => setState(() => _severity = val.first),
                   ),
-                  segments: [
-                    ButtonSegment(value: 'general', label: FittedBox(fit: BoxFit.scaleDown, child: Text(context.l10n.severityGeneral))),
-                    ButtonSegment(value: 'minor', label: FittedBox(fit: BoxFit.scaleDown, child: Text(context.l10n.severityMinor))),
-                    ButtonSegment(value: 'major', label: FittedBox(fit: BoxFit.scaleDown, child: Text(context.l10n.severityMajor))),
-                    ButtonSegment(value: 'inspection', label: FittedBox(fit: BoxFit.scaleDown, child: Text(context.l10n.severityInspection))),
-                    ButtonSegment(value: 'disabled', label: FittedBox(fit: BoxFit.scaleDown, child: Text(context.l10n.severityDisabled))),
-                  ],
-                  selected: {_severity},
-                  onSelectionChanged: (val) => setState(() => _severity = val.first),
-                ),
                 const SizedBox(height: 16),
                 Text(context.l10n.incidentsRuleViolationsLabel, style: const TextStyle(fontWeight: FontWeight.w600)),
                 const SizedBox(height: 8),
@@ -1695,19 +1736,23 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
                 Row(
                   children: [
                     Expanded(
-                        child: SizedBox(
-                          height: 48,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 48),
                           child: OutlinedButton(
                             key: const ValueKey('cancel_note_button'),
                             onPressed: () => Navigator.pop(context),
-                            child: Text(context.l10n.commonCancel, style: const TextStyle(fontSize: 16)),
+                            child: Text(
+                              context.l10n.commonCancel,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(fontSize: 16),
+                            ),
                           ),
                         ),
                       ),
                     const SizedBox(width: 12),
                     Expanded(
-                child: SizedBox(
-                  height: 48,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
                   child: ElevatedButton(
                     key: const ValueKey('save_note_button'),
                     style: ElevatedButton.styleFrom(
@@ -1785,6 +1830,7 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
                       widget.existingNote != null
                           ? context.l10n.commonSaveChanges
                           : context.l10n.commonSaveNote,
+                      textAlign: TextAlign.center,
                       style: const TextStyle(fontSize: 16),
                     ),
                   ),
