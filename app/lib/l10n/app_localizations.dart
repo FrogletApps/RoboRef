@@ -296,6 +296,12 @@ abstract class AppLocalizations {
   /// **'Remove from recent'**
   String get homeRemoveFromRecent;
 
+  /// Tooltip for the overflow menu button on a recent tournament card
+  ///
+  /// In en, this message translates to:
+  /// **'More options for {eventName}'**
+  String homeMoreOptionsForEventTooltip(String eventName);
+
   /// Quick action button and screen title for sharing the RoboRef app
   ///
   /// In en, this message translates to:

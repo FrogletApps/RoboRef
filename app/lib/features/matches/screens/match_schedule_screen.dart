@@ -653,7 +653,7 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
 
             return ConstrainedBox(
               constraints: BoxConstraints(
-                maxHeight: MediaQuery.of(context).size.height * 0.8,
+                maxHeight: MediaQuery.sizeOf(context).height * 0.8,
               ),
               child: Padding(
                 padding: const EdgeInsets.all(16.0),
@@ -782,6 +782,57 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
         return (a.key.ruleCode ?? '').compareTo(b.key.ruleCode ?? '');
       });
 
+    final teamPill = ExcludeSemantics(
+      child: _buildTeamPill(teamNumber, allianceColor),
+    );
+    final addNoteButton = FilledButton.tonalIcon(
+      key: ValueKey('add_note_$teamNumber'),
+      onPressed: () {
+        Navigator.pop(sheetContext);
+        showModalBottomSheet(
+          context: context,
+          isScrollControlled: true,
+          useSafeArea: true,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          ),
+          builder: (c) => AddIncidentSheet(
+            initialMatch: displayMatchName,
+            initialTeam: teamNumber,
+          ),
+        );
+      },
+      icon: const Icon(Symbols.note_stack_add, size: 16),
+      label: Text(context.l10n.commonAddNote),
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(48, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+      ),
+    );
+    final notesContent = teamNotes.isEmpty
+        ? Text(
+            context.l10n.matchScheduleNoNotesLogged,
+            style: TextStyle(
+              fontSize: 12,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          )
+        : Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: violationEntries
+                .map((entry) => _buildViolationPill(
+                      context: context,
+                      ruleset: ruleset,
+                      severity: entry.key.severity,
+                      ruleCode: entry.key.ruleCode,
+                      count: entry.value,
+                    ))
+                .toList(),
+          );
+    final centerAddNote = violationEntries.length <= 1;
+
     return Semantics(
       key: ValueKey('match_team_$teamNumber'),
       container: true,
@@ -796,68 +847,40 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
             color: allianceColor.withValues(alpha: 0.3),
           ),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                ExcludeSemantics(
-                  child: _buildTeamPill(teamNumber, allianceColor),
-                ),
-              FilledButton.tonalIcon(
-                key: ValueKey('add_note_$teamNumber'),
-                onPressed: () {
-                  Navigator.pop(sheetContext);
-                  showModalBottomSheet(
-                    context: context,
-                    isScrollControlled: true,
-                    useSafeArea: true,
-                    shape: const RoundedRectangleBorder(
-                      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        child: centerAddNote
+            ? Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        teamPill,
+                        const SizedBox(height: 8),
+                        notesContent,
+                      ],
                     ),
-                    builder: (c) => AddIncidentSheet(
-                      initialMatch: displayMatchName,
-                      initialTeam: teamNumber,
-                    ),
-                  );
-                },
-                icon: const Icon(Symbols.note_stack_add, size: 16),
-                label: Text(context.l10n.commonAddNote),
-                style: FilledButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  minimumSize: const Size(0, 34),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                ),
+                  ),
+                  const SizedBox(width: 12),
+                  addNoteButton,
+                ],
+              )
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      teamPill,
+                      addNoteButton,
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  notesContent,
+                ],
               ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          if (teamNotes.isEmpty)
-            Text(
-              context.l10n.matchScheduleNoNotesLogged,
-              style: TextStyle(
-                fontSize: 12,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            )
-          else
-            Wrap(
-              spacing: 6,
-              runSpacing: 4,
-              children: violationEntries
-                  .map((entry) => _buildViolationPill(
-                        context: context,
-                        ruleset: ruleset,
-                        severity: entry.key.severity,
-                        ruleCode: entry.key.ruleCode,
-                        count: entry.value,
-                      ))
-                  .toList(),
-            ),
-        ],
-        ),
       ),
     );
   }

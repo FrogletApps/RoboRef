@@ -428,7 +428,7 @@ class _RulesScreenState extends ConsumerState<RulesScreen> {
               color: Theme.of(context).brightness == Brightness.dark
                   ? const Color(0xFF991B1B)
                   : const Color(0xFFDC2626),
-              padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
+              padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
               child: SafeArea(
                 top: false,
                 child: Row(
@@ -448,8 +448,7 @@ class _RulesScreenState extends ConsumerState<RulesScreen> {
                     IconButton(
                       icon: const Icon(Icons.close, color: Colors.white, size: 20),
                       tooltip: context.l10n.rulesDismissDisclaimerTooltip,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                       onPressed: () {
                         ref.read(rulesDisclaimerProvider.notifier).dismiss(activeSku);
                       },
