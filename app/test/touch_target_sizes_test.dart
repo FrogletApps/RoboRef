@@ -224,6 +224,109 @@ void main() {
     );
 
     testWidgets(
+      'HomeScreen event card preserves 14dp padding, 8dp title spacing, aligned menu icon, and 48dp touch target',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        var navigatedToIncidents = false;
+        await tester.pumpWidget(
+          buildTestableScreen(
+            child: HomeScreen(
+              onNavigateToIncidents: () {
+                navigatedToIncidents = true;
+              },
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final cardFinder = find.ancestor(
+          of: find.text('RE-VIQRC-26-1002'),
+          matching: find.byType(Card),
+        );
+        expect(cardFinder, findsOneWidget);
+
+        // Measure the visible card surface (InkWell), excluding Card's outer margin.
+        final cardSurfaceFinder = find.descendant(
+          of: cardFinder,
+          matching: find.byType(InkWell),
+        ).first;
+        final skuBadgeFinder = find.ancestor(
+          of: find.text('RE-VIQRC-26-1002'),
+          matching: find.byType(Container),
+        ).first;
+        final eventNameFinder = find.descendant(
+          of: cardFinder,
+          matching: find.text('2026 State VIQRC Championship'),
+        );
+        final menuButtonFinder = find.descendant(
+          of: cardFinder,
+          matching: find.byType(PopupMenuButton<String>),
+        );
+        final menuIconFinder = find.descendant(
+          of: menuButtonFinder,
+          matching: find.byIcon(Icons.more_vert),
+        );
+
+        final cardRect = tester.getRect(cardSurfaceFinder);
+        final wrapFinder = find.descendant(
+          of: cardFinder,
+          matching: find.byType(Wrap),
+        );
+        final wrapRect = tester.getRect(wrapFinder);
+        final skuRect = tester.getRect(skuBadgeFinder);
+        final eventNameRect = tester.getRect(eventNameFinder);
+        final menuRect = tester.getRect(menuButtonFinder);
+        final iconRect = tester.getRect(menuIconFinder);
+
+        // 14dp top padding above SKU badge and 8dp gap before event name.
+        expect(skuRect.top - cardRect.top, closeTo(14.0, 1.0));
+        expect(eventNameRect.top - wrapRect.bottom, closeTo(8.0, 1.0));
+
+        // 48x48dp touch target contained within card bounds without overlapping top-row widgets.
+        expect(menuRect.width, greaterThanOrEqualTo(48.0));
+        expect(menuRect.height, greaterThanOrEqualTo(48.0));
+        expect(menuRect.top, greaterThanOrEqualTo(cardRect.top));
+        expect(menuRect.bottom, lessThanOrEqualTo(cardRect.bottom));
+        expect(menuRect.right, lessThanOrEqualTo(cardRect.right));
+        expect(menuRect.overlaps(skuRect), isFalse);
+
+        final topRowTexts = find.descendant(
+          of: wrapFinder,
+          matching: find.byType(Text),
+        );
+        for (final element in topRowTexts.evaluate()) {
+          expect(
+            menuRect.overlaps(tester.getRect(find.byWidget(element.widget))),
+            isFalse,
+          );
+        }
+
+        // Menu icon stays vertically centered with the SKU badge.
+        expect((iconRect.center.dy - skuRect.center.dy).abs(), lessThanOrEqualTo(2.5));
+
+        // When top row fits on a single line (500dp even with Ahem test font),
+        // event name sits 8dp directly below the SKU badge.
+        tester.view.physicalSize = const Size(500, 844);
+        await tester.pumpAndSettle();
+        expect(
+          tester.getRect(eventNameFinder).top - tester.getRect(skuBadgeFinder).bottom,
+          closeTo(8.0, 1.0),
+        );
+
+        // Card tap still triggers event navigation.
+        await tester.tap(eventNameFinder);
+        await tester.pumpAndSettle();
+        expect(navigatedToIncidents, isTrue);
+      },
+    );
+
+    testWidgets(
       'EventSelectionScreen Reset Filters button is >= 48x48 and does not collide with Region/Division chips',
       (tester) async {
         tester.view.physicalSize = const Size(390, 844);

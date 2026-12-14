@@ -2,6 +2,7 @@
 
 ## 2026.12.14+370
 
+- **Home event card spacing**: Restored original event card spacing while keeping the 48dp menu touch target.
 - **Match list layout**: Adjusted layout to look more consistent
 - **Dark theme buttons**: Dark theme buttons use the vivid green rather than mint green
 
