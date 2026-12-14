@@ -832,7 +832,7 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
                 ),
                 const SizedBox(height: 12),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  padding: const EdgeInsets.fromLTRB(14, 2, 4, 2),
                   decoration: BoxDecoration(
                     color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
                     borderRadius: BorderRadius.circular(8),
@@ -859,11 +859,9 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
                           letterSpacing: 2,
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 4),
                       IconButton(
                         icon: const Icon(Icons.copy, size: 16),
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(),
                         tooltip: context.l10n.eventShareCopyCodeTooltip,
                         onPressed: () {
                           Clipboard.setData(ClipboardData(text: shareId));

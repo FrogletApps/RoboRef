@@ -161,6 +161,15 @@
   "@homeRemoveFromRecent": {
     "description": "Menu item to remove an event from the recent list"
   },
+  "homeMoreOptionsForEventTooltip": "More options for {eventName}",
+  "@homeMoreOptionsForEventTooltip": {
+    "description": "Tooltip for the overflow menu button on a recent tournament card",
+    "placeholders": {
+      "eventName": {
+        "type": "String"
+      }
+    }
+  },
   "homeShareRoboRef": "Share RoboRef",
   "@homeShareRoboRef": {
     "description": "Quick action button and screen title for sharing the RoboRef app"
