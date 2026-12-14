@@ -65,14 +65,14 @@ Future<String> loadLocalizedAssetString(
 
     for (final candidate in candidates) {
       try {
-        return await effectiveBundle.loadString(candidate);
+        return await effectiveBundle.loadString(candidate, cache: false);
       } catch (_) {
         // Fallback to next candidate
       }
     }
   }
 
-  return await effectiveBundle.loadString(baseAssetPath);
+  return await effectiveBundle.loadString(baseAssetPath, cache: false);
 }
 
 /// Translates a canonical VEX rule group category name into its localized display label,

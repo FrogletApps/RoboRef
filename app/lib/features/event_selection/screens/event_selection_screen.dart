@@ -686,7 +686,10 @@ class _EventSelectionScreenState extends ConsumerState<EventSelectionScreen> {
                           child: Text(
                             searchSummary,
                             textAlign: TextAlign.end,
-                            style: const TextStyle(fontSize: 12, color: Colors.grey),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            ),
                           ),
                         ),
                       ),
@@ -711,7 +714,12 @@ class _EventSelectionScreenState extends ConsumerState<EventSelectionScreen> {
                           children: [
                             const CircularProgressIndicator(),
                             const SizedBox(height: 16),
-                            Text(context.l10n.eventSelectionLoadingEvents, style: const TextStyle(color: Colors.grey)),
+                            Text(
+                              context.l10n.eventSelectionLoadingEvents,
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -734,7 +742,10 @@ class _EventSelectionScreenState extends ConsumerState<EventSelectionScreen> {
                             const SizedBox(height: 6),
                             Text(
                               context.l10n.eventSelectionNoEventsSubtitle,
-                              style: const TextStyle(color: Colors.grey, fontSize: 13),
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                fontSize: 13,
+                              ),
                             ),
                             const SizedBox(height: 16),
                             Wrap(
@@ -782,6 +793,11 @@ class _EventSelectionScreenState extends ConsumerState<EventSelectionScreen> {
                   else
                     ...displayEvents.map((event) {
                       final color = getSkuColor(event.sku);
+                      final colorScheme = Theme.of(context).colorScheme;
+                      final skuTextColor = getSkuForegroundColor(
+                        event.sku,
+                        Theme.of(context).brightness,
+                      );
                       final dateRange = formatEventDateRange(event.startDate, event.endDate, locale);
 
                       return Card(
@@ -808,7 +824,7 @@ class _EventSelectionScreenState extends ConsumerState<EventSelectionScreen> {
                                       child: Text(
                                         event.sku,
                                         style: TextStyle(
-                                          color: color,
+                                          color: skuTextColor,
                                           fontWeight: FontWeight.bold,
                                           fontSize: 12,
                                           fontFamily: 'monospace',
@@ -818,7 +834,7 @@ class _EventSelectionScreenState extends ConsumerState<EventSelectionScreen> {
                                     if (dateRange.isNotEmpty)
                                       Text(
                                         dateRange,
-                                        style: const TextStyle(fontSize: 12, color: Colors.grey),
+                                        style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
                                       ),
                                   ],
                                 ),
@@ -835,14 +851,14 @@ class _EventSelectionScreenState extends ConsumerState<EventSelectionScreen> {
                                   const SizedBox(height: 4),
                                   Row(
                                     children: [
-                                      const Icon(Icons.location_on_outlined, size: 14, color: Colors.grey),
+                                      Icon(Icons.location_on_outlined, size: 14, color: colorScheme.onSurfaceVariant),
                                       const SizedBox(width: 4),
                                       Expanded(
                                         child: Text(
                                           [event.venue, event.city, event.region]
                                               .where((s) => s != null && s.isNotEmpty)
                                               .join(', '),
-                                          style: const TextStyle(fontSize: 12, color: Colors.grey),
+                                          style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
                                           overflow: TextOverflow.ellipsis,
                                         ),
                                       ),

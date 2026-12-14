@@ -125,7 +125,10 @@ class _RuleSelectionSheetState extends State<RuleSelectionSheet> {
                             widget.ruleset.gameTitle,
                             widget.ruleset.rules.length,
                           ),
-                          style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
                         ),
                       ],
                     ),
@@ -133,12 +136,17 @@ class _RuleSelectionSheetState extends State<RuleSelectionSheet> {
                   if (_selectedRules.isNotEmpty)
                     TextButton(
                       onPressed: () => setState(() => _selectedRules.clear()),
-                      child: Text(context.l10n.commonClearAll, style: const TextStyle(color: Colors.redAccent)),
+                      child: Text(
+                        context.l10n.commonClearAll,
+                        style: TextStyle(
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? Colors.red.shade300
+                              : Colors.red.shade800,
+                        ),
+                      ),
                     ),
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Theme.of(context).colorScheme.primary,
-                      foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                     ),
                     onPressed: () => Navigator.pop(context, _selectedRules),
@@ -232,7 +240,10 @@ class _RuleSelectionSheetState extends State<RuleSelectionSheet> {
                             const SizedBox(height: 4),
                             Text(
                               context.l10n.ruleSelectionNoMatchingRulesSubtitle,
-                              style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                              ),
                             ),
                           ],
                         ),
@@ -331,7 +342,7 @@ class _RuleSelectionSheetState extends State<RuleSelectionSheet> {
                                               localizeRuleGroup(context, rule.group),
                                               style: TextStyle(
                                                 fontSize: 11,
-                                                color: Colors.grey.shade600,
+                                                color: Theme.of(context).colorScheme.onSurfaceVariant,
                                               ),
                                             ),
                                           ],

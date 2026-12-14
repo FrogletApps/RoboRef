@@ -65,11 +65,11 @@ class ShareScreen extends StatelessWidget {
                       fontFamily: 'monospace',
                       color: Theme.of(context).colorScheme.onSurface,
                     ),
-                    children: const [
-                      TextSpan(text: 'RoboRef'),
+                    children: [
+                      const TextSpan(text: 'RoboRef'),
                       TextSpan(
                         text: '.app',
-                        style: TextStyle(color: Colors.grey),
+                        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                       ),
                     ],
                   ),
@@ -79,7 +79,7 @@ class ShareScreen extends StatelessWidget {
                 Text(
                   context.l10n.shareDescription,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.grey, fontSize: 13.5),
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13.5),
                 ),
                 const SizedBox(height: 28),
 
