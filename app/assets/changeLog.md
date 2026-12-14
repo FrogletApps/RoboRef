@@ -1,12 +1,18 @@
 # Change Log
 
-## 2026.12.13+352
+## 2026.12.14+370
+
+- **Match list layout**: Adjusted layout to look more consistent
+- **Dark theme buttons**: Dark theme buttons use the vivid green rather than mint green
+
+## 2026.12.13+360
 
 - **New/Edit Note Rules List**: Dynamically show between 2 and 6 rule chips based on available screen space to avoid scrolling.
 - **Label changed**: Renamed "Rule Violations" to "Most Common Rule Violations" in New/Edit Note
 - **Notes Badge Consistency**: Renamed the "MAJOR VIOLATION" badge on notes to "MAJOR".
-- **Web/PWA Accessibility**: Enabled pinch-to-zoom, declared page language, added live status announcements on the loading splash screen, and respected reduced motion preferences.
 - **Color Contrast & Alliance Labels**: Improved text and badge color contrast across light and dark themes, and added explicit RED/BLUE alliance badges in the match details sheet.
+- **Text Scaling Accessibility**: Respect OS font scaling on the Home and Share screens and wrapped Note Type options into chips on narrow or enlarged-text screens.
+- **Accessibility**: Improved Web/PWA accessibility (like respecting reduced motion preferences.)
 - **Touch Target Sizes**: Enlarged touch targets on Home event menus, Event Share copy code, Rules disclaimer dismiss, and Match Details Add Note buttons, and added descriptive tooltips to recent event menus.
 - **Match Details Add Note Alignment**: Vertically centered the Add Note button when space allows and moved it up when violation pills wrap underneath.
 - **Backend changes**: Updated how the application is deployed

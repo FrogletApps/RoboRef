@@ -170,6 +170,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               children: [
                                 // Top Row: SKU Badge + Dates + Sharing indicator
                                 Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Expanded(
                                       child: Wrap(
@@ -345,7 +346,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Container(
-      height: 56,
+      constraints: const BoxConstraints(minHeight: 56),
       padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF18181B) : const Color(0xFFF4F4F5),
@@ -384,9 +385,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
           // Title
           Expanded(
-            child: RichText(
-              overflow: TextOverflow.ellipsis,
-              text: TextSpan(
+            child: Text.rich(
+              TextSpan(
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
@@ -404,6 +404,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ),
                 ],
               ),
+              overflow: TextOverflow.ellipsis,
             ),
           ),
 

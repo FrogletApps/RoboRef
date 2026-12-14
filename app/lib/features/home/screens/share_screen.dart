@@ -57,8 +57,8 @@ class ShareScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 16),
-                RichText(
-                  text: TextSpan(
+                Text.rich(
+                  TextSpan(
                     style: TextStyle(
                       fontSize: 28,
                       fontWeight: FontWeight.bold,
@@ -73,6 +73,7 @@ class ShareScreen extends StatelessWidget {
                       ),
                     ],
                   ),
+                  textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 8),
                 Text(
@@ -133,30 +134,33 @@ class ShareScreen extends StatelessWidget {
                   ),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          child: Text(
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 12,
+                        runSpacing: 8,
+                        children: [
+                          Text(
                             url,
                             style: const TextStyle(fontFamily: 'monospace', fontSize: 14),
-                            overflow: TextOverflow.ellipsis,
                           ),
-                        ),
-                        ElevatedButton.icon(
-                          onPressed: () {
-                            Clipboard.setData(ClipboardData(text: url));
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(context.l10n.shareLinkCopied),
-                                duration: const Duration(seconds: 2),
-                              ),
-                            );
-                          },
-                          icon: const Icon(Icons.copy, size: 16),
-                          label: Text(context.l10n.shareCopyLink),
-                        ),
-                      ],
+                          ElevatedButton.icon(
+                            onPressed: () {
+                              Clipboard.setData(ClipboardData(text: url));
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(context.l10n.shareLinkCopied),
+                                  duration: const Duration(seconds: 2),
+                                ),
+                              );
+                            },
+                            icon: const Icon(Icons.copy, size: 16),
+                            label: Text(context.l10n.shareCopyLink),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
