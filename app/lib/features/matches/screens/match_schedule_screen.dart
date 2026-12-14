@@ -344,6 +344,8 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
                                             ? null
                                             : () => _handleRefreshMatches(context, ref),
                                         style: FilledButton.styleFrom(
+                                          backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
+                                          foregroundColor: Theme.of(context).colorScheme.onSecondaryContainer,
                                           minimumSize: const Size(0, 44),
                                           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                                         ),
@@ -454,7 +456,7 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
                                                       spacing: 6,
                                                       runSpacing: 4,
                                                       children: redTeams.map((team) {
-                                                        return _buildTeamPill(team.toString(), Theme.of(context).colorScheme.primary);
+                                                        return _buildTeamPill(context, team.toString(), Theme.of(context).colorScheme.primary);
                                                       }).toList(),
                                                     ),
                                                   ),
@@ -462,46 +464,36 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
                                               ),
                                             ] else ...[
                                               // Red Alliance
-                                              Row(
-                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                              Wrap(
+                                                spacing: 6,
+                                                runSpacing: 4,
+                                                crossAxisAlignment: WrapCrossAlignment.center,
                                                 children: [
+                                                  ...redTeams.map((team) {
+                                                    return _buildTeamPill(context, team.toString(), Colors.red.shade700);
+                                                  }),
                                                   _buildAllianceLabel(
                                                     context.l10n.matchScheduleAllianceRed,
                                                     Colors.red.shade700,
                                                     textColor: isDark ? Colors.red.shade200 : Colors.red.shade800,
-                                                  ),
-                                                  const SizedBox(width: 6),
-                                                  Expanded(
-                                                    child: Wrap(
-                                                      spacing: 6,
-                                                      runSpacing: 4,
-                                                      children: redTeams.map((team) {
-                                                        return _buildTeamPill(team.toString(), Colors.red.shade700);
-                                                      }).toList(),
-                                                    ),
                                                   ),
                                                 ],
                                               ),
                                               const SizedBox(height: 5),
 
                                               // Blue Alliance
-                                              Row(
-                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                              Wrap(
+                                                spacing: 6,
+                                                runSpacing: 4,
+                                                crossAxisAlignment: WrapCrossAlignment.center,
                                                 children: [
+                                                  ...blueTeams.map((team) {
+                                                    return _buildTeamPill(context, team.toString(), Colors.blue.shade700);
+                                                  }),
                                                   _buildAllianceLabel(
                                                     context.l10n.matchScheduleAllianceBlue,
                                                     Colors.blue.shade700,
                                                     textColor: isDark ? Colors.blue.shade200 : Colors.blue.shade800,
-                                                  ),
-                                                  const SizedBox(width: 6),
-                                                  Expanded(
-                                                    child: Wrap(
-                                                      spacing: 6,
-                                                      runSpacing: 4,
-                                                      children: blueTeams.map((team) {
-                                                        return _buildTeamPill(team.toString(), Colors.blue.shade700);
-                                                      }).toList(),
-                                                    ),
                                                   ),
                                                 ],
                                               ),
@@ -588,10 +580,9 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
 
   Widget _buildAllianceLabel(String text, Color color, {Color? textColor, double? width = 44}) {
     return Container(
-      width: width,
       constraints: width != null ? BoxConstraints(minWidth: width) : null,
-      padding: EdgeInsets.symmetric(
-        horizontal: width == null ? 8 : 4,
+      padding: const EdgeInsets.symmetric(
+        horizontal: 6,
         vertical: 3,
       ),
       decoration: BoxDecoration(
@@ -600,7 +591,7 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
         borderRadius: BorderRadius.circular(6),
       ),
       child: Center(
-        widthFactor: width == null ? 1.0 : null,
+        widthFactor: 1.0,
         child: Text(
           text,
           style: TextStyle(
@@ -613,16 +604,36 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
     );
   }
 
-  Widget _buildTeamPill(String teamNumber, Color color) {
+  Widget _buildTeamPill(BuildContext context, String teamNumber, Color color) {
+    const pillStyle = TextStyle(
+      fontWeight: FontWeight.bold,
+      color: Colors.white,
+      fontSize: 13,
+    );
+    final effectiveStyle = DefaultTextStyle.of(context).style.merge(pillStyle);
+    final painter = TextPainter(
+      text: TextSpan(text: '88888W', style: effectiveStyle),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final minWidth = painter.width.ceilToDouble() + 16.0;
+
     return Container(
+      constraints: BoxConstraints(minWidth: minWidth),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: color,
         borderRadius: BorderRadius.circular(6),
       ),
-      child: Text(
-        teamNumber,
-        style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 13),
+      child: Center(
+        widthFactor: 1.0,
+        child: Text(
+          teamNumber,
+          textAlign: TextAlign.center,
+          maxLines: 1,
+          style: pillStyle,
+        ),
       ),
     );
   }
@@ -838,13 +849,12 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
                       runSpacing: 4,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        _buildTeamPill(teamNumber, allianceColor),
+                        _buildTeamPill(context, teamNumber, allianceColor),
                         if (allianceLabel != null)
                           _buildAllianceLabel(
                             allianceLabel,
                             allianceColor,
                             textColor: allianceLabelTextColor,
-                            width: null,
                           ),
                       ],
                     ),
@@ -871,6 +881,8 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
                 icon: const Icon(Symbols.note_stack_add, size: 16),
                 label: Text(context.l10n.commonAddNote),
                 style: FilledButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
+                  foregroundColor: Theme.of(context).colorScheme.onSecondaryContainer,
                   visualDensity: VisualDensity.compact,
                   minimumSize: const Size(0, 34),
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
