@@ -127,10 +127,16 @@ class AppTheme {
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
-        backgroundColor: brandGreenLight,
-        foregroundColor: const Color(0xFF003824),
+        backgroundColor: vividGreen,
+        foregroundColor: Colors.white,
         elevation: 0,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: vividGreen,
+        foregroundColor: Colors.white,
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -141,8 +147,8 @@ class AppTheme {
       ),
     ),
     floatingActionButtonTheme: const FloatingActionButtonThemeData(
-      backgroundColor: brandGreenLight,
-      foregroundColor: Color(0xFF003824),
+      backgroundColor: vividGreen,
+      foregroundColor: Colors.white,
     ),
     cardTheme: CardThemeData(
       elevation: 0,

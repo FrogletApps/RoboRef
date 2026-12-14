@@ -400,6 +400,13 @@ void main() {
           buildTestableScreen(theme: themeData, child: const MatchScheduleScreen()),
         );
         await tester.pumpAndSettle();
+        expect(tester.getTopLeft(find.text('RED')).dx, greaterThan(tester.getTopLeft(find.text('1114A')).dx));
+        expect(tester.getTopLeft(find.text('RED')).dx, greaterThan(tester.getTopLeft(find.text('2056A')).dx));
+        expect(tester.getTopLeft(find.text('BLUE')).dx, greaterThan(tester.getTopLeft(find.text('148A')).dx));
+        expect(tester.getTopLeft(find.text('BLUE')).dx, greaterThan(tester.getTopLeft(find.text('217A')).dx));
+        final listPill148 = find.ancestor(of: find.text('148A'), matching: find.byType(Container)).first;
+        final listPill1114 = find.ancestor(of: find.text('1114A'), matching: find.byType(Container)).first;
+        expect(tester.getSize(listPill148).width, equals(tester.getSize(listPill1114).width));
         await expectMeetsTextContrastGuideline(tester);
 
         // Open Red vs Blue match details modal
@@ -410,10 +417,20 @@ void main() {
         final redCard2 = find.byKey(const ValueKey('match_team_2056A'));
         final blueCard = find.byKey(const ValueKey('match_team_217A'));
         final blueCard2 = find.byKey(const ValueKey('match_team_148A'));
-        expect(find.descendant(of: redCard, matching: find.text('RED')), findsOneWidget);
+        final redLabel1 = find.descendant(of: redCard, matching: find.text('RED'));
+        final redPill1 = find.descendant(of: redCard, matching: find.text('1114A'));
+        final blueLabel1 = find.descendant(of: blueCard, matching: find.text('BLUE'));
+        final bluePill1 = find.descendant(of: blueCard, matching: find.text('217A'));
+        expect(redLabel1, findsOneWidget);
         expect(find.descendant(of: redCard2, matching: find.text('RED')), findsOneWidget);
-        expect(find.descendant(of: blueCard, matching: find.text('BLUE')), findsOneWidget);
+        expect(blueLabel1, findsOneWidget);
         expect(find.descendant(of: blueCard2, matching: find.text('BLUE')), findsOneWidget);
+        expect(tester.getTopLeft(redLabel1).dx, greaterThan(tester.getTopLeft(redPill1).dx));
+        expect(tester.getTopLeft(blueLabel1).dx, greaterThan(tester.getTopLeft(bluePill1).dx));
+        final modalPill1114 = find.ancestor(of: redPill1, matching: find.byType(Container)).first;
+        final modalPill217 = find.ancestor(of: bluePill1, matching: find.byType(Container)).first;
+        expect(tester.getSize(modalPill1114).width, equals(tester.getSize(modalPill217).width));
+        expect(tester.getSize(modalPill1114).width, equals(tester.getSize(listPill1114).width));
 
         await expectMeetsTextContrastGuideline(tester);
 

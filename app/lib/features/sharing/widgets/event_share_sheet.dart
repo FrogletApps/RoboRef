@@ -1513,7 +1513,7 @@ class _RenameRefereeDialogState extends State<_RenameRefereeDialog> {
               ? const SizedBox(
                   width: 16,
                   height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                  child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
                 )
               : Text(context.l10n.commonSave),
         ),

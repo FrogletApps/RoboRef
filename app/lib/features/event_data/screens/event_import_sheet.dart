@@ -124,11 +124,11 @@ class _EventImportSheetState extends ConsumerState<EventImportSheet> {
               child: ElevatedButton.icon(
                 onPressed: _isLoading ? null : _handleCsvImport,
                 icon: _isLoading
-                    ? SizedBox(
+                    ? const SizedBox(
                         width: 18,
                         height: 18,
                         child: CircularProgressIndicator(
-                          color: Theme.of(context).colorScheme.onPrimary,
+                          color: Colors.white,
                           strokeWidth: 2,
                         ),
                       )
