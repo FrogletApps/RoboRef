@@ -90,6 +90,9 @@ class EventFiltersBar extends ConsumerWidget {
             : selectedPrograms.contains(program);
         final displayLabel =
             program == 'All' ? context.l10n.commonAll : program;
+        final selectedForegroundColor = program == 'All'
+            ? Theme.of(context).colorScheme.onPrimary
+            : Colors.white;
         return FilterChip(
           label: Text(displayLabel),
           selected: isSelected,
@@ -103,14 +106,14 @@ class EventFiltersBar extends ConsumerWidget {
             onFiltersChanged();
           },
           showCheckmark: program != 'All',
-          checkmarkColor: Colors.white,
+          checkmarkColor: selectedForegroundColor,
           backgroundColor: Theme.of(context)
               .colorScheme
               .surfaceContainerHighest
               .withValues(alpha: 0.3),
           selectedColor: _programChipColor(context, program),
           labelStyle: TextStyle(
-            color: isSelected ? Colors.white : null,
+            color: isSelected ? selectedForegroundColor : null,
             fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
           ),
         );
@@ -639,7 +642,7 @@ class _RegionPickerSheetState extends State<RegionPickerSheet> {
                               Icons.public,
                               color: isSelected
                                   ? theme.colorScheme.primary
-                                  : Colors.grey,
+                                  : theme.colorScheme.onSurfaceVariant,
                             ),
                             title: Text(
                               context.l10n.eventSelectionAllRegions,
@@ -681,7 +684,7 @@ class _RegionPickerSheetState extends State<RegionPickerSheet> {
                             size: 20,
                             color: isSelected
                                 ? theme.colorScheme.primary
-                                : Colors.grey,
+                                : theme.colorScheme.onSurfaceVariant,
                           ),
                           title: Text(
                             region,
@@ -700,9 +703,9 @@ class _RegionPickerSheetState extends State<RegionPickerSheet> {
                                   context.l10n.eventSelectionRegionIncludes(
                                     '${matchingDivisions.take(3).join(', ')}${matchingDivisions.length > 3 ? '...' : ''}',
                                   ),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
-                                    color: Colors.grey,
+                                    color: theme.colorScheme.onSurfaceVariant,
                                   ),
                                 )
                               : null,
@@ -898,7 +901,7 @@ class _DivisionPickerSheetState extends State<DivisionPickerSheet> {
                               Icons.place,
                               color: isSelected
                                   ? theme.colorScheme.primary
-                                  : Colors.grey,
+                                  : theme.colorScheme.onSurfaceVariant,
                             ),
                             title: Text(
                               widget.config.allLabel(context),
@@ -937,7 +940,7 @@ class _DivisionPickerSheetState extends State<DivisionPickerSheet> {
                                 size: 20,
                                 color: isSelected
                                     ? theme.colorScheme.primary
-                                    : Colors.grey,
+                                    : theme.colorScheme.onSurfaceVariant,
                               ),
                               title: Text(
                                 divName,

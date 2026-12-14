@@ -98,12 +98,16 @@ class _RulesScreenState extends ConsumerState<RulesScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
-                      color: Colors.grey.withValues(alpha: 0.15),
+                      color: Theme.of(ctx).colorScheme.surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
                       localizeRuleGroup(ctx, rule.group),
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Colors.grey),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
                 ],
@@ -135,10 +139,6 @@ class _RulesScreenState extends ConsumerState<RulesScreen> {
                   if (rule.link != null)
                     Expanded(
                       child: ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Theme.of(ctx).colorScheme.primary,
-                          foregroundColor: Colors.white,
-                        ),
                         onPressed: () {
                           Navigator.pop(ctx);
                           _launchExternalUrl(context, rule.link!);
@@ -344,7 +344,10 @@ class _RulesScreenState extends ConsumerState<RulesScreen> {
                           const SizedBox(height: 6),
                           Text(
                             context.l10n.rulesNoMatchingRulesSubtitle,
-                            style: const TextStyle(color: Colors.grey, fontSize: 13),
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
+                              fontSize: 13,
+                            ),
                           ),
                         ],
                       ),
@@ -400,11 +403,18 @@ class _RulesScreenState extends ConsumerState<RulesScreen> {
                                     Expanded(
                                       child: Text(
                                         localizeRuleGroup(context, rule.group),
-                                        style: const TextStyle(fontSize: 11.5, color: Colors.grey),
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                        ),
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
-                                    const Icon(Icons.chevron_right, size: 18, color: Colors.grey),
+                                    Icon(
+                                      Icons.chevron_right,
+                                      size: 18,
+                                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                    ),
                                   ],
                                 ),
                                 const SizedBox(height: 8),

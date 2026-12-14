@@ -248,11 +248,18 @@ class _IncidentLoggerScreenState extends State<IncidentLoggerScreen> {
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Icon(Symbols.note_stack, size: 64, color: Colors.grey.shade400),
+                                Icon(
+                                  Symbols.note_stack,
+                                  size: 64,
+                                  color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                                ),
                                 const SizedBox(height: 12),
                                 Text(
                                   emptyMessage,
-                                  style: TextStyle(color: Colors.grey.shade600, fontSize: 16),
+                                  style: TextStyle(
+                                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                    fontSize: 16,
+                                  ),
                                 ),
                               ],
                             ),
@@ -310,7 +317,10 @@ class _IncidentLoggerScreenState extends State<IncidentLoggerScreen> {
                                         const SizedBox(width: 8),
                                         Text(
                                           formatMatchShortName(note.matchId!),
-                                          style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.grey),
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w600,
+                                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                          ),
                                         ),
                                       ],
                                     ],
@@ -1298,7 +1308,11 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
                     children: [
                       Text(
                         context.l10n.incidentsTeamsInMatch,
-                        style: TextStyle(fontSize: 12, color: Colors.grey.shade600, fontWeight: FontWeight.w500),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                       ...matchTeams.map((team) {
                         final isSelected = _teamController.text.trim().toUpperCase() == team.toUpperCase();
@@ -1710,10 +1724,6 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
                   height: 48,
                   child: ElevatedButton(
                     key: const ValueKey('save_note_button'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Theme.of(context).colorScheme.primary,
-                      foregroundColor: Colors.white,
-                    ),
                     onPressed: _isProcessingPhoto
                         ? null
                         : () {

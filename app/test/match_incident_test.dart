@@ -303,6 +303,7 @@ void main() {
     // Verify 1114A combined violation pills (rule type and rule reference in the same pill)
     final team1114Card = find.byKey(const ValueKey('match_team_1114A'));
     expect(team1114Card, findsOneWidget);
+    expect(find.descendant(of: team1114Card, matching: find.text('RED')), findsOneWidget);
     expect(find.descendant(of: team1114Card, matching: find.text('Major <SG1> ×1')), findsOneWidget);
     expect(find.descendant(of: team1114Card, matching: find.text('Major <GG2> ×1')), findsOneWidget);
     expect(find.descendant(of: team1114Card, matching: find.text('Minor <SG1> ×1')), findsOneWidget);
@@ -342,9 +343,10 @@ void main() {
     expect(majorColor, isNot(equals(teamRedColor)));
     expect(minorColor, equals(Colors.yellow.shade600));
 
-    // Verify 217A combined violation pill (Disabled <S1> ×1)
+    // Verify 217A combined violation pill (Disabled <S1> ×1) and explicit BLUE alliance badge
     final team217Card = find.byKey(const ValueKey('match_team_217A'));
     expect(team217Card, findsOneWidget);
+    expect(find.descendant(of: team217Card, matching: find.text('BLUE')), findsOneWidget);
     expect(find.descendant(of: team217Card, matching: find.text('Disabled <S1> ×1')), findsOneWidget);
 
     // Verify teams without notes show 'No notes logged'
@@ -1268,7 +1270,10 @@ void main() {
 
     final oldQ1Text = tester.widget<Text>(oldQ1Finder);
     final newQ1Text = tester.widget<Text>(newQ1Finder);
-    expect(oldQ1Text.style?.color, equals(Colors.grey));
+    expect(
+      oldQ1Text.style?.color,
+      equals(Theme.of(tester.element(oldQ1Finder)).colorScheme.onSurfaceVariant),
+    );
     expect(newQ1Text.style?.color, isNull);
 
     // Both old team (2056A) and new team (9999Z) for Q1 are visible, while Q2's old team (3333C) was replaced by 7777G
