@@ -11,6 +11,7 @@
 - **Label changed**: Renamed "Rule Violations" to "Most Common Rule Violations" in New/Edit Note
 - **Notes Badge Consistency**: Renamed the "MAJOR VIOLATION" badge on notes to "MAJOR".
 - **Color Contrast & Alliance Labels**: Improved text and badge color contrast across light and dark themes, and added explicit RED/BLUE alliance badges in the match details sheet.
+- **Text Scaling Accessibility**: Respect OS font scaling on the Home and Share screens and wrapped Note Type options into chips on narrow or enlarged-text screens.
 - **Accessibility**: Improved Web/PWA accessibility (like respecting reduced motion preferences.)
 - **Touch Target Sizes**: Enlarged touch targets on Home event menus, Event Share copy code, Rules disclaimer dismiss, and Match Details Add Note buttons, and added descriptive tooltips to recent event menus.
 - **Match Details Add Note Alignment**: Vertically centered the Add Note button when space allows and moved it up when violation pills wrap underneath.
