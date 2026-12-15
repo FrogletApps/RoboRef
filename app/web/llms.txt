@@ -1,0 +1,32 @@
+# RoboRef
+
+> RoboRef is an offline-first match anomaly log and referee assistant for Head Referees at VEX Robotics competitions (V5RC, VIQRC, VEX U, and VEX AI). Available as a Web PWA at https://roboref.app and on Android via Google Play.
+
+RoboRef is built by FrogletApps as a cross-platform Flutter client (Web/PWA, Android, and iOS) backed by Drift (SQLite) for full offline operation in competition venues with limited or no internet access.
+
+- **Core Workflows**: Rapidly log match rule infractions with rule codes, severity levels (Minor, Major, Warning, DQ), referee attribution, "For Judges" flags, edit history, and up to 20 compressed, EXIF-stripped photo attachments per note.
+- **Pre-Match Context & Rules**: Review cumulative prior team incident histories before matches start and search built-in quick-reference VEX game manual rules.
+- **Event Data Ingestion**: Import tournament schedules and team lists via the VEX Events API v2 (proxied through the sync server) or offline Tournament Manager CSV files.
+- **Optional Multi-Device Sync**: Works completely offline with no account required; optionally share and sync event workspaces across referee devices over a local venue LAN server (`http://roboref.local:8080`) or Cloudflare cloud sync (`https://roboref.app`), powered by the separate Hono/TypeScript `RoboAppsServer` backend.
+- **Privacy & Independence**: Zero ads, zero tracking, and automatic 60-day server purge for synced photos. RoboRef is an independent project and is not affiliated with, sponsored by, or endorsed by VEX Robotics, Inc., Innovation First International, Inc., or the Robotics Education & Competition Foundation / Global Robotics & Science Foundation.
+- **Contact**: dev@roboref.app
+
+## App & Web
+
+- [RoboRef Web App (PWA)](https://roboref.app/): Offline-first web application for Head Referees and tournament staff.
+- [RoboRef on Google Play](https://play.google.com/store/apps/details?id=app.roboref): Official Android application listing.
+- [Privacy Policy](https://roboref.app/privacy): Offline-first data handling, optional LAN/cloud sync, device permissions, and 60-day photo retention policy (supports `Accept: text/markdown` and `Accept: text/plain`).
+
+## Documentation & Source
+
+- [GitHub Repository](https://github.com/FrogletApps/RoboRef): Official Flutter client and Cloudflare web worker source repository.
+- [Project README](https://raw.githubusercontent.com/FrogletApps/RoboRef/main/README.md): Features, architecture, repository structure, local development, build scripts, and Cloudflare deployment guide.
+- [Privacy Policy (Markdown)](https://raw.githubusercontent.com/FrogletApps/RoboRef/main/app/assets/privacy.md): Raw Markdown source of the RoboRef privacy policy.
+
+## Optional
+
+- [Changelog](https://raw.githubusercontent.com/FrogletApps/RoboRef/main/app/assets/changeLog.md): Release history and versioned user-facing changes (CalVer `YYYY.M.D+build`).
+- [Security Policy](https://raw.githubusercontent.com/FrogletApps/RoboRef/main/SECURITY.md): Supported versions, scope, and private vulnerability reporting instructions.
+- [Trademark & Brand Policy](https://raw.githubusercontent.com/FrogletApps/RoboRef/main/TRADEMARKS.md): Rules governing use of the RoboRef name, logos, domains, and fork branding.
+- [License](https://raw.githubusercontent.com/FrogletApps/RoboRef/main/LICENSE): RoboRef Source-Available Non-Commercial License (v1.1).
+- [AI Agent Guidelines](https://raw.githubusercontent.com/FrogletApps/RoboRef/main/AGENTS.md): Repository architecture, accessibility conventions, and development rules for coding agents.

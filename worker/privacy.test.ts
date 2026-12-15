@@ -179,4 +179,69 @@ describe("RoboRef Web Worker (/privacy & Static Assets)", () => {
     assert.strictEqual(res.status, 200);
     assert.strictEqual(res.headers.get("X-Robots-Tag"), "noindex, nofollow");
   });
+
+  it("delegates live /llms.txt requests to ASSETS without X-Robots-Tag", async () => {
+    const worker = createWebWorker();
+    const llmsTxt = "# RoboRef\n\n> Summary\n";
+    let forwardedUrl = "";
+
+    const res = await worker.fetch(new Request("https://roboref.app/llms.txt"), {
+      ENVIRONMENT: "live",
+      ASSETS: {
+        fetch: async (input: RequestInfo | URL) => {
+          forwardedUrl = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+          return new Response(llmsTxt, {
+            status: 200,
+            headers: { "Content-Type": "text/plain; charset=utf-8" },
+          });
+        },
+      },
+    });
+
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(forwardedUrl, "https://roboref.app/llms.txt");
+    assert.strictEqual(res.headers.get("X-Robots-Tag"), null);
+    assert.strictEqual(await res.text(), llmsTxt);
+  });
+
+  it("sets X-Robots-Tag noindex, nofollow on test /llms.txt", async () => {
+    const worker = createWebWorker();
+    const llmsTxt = "# RoboRef\n\n> Summary\n";
+
+    const res = await worker.fetch(new Request("https://test.roboref.app/llms.txt"), {
+      ENVIRONMENT: "test",
+      ASSETS: {
+        fetch: async () =>
+          new Response(llmsTxt, {
+            status: 200,
+            headers: { "Content-Type": "text/plain; charset=utf-8" },
+          }),
+      },
+    });
+
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.headers.get("X-Robots-Tag"), "noindex, nofollow");
+    assert.strictEqual(await res.text(), llmsTxt);
+  });
+
+  it("returns empty body and X-Robots-Tag on HEAD /llms.txt for workers.dev", async () => {
+    const worker = createWebWorker();
+
+    const res = await worker.fetch(
+      new Request("https://roboref-test.example.workers.dev/llms.txt", { method: "HEAD" }),
+      {
+        ASSETS: {
+          fetch: async () =>
+            new Response("# RoboRef\n", {
+              status: 200,
+              headers: { "Content-Type": "text/plain; charset=utf-8" },
+            }),
+        },
+      }
+    );
+
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.headers.get("X-Robots-Tag"), "noindex, nofollow");
+    assert.strictEqual(await res.text(), "");
+  });
 });

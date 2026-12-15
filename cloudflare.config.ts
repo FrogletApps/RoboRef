@@ -21,7 +21,7 @@ export default defineConfig(({ mode }) => {
       },
       assets: {
         notFoundHandling: "single-page-application",
-        runWorkerFirst: ["/privacy", "/privacy/", "/robots.txt"],
+        runWorkerFirst: ["/privacy", "/privacy/", "/robots.txt", "/llms.txt"],
       },
       domains: [isLive ? "roboref.app" : "test.roboref.app"],
       env: {

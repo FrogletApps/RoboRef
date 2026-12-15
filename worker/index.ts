@@ -90,6 +90,20 @@ export function createWebWorker() {
         }
       }
 
+      if ((request.method === "GET" || request.method === "HEAD") &&
+          url.pathname === "/llms.txt") {
+        if (nonLive && env?.ASSETS) {
+          const res = await env.ASSETS.fetch(request);
+          const headers = new Headers(res.headers);
+          headers.set("X-Robots-Tag", "noindex, nofollow");
+          return new Response(request.method === "HEAD" ? null : res.body, {
+            status: res.status,
+            statusText: res.statusText,
+            headers,
+          });
+        }
+      }
+
       if (env?.ASSETS) {
         return env.ASSETS.fetch(request);
       }
