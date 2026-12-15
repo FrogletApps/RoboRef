@@ -1,8 +1,11 @@
 # Change Log
 
-## 2026.12.14+370
+## 2026.12.15+382
 
 - **Home event card spacing**: Restored original event card spacing while keeping the 48dp menu touch target.
+
+## 2026.12.14+370
+
 - **Match list layout**: Adjusted layout to look more consistent
 - **Dark theme buttons**: Dark theme buttons use the vivid green rather than mint green
 
