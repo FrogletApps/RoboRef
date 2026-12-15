@@ -104,6 +104,45 @@ export function createWebWorker() {
         }
       }
 
+      if (url.pathname === "/.well-known" || url.pathname.startsWith("/.well-known/")) {
+        const makeWellKnownNotFound = () => {
+          const headers: Record<string, string> = {
+            "Content-Type": "text/plain; charset=utf-8",
+            "Cache-Control": "public, max-age=0, must-revalidate",
+          };
+          if (nonLive) {
+            headers["X-Robots-Tag"] = "noindex, nofollow";
+          }
+          return new Response(request.method === "HEAD" ? null : "Not Found", {
+            status: 404,
+            headers,
+          });
+        };
+
+        if (env?.ASSETS) {
+          const res = await env.ASSETS.fetch(request);
+          const contentType = (res.headers.get("Content-Type") || "").toLowerCase();
+          if (res.status === 404 || (res.status === 200 && contentType.includes("text/html"))) {
+            await res.body?.cancel();
+            return makeWellKnownNotFound();
+          }
+
+          if (nonLive) {
+            const headers = new Headers(res.headers);
+            headers.set("X-Robots-Tag", "noindex, nofollow");
+            return new Response(request.method === "HEAD" ? null : res.body, {
+              status: res.status,
+              statusText: res.statusText,
+              headers,
+            });
+          }
+
+          return res;
+        }
+
+        return makeWellKnownNotFound();
+      }
+
       if (env?.ASSETS) {
         return env.ASSETS.fetch(request);
       }

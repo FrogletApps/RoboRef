@@ -244,4 +244,100 @@ describe("RoboRef Web Worker (/privacy & Static Assets)", () => {
     assert.strictEqual(res.headers.get("X-Robots-Tag"), "noindex, nofollow");
     assert.strictEqual(await res.text(), "");
   });
+
+  it("returns 404 instead of SPA HTML fallback for /.well-known/ard.json", async () => {
+    const worker = createWebWorker();
+
+    const res = await worker.fetch(new Request("https://roboref.app/.well-known/ard.json"), {
+      ENVIRONMENT: "live",
+      ASSETS: {
+        fetch: async () =>
+          new Response("<!DOCTYPE html><html></html>", {
+            status: 200,
+            headers: { "Content-Type": "text/html; charset=utf-8" },
+          }),
+      },
+    });
+
+    assert.strictEqual(res.status, 404);
+    assert.match(res.headers.get("Content-Type") || "", /text\/plain/);
+    assert.strictEqual(res.headers.get("X-Robots-Tag"), null);
+    assert.strictEqual(await res.text(), "Not Found");
+  });
+
+  it("returns 404 instead of SPA HTML fallback for /.well-known/ai-catalog.json", async () => {
+    const worker = createWebWorker();
+
+    const res = await worker.fetch(new Request("https://roboref.app/.well-known/ai-catalog.json"), {
+      ENVIRONMENT: "live",
+      ASSETS: {
+        fetch: async () =>
+          new Response("<!DOCTYPE html><html></html>", {
+            status: 200,
+            headers: { "Content-Type": "text/html" },
+          }),
+      },
+    });
+
+    assert.strictEqual(res.status, 404);
+    assert.match(res.headers.get("Content-Type") || "", /text\/plain/);
+    assert.strictEqual(await res.text(), "Not Found");
+  });
+
+  it("returns 404 with empty body and X-Robots-Tag on HEAD /.well-known/ard.json on test", async () => {
+    const worker = createWebWorker();
+
+    const res = await worker.fetch(
+      new Request("https://test.roboref.app/.well-known/ard.json", { method: "HEAD" }),
+      {
+        ENVIRONMENT: "test",
+        ASSETS: {
+          fetch: async () =>
+            new Response(null, {
+              status: 200,
+              headers: { "Content-Type": "text/html" },
+            }),
+        },
+      }
+    );
+
+    assert.strictEqual(res.status, 404);
+    assert.strictEqual(res.headers.get("X-Robots-Tag"), "noindex, nofollow");
+    assert.strictEqual(await res.text(), "");
+  });
+
+  it("passes through real non-HTML assets under /.well-known/ and tags non-live hosts", async () => {
+    const worker = createWebWorker();
+    const manifestJson = JSON.stringify({ entries: [] });
+
+    const liveRes = await worker.fetch(new Request("https://roboref.app/.well-known/ard.json"), {
+      ENVIRONMENT: "live",
+      ASSETS: {
+        fetch: async () =>
+          new Response(manifestJson, {
+            status: 200,
+            headers: { "Content-Type": "application/json; charset=utf-8" },
+          }),
+      },
+    });
+
+    assert.strictEqual(liveRes.status, 200);
+    assert.strictEqual(liveRes.headers.get("X-Robots-Tag"), null);
+    assert.strictEqual(await liveRes.text(), manifestJson);
+
+    const testRes = await worker.fetch(new Request("https://test.roboref.app/.well-known/ard.json"), {
+      ENVIRONMENT: "test",
+      ASSETS: {
+        fetch: async () =>
+          new Response(manifestJson, {
+            status: 200,
+            headers: { "Content-Type": "application/json; charset=utf-8" },
+          }),
+      },
+    });
+
+    assert.strictEqual(testRes.status, 200);
+    assert.strictEqual(testRes.headers.get("X-Robots-Tag"), "noindex, nofollow");
+    assert.strictEqual(await testRes.text(), manifestJson);
+  });
 });
