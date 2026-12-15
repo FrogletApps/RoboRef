@@ -5,12 +5,21 @@ export interface Env {
   ASSETS?: { fetch: typeof fetch };
 }
 
+function isNonLiveRequest(url: URL, env: Env): boolean {
+  return (
+    (env?.ENVIRONMENT !== undefined && env.ENVIRONMENT !== "live") ||
+    url.hostname.startsWith("test.") ||
+    url.hostname.endsWith(".workers.dev")
+  );
+}
+
 export function createWebWorker() {
   let cachedPrivacyMarkdown: string | null = null;
 
   return {
     async fetch(request: Request, env: Env): Promise<Response> {
       const url = new URL(request.url);
+      const nonLive = isNonLiveRequest(url, env);
 
       if ((request.method === "GET" || request.method === "HEAD") &&
           (url.pathname === "/privacy" || url.pathname === "/privacy/")) {
@@ -38,23 +47,47 @@ export function createWebWorker() {
 
         const accept = request.headers.get("Accept") || "";
         if (accept.includes("text/markdown") || accept.includes("text/plain")) {
+          const headers: Record<string, string> = {
+            "Content-Type": accept.includes("text/markdown")
+              ? "text/markdown; charset=utf-8"
+              : "text/plain; charset=utf-8",
+          };
+          if (nonLive) {
+            headers["X-Robots-Tag"] = "noindex, nofollow";
+          }
           return new Response(markdown, {
             status: 200,
-            headers: {
-              "Content-Type": accept.includes("text/markdown")
-                ? "text/markdown; charset=utf-8"
-                : "text/plain; charset=utf-8",
-            },
+            headers,
           });
         }
 
+        const headers: Record<string, string> = {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "public, max-age=0, must-revalidate",
+        };
+        if (nonLive) {
+          headers["X-Robots-Tag"] = "noindex, nofollow";
+        }
         return new Response(renderPrivacyHtml(markdown), {
           status: 200,
-          headers: {
-            "Content-Type": "text/html; charset=utf-8",
-            "Cache-Control": "public, max-age=0, must-revalidate",
-          },
+          headers,
         });
+      }
+
+      if ((request.method === "GET" || request.method === "HEAD") &&
+          url.pathname === "/robots.txt") {
+        if (nonLive) {
+          return new Response(
+            request.method === "HEAD" ? null : "User-agent: *\nDisallow: /\n",
+            {
+              status: 200,
+              headers: {
+                "Content-Type": "text/plain; charset=utf-8",
+                "Cache-Control": "public, max-age=0, must-revalidate",
+              },
+            }
+          );
+        }
       }
 
       if (env?.ASSETS) {

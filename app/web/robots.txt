@@ -1,0 +1,12 @@
+User-agent: *
+Allow: /
+Disallow: /event
+Disallow: /events
+Disallow: /share
+Disallow: /settings
+Disallow: /api/
+Disallow: /*?*joinShare=
+Disallow: /*?*join=
+Disallow: /*?*shareId=
+
+Sitemap: https://roboref.app/sitemap.xml

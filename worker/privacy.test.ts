@@ -81,4 +81,102 @@ describe("RoboRef Web Worker (/privacy & Static Assets)", () => {
     assert.strictEqual(res.status, 200);
     assert.strictEqual(forwardedUrl, "https://roboref.app/manifest.json");
   });
+
+  it("delegates live /robots.txt requests to ASSETS", async () => {
+    const worker = createWebWorker();
+    const staticRobots = "User-agent: *\nAllow: /\n";
+    let forwardedUrl = "";
+
+    const res = await worker.fetch(new Request("https://roboref.app/robots.txt"), {
+      ENVIRONMENT: "live",
+      ASSETS: {
+        fetch: async (input: RequestInfo | URL) => {
+          forwardedUrl = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+          return new Response(staticRobots, {
+            status: 200,
+            headers: { "Content-Type": "text/plain; charset=utf-8" },
+          });
+        },
+      },
+    });
+
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(forwardedUrl, "https://roboref.app/robots.txt");
+    assert.strictEqual(await res.text(), staticRobots);
+  });
+
+  it("disallows indexing on test environment without calling ASSETS", async () => {
+    const worker = createWebWorker();
+    let assetsCalled = false;
+
+    const res = await worker.fetch(new Request("https://test.roboref.app/robots.txt"), {
+      ENVIRONMENT: "test",
+      ASSETS: {
+        fetch: async () => {
+          assetsCalled = true;
+          return new Response("User-agent: *\nAllow: /\n", { status: 200 });
+        },
+      },
+    });
+
+    assert.strictEqual(assetsCalled, false);
+    assert.strictEqual(res.status, 200);
+    assert.match(res.headers.get("Content-Type") || "", /text\/plain/);
+    assert.strictEqual(await res.text(), "User-agent: *\nDisallow: /\n");
+  });
+
+  it("disallows indexing on workers.dev hosts even without ENVIRONMENT set", async () => {
+    const worker = createWebWorker();
+
+    const res = await worker.fetch(
+      new Request("https://roboref-test.example.workers.dev/robots.txt"),
+      {}
+    );
+
+    assert.strictEqual(res.status, 200);
+    assert.match(res.headers.get("Content-Type") || "", /text\/plain/);
+    assert.strictEqual(await res.text(), "User-agent: *\nDisallow: /\n");
+  });
+
+  it("returns empty body for HEAD /robots.txt on test environment", async () => {
+    const worker = createWebWorker();
+
+    const res = await worker.fetch(
+      new Request("https://test.roboref.app/robots.txt", { method: "HEAD" }),
+      { ENVIRONMENT: "test" }
+    );
+
+    assert.strictEqual(res.status, 200);
+    assert.match(res.headers.get("Content-Type") || "", /text\/plain/);
+    assert.strictEqual(await res.text(), "");
+  });
+
+  it("includes canonical and Open Graph metadata without X-Robots-Tag on live /privacy", async () => {
+    const worker = createWebWorker();
+    const res = await worker.fetch(new Request("https://roboref.app/privacy"), {
+      ENVIRONMENT: "live",
+      ASSETS: {
+        fetch: async () => new Response("# Privacy Policy", { status: 200 }),
+      },
+    });
+
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.headers.get("X-Robots-Tag"), null);
+    const html = await res.text();
+    assert.match(html, /<link rel="canonical" href="https:\/\/roboref\.app\/privacy">/);
+    assert.match(html, /<meta property="og:title" content="RoboRef Privacy Policy">/);
+  });
+
+  it("sets X-Robots-Tag noindex, nofollow on non-live /privacy", async () => {
+    const worker = createWebWorker();
+    const res = await worker.fetch(new Request("https://test.roboref.app/privacy"), {
+      ENVIRONMENT: "test",
+      ASSETS: {
+        fetch: async () => new Response("# Privacy Policy", { status: 200 }),
+      },
+    });
+
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.headers.get("X-Robots-Tag"), "noindex, nofollow");
+  });
 });
