@@ -992,6 +992,87 @@
       }
     }
   },
+  "teamListNotesMajorCount": "{count} Major",
+  "@teamListNotesMajorCount": {
+    "description": "Segment of a team's note summary showing the number of Major notes",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "teamListNotesMinorCount": "{count} Minor",
+  "@teamListNotesMinorCount": {
+    "description": "Segment of a team's note summary showing the number of Minor notes",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "teamListNotesOtherCount": "{count} Other",
+  "@teamListNotesOtherCount": {
+    "description": "Segment of a team's note summary showing the number of other notes (Inspection, Disabled, General)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "teamListIssuePillWithRule": "{count}x {severity} {ruleCode}",
+  "@teamListIssuePillWithRule": {
+    "description": "Compact pill label on a team card showing count, severity, and rule code",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "severity": {
+        "type": "String"
+      },
+      "ruleCode": {
+        "type": "String"
+      }
+    }
+  },
+  "teamListIssuePillNoRule": "{count}x {severity}",
+  "@teamListIssuePillNoRule": {
+    "description": "Compact pill label on a team card showing count and severity without a rule code",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "severity": {
+        "type": "String"
+      }
+    }
+  },
+  "teamListIssuePillSemanticsWithRule": "{severity} {ruleCode} ({count})",
+  "@teamListIssuePillSemanticsWithRule": {
+    "description": "Screen reader label for a team card issue pill with a rule code",
+    "placeholders": {
+      "severity": {
+        "type": "String"
+      },
+      "ruleCode": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "teamListIssuePillSemanticsNoRule": "{severity} ({count})",
+  "@teamListIssuePillSemanticsNoRule": {
+    "description": "Screen reader label for a team card issue pill without a rule code",
+    "placeholders": {
+      "severity": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "teamListTeamHistoryTitle": "Team {teamNumber} History",
   "@teamListTeamHistoryTitle": {
     "description": "Title of the team incident history bottom sheet",

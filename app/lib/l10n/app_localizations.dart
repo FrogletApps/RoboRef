@@ -1156,6 +1156,49 @@ abstract class AppLocalizations {
   /// **'{count} MAJOR'**
   String teamListMajorCountBadge(int count);
 
+  /// Segment of a team's note summary showing the number of Major notes
+  ///
+  /// In en, this message translates to:
+  /// **'{count} Major'**
+  String teamListNotesMajorCount(int count);
+
+  /// Segment of a team's note summary showing the number of Minor notes
+  ///
+  /// In en, this message translates to:
+  /// **'{count} Minor'**
+  String teamListNotesMinorCount(int count);
+
+  /// Segment of a team's note summary showing the number of other notes (Inspection, Disabled, General)
+  ///
+  /// In en, this message translates to:
+  /// **'{count} Other'**
+  String teamListNotesOtherCount(int count);
+
+  /// Compact pill label on a team card showing count, severity, and rule code
+  ///
+  /// In en, this message translates to:
+  /// **'{count}x {severity} {ruleCode}'**
+  String teamListIssuePillWithRule(int count, String severity, String ruleCode);
+
+  /// Compact pill label on a team card showing count and severity without a rule code
+  ///
+  /// In en, this message translates to:
+  /// **'{count}x {severity}'**
+  String teamListIssuePillNoRule(int count, String severity);
+
+  /// Screen reader label for a team card issue pill with a rule code
+  ///
+  /// In en, this message translates to:
+  /// **'{severity} {ruleCode} ({count})'**
+  String teamListIssuePillSemanticsWithRule(
+      String severity, String ruleCode, int count);
+
+  /// Screen reader label for a team card issue pill without a rule code
+  ///
+  /// In en, this message translates to:
+  /// **'{severity} ({count})'**
+  String teamListIssuePillSemanticsNoRule(String severity, int count);
+
   /// Title of the team incident history bottom sheet
   ///
   /// In en, this message translates to:

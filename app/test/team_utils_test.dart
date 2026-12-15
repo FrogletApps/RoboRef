@@ -1,6 +1,8 @@
+import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:roboref/core/utils/team_utils.dart';
 import 'package:roboref/database/app_database.dart';
+import 'package:roboref/features/rules/data/default_rules.dart';
 
 void main() {
   group('Team Number Natural Sorting Tests', () {
@@ -237,6 +239,93 @@ void main() {
       final desc = List<TeamListEntry>.from(entries)
         ..sort((a, b) => compareTeamEntries(a, b, sortBy: TeamSortField.school, ascending: false));
       expect(desc.map((e) => e.teamNumber), equals(['1016X', '96F', '224A', '1A']));
+    });
+  });
+
+  group('Team Note Summary & Issue Aggregation Tests', () {
+    IncidentNote makeNote({
+      required String id,
+      required String severity,
+      List<String> ruleCodes = const [],
+    }) {
+      return IncidentNote(
+        id: id,
+        sku: 'RE-V5RC-26-4487',
+        teamNumber: '1114A',
+        ruleCodesJson: jsonEncode(ruleCodes),
+        severity: severity,
+        notes: 'Test note $id',
+        refereeName: 'Ref',
+        deviceId: 'dev',
+        createdAt: 1000,
+        updatedAt: 1000,
+        editHistoryJson: '[]',
+        photoIdsJson: '[]',
+        forJudges: false,
+        isDeleted: false,
+        version: 0,
+        isSynced: true,
+      );
+    }
+
+    test('countTeamNotesByCategory counts empty, case-insensitive, and unknown severities', () {
+      expect(countTeamNotesByCategory(const []), const TeamNoteSummaryCounts());
+      expect(countTeamNotesByCategory(const []).isEmpty, isTrue);
+
+      final notes = [
+        makeNote(id: '1', severity: 'major'),
+        makeNote(id: '2', severity: 'MAJOR'),
+        makeNote(id: '3', severity: 'Major'),
+        makeNote(id: '4', severity: 'minor'),
+        makeNote(id: '5', severity: 'Minor'),
+        makeNote(id: '6', severity: 'inspection'),
+        makeNote(id: '7', severity: 'disabled'),
+        makeNote(id: '8', severity: 'general'),
+        makeNote(id: '9', severity: 'unexpected_value'),
+      ];
+
+      final counts = countTeamNotesByCategory(notes);
+      expect(counts, const TeamNoteSummaryCounts(major: 3, minor: 2, other: 4));
+      expect(counts.total, 9);
+      expect(counts.isEmpty, isFalse);
+    });
+
+    test('aggregateTeamIssues prioritizes Major > Minor > Inspection > Disabled > General and normalizes rules', () {
+      final ruleset = getGameRuleset('V5RC', '2026-2027');
+      final notes = [
+        // Deliberately added in reverse/mixed order
+        makeNote(id: 'g1', severity: 'general'),
+        makeNote(id: 'd1', severity: 'disabled', ruleCodes: ['<S1>']),
+        makeNote(id: 'i1', severity: 'inspection', ruleCodes: ['<R5>']),
+        makeNote(id: 'm1', severity: 'minor'),
+        makeNote(id: 'm2', severity: 'minor', ruleCodes: ['<GG2>']),
+        makeNote(id: 'm3', severity: 'minor', ruleCodes: ['gg2']),
+        makeNote(id: 'M1', severity: 'major', ruleCodes: ['<SG1>', 'g1']),
+        makeNote(id: 'M2', severity: 'major', ruleCodes: ['sg1']),
+        makeNote(id: 'M3', severity: 'major', ruleCodes: ['<GG16>', '<SG1>']),
+        makeNote(id: 'M4', severity: 'major'),
+      ];
+
+      final aggregated = aggregateTeamIssues(notes, ruleset: ruleset);
+
+      expect(
+        aggregated,
+        equals(const [
+          // Major: SG1 (3x), then G1 (1x) and GG16 (1x) alphabetically, then no-rule Major (1x)
+          TeamIssuePillEntry(severity: 'major', ruleCode: 'SG1', count: 3),
+          TeamIssuePillEntry(severity: 'major', ruleCode: 'G1', count: 1),
+          TeamIssuePillEntry(severity: 'major', ruleCode: 'GG16', count: 1),
+          TeamIssuePillEntry(severity: 'major', ruleCode: null, count: 1),
+          // Minor: GG2 (2x), then no-rule Minor (1x)
+          TeamIssuePillEntry(severity: 'minor', ruleCode: 'GG2', count: 2),
+          TeamIssuePillEntry(severity: 'minor', ruleCode: null, count: 1),
+          // Inspection BEFORE Disabled
+          TeamIssuePillEntry(severity: 'inspection', ruleCode: 'R5', count: 1),
+          TeamIssuePillEntry(severity: 'disabled', ruleCode: 'S1', count: 1),
+          // General last
+          TeamIssuePillEntry(severity: 'general', ruleCode: null, count: 1),
+        ]),
+      );
     });
   });
 }

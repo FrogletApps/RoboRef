@@ -2,6 +2,7 @@
 
 ## 2026.12.15+382
 
+- **Team List Display**: Moved team rank to a compact floating top-left badge and replaced the note summary with prioritized color-coded issue pills.
 - **Game Manual Update**: Updated 2026-2027 V5RC and VIQRC game manual references to Version 2.2 and migrated links to manuals.vex.com.
 - **Home event card spacing**: Restored original event card spacing while keeping the 48dp menu touch target.
 

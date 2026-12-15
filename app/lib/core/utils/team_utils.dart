@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import '../../database/app_database.dart';
+import '../../features/rules/models/rule_model.dart';
 
 // Pre-compiled regular expression constant to optimize team number sorting performance.
 // Reusing a single compiled RegExp instance eliminates repeated compilation overhead
@@ -200,6 +203,165 @@ int compareTeamEntries(
 /// Comparator for Drift [Team] database entities by natural team number order.
 int compareTeams(Team a, Team b) {
   return compareTeamNumbers(a.teamNumber, b.teamNumber);
+}
+
+/// Priority order for issue pills displayed on the Team List screen:
+/// Major -> Minor -> Inspection -> Disabled -> General.
+const List<String> teamListIssueSeverityOrder = [
+  'major',
+  'minor',
+  'inspection',
+  'disabled',
+  'general',
+];
+
+final _ruleBracketsRegex = RegExp(r'[<>]');
+
+/// Categorized counts of incident notes for a team (Major, Minor, Other).
+class TeamNoteSummaryCounts {
+  final int major;
+  final int minor;
+  final int other;
+
+  const TeamNoteSummaryCounts({
+    this.major = 0,
+    this.minor = 0,
+    this.other = 0,
+  });
+
+  int get total => major + minor + other;
+  bool get isEmpty => total == 0;
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is TeamNoteSummaryCounts &&
+        other.major == major &&
+        other.minor == minor &&
+        other.other == this.other;
+  }
+
+  @override
+  int get hashCode => Object.hash(major, minor, other);
+}
+
+/// Counts a team's incident notes into Major, Minor, and Other buckets.
+TeamNoteSummaryCounts countTeamNotesByCategory(Iterable<IncidentNote> notes) {
+  var major = 0;
+  var minor = 0;
+  var other = 0;
+
+  for (final note in notes) {
+    switch (note.severity.trim().toLowerCase()) {
+      case 'major':
+        major++;
+        break;
+      case 'minor':
+        minor++;
+        break;
+      default:
+        other++;
+        break;
+    }
+  }
+
+  return TeamNoteSummaryCounts(major: major, minor: minor, other: other);
+}
+
+/// Aggregated issue pill entry representing a severity + optional rule code and its occurrence count.
+class TeamIssuePillEntry {
+  final String severity;
+  final String? ruleCode;
+  final int count;
+
+  const TeamIssuePillEntry({
+    required this.severity,
+    required this.ruleCode,
+    required this.count,
+  });
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is TeamIssuePillEntry &&
+        other.severity == severity &&
+        other.ruleCode == ruleCode &&
+        other.count == count;
+  }
+
+  @override
+  int get hashCode => Object.hash(severity, ruleCode, count);
+}
+
+String _normalizeCleanRuleCode(String rawCode, GameRuleset? ruleset) {
+  final matchedRule = ruleset?.findRule(rawCode);
+  final candidate = matchedRule?.cleanCode ?? rawCode.replaceAll(_ruleBracketsRegex, '');
+  return candidate.trim().toUpperCase();
+}
+
+/// Aggregates a team's incident notes into prioritized individual issue pills.
+///
+/// Priority order: Major -> Minor -> Inspection -> Disabled -> General.
+/// Within each severity, entries with a rule code precede entries without one,
+/// followed by descending count and ascending rule code.
+List<TeamIssuePillEntry> aggregateTeamIssues(
+  Iterable<IncidentNote> notes, {
+  GameRuleset? ruleset,
+}) {
+  final Map<({String severity, String? ruleCode}), int> counts = {};
+
+  for (final note in notes) {
+    final rawSeverity = note.severity.trim().toLowerCase();
+    final severity =
+        teamListIssueSeverityOrder.contains(rawSeverity) ? rawSeverity : 'general';
+
+    final List<String> noteRuleCodes = [];
+    try {
+      final decoded = jsonDecode(note.ruleCodesJson);
+      if (decoded is List) {
+        for (final item in decoded) {
+          final rawCode = item.toString().trim();
+          if (rawCode.isEmpty) continue;
+          final cleanCode = _normalizeCleanRuleCode(rawCode, ruleset);
+          if (cleanCode.isEmpty) continue;
+          noteRuleCodes.add(cleanCode);
+        }
+      }
+    } catch (_) {}
+
+    if (noteRuleCodes.isEmpty) {
+      final key = (severity: severity, ruleCode: null);
+      counts[key] = (counts[key] ?? 0) + 1;
+    } else {
+      for (final code in noteRuleCodes) {
+        final key = (severity: severity, ruleCode: code);
+        counts[key] = (counts[key] ?? 0) + 1;
+      }
+    }
+  }
+
+  final entries = counts.entries
+      .map(
+        (e) => TeamIssuePillEntry(
+          severity: e.key.severity,
+          ruleCode: e.key.ruleCode,
+          count: e.value,
+        ),
+      )
+      .toList()
+    ..sort((a, b) {
+      final sevDiff = teamListIssueSeverityOrder
+          .indexOf(a.severity)
+          .compareTo(teamListIssueSeverityOrder.indexOf(b.severity));
+      if (sevDiff != 0) return sevDiff;
+      if (a.ruleCode != null && b.ruleCode == null) return -1;
+      if (a.ruleCode == null && b.ruleCode != null) return 1;
+      final countDiff = b.count.compareTo(a.count);
+      if (countDiff != 0) return countDiff;
+      return (a.ruleCode ?? '').compareTo(b.ruleCode ?? '');
+    });
+
+  return entries;
 }
 
 class _Chunk {

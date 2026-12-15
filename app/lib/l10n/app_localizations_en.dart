@@ -688,6 +688,43 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String teamListNotesMajorCount(int count) {
+    return '$count Major';
+  }
+
+  @override
+  String teamListNotesMinorCount(int count) {
+    return '$count Minor';
+  }
+
+  @override
+  String teamListNotesOtherCount(int count) {
+    return '$count Other';
+  }
+
+  @override
+  String teamListIssuePillWithRule(
+      int count, String severity, String ruleCode) {
+    return '${count}x $severity $ruleCode';
+  }
+
+  @override
+  String teamListIssuePillNoRule(int count, String severity) {
+    return '${count}x $severity';
+  }
+
+  @override
+  String teamListIssuePillSemanticsWithRule(
+      String severity, String ruleCode, int count) {
+    return '$severity $ruleCode ($count)';
+  }
+
+  @override
+  String teamListIssuePillSemanticsNoRule(String severity, int count) {
+    return '$severity ($count)';
+  }
+
+  @override
   String teamListTeamHistoryTitle(String teamNumber) {
     return 'Team $teamNumber History';
   }

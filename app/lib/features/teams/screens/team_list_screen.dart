@@ -12,10 +12,14 @@ import '../../incidents/widgets/note_photo_strip.dart';
 import '../../incidents/widgets/severity_badge.dart';
 import '../state/team_controller.dart';
 import '../../event_data/screens/event_import_sheet.dart';
+import '../../event_selection/state/event_controller.dart';
+import '../../rules/data/default_rules.dart';
+import '../../rules/models/rule_model.dart';
 import '../../settings/state/sync_settings_controller.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/utils/team_utils.dart';
 import '../../../core/utils/match_utils.dart';
+import '../../../core/utils/sku_utils.dart';
 import '../../../core/widgets/sheet_drag_handle.dart';
 
 class TeamListScreen extends StatefulWidget {
@@ -49,7 +53,20 @@ class _TeamListScreenState extends State<TeamListScreen> {
         final settings = ref.watch(syncSettingsProvider);
         final isReloading = ref.watch(teamListControllerProvider);
         final sortState = ref.watch(teamSortProvider);
+        final activeEventAsync = ref.watch(activeEventProvider);
         final colorScheme = Theme.of(context).colorScheme;
+        final program = activeEventAsync.value?.program ?? getSkuProgram(settings.currentSku);
+        final season = activeEventAsync.value?.season ?? '2026-2027';
+        final ruleset = getGameRuleset(
+          program,
+          season,
+          locale: Localizations.maybeLocaleOf(context),
+        );
+        final textScale = MediaQuery.textScalerOf(context).scale(11.0) / 11.0;
+        final badgeHeightEstimate = (11.0 * textScale * 1.25) + 6.0;
+        final badgeTopOffset = -(badgeHeightEstimate * 0.45);
+        final outerTopPadding = (badgeHeightEstimate * 0.45) + 4.0;
+        final cardTopPadding = (badgeHeightEstimate * 0.55) + 6.0;
 
         return Scaffold(
           appBar: widget.showAppBar
@@ -263,7 +280,7 @@ class _TeamListScreenState extends State<TeamListScreen> {
 
                       return ListView.builder(
                         physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        padding: const EdgeInsets.fromLTRB(14, 10, 12, 8),
                         itemCount: entries.length,
                         itemBuilder: (context, index) {
                           final entry = entries[index];
@@ -272,103 +289,145 @@ class _TeamListScreenState extends State<TeamListScreen> {
                           final teamName = normalizeTeamDisplayName(entry.teamName, team);
                           final school = normalizeTeamSchool(entry.school);
                           final teamRank = entry.rank;
+                          final issueEntries = aggregateTeamIssues(list, ruleset: ruleset);
 
-                          final majorCount = list.where((n) => n.severity == 'major' || n.severity == 'disabled').length;
-
-                          final textColor = majorCount > 0
-                              ? Colors.red.shade900
-                              : colorScheme.onPrimaryContainer;
-
-                          return Card(
-                            child: ListTile(
-                              leading: CircleAvatar(
-                                backgroundColor: majorCount > 0
-                                    ? Colors.red.shade100
-                                    : colorScheme.primaryContainer,
-                                child: _buildRankAvatar(context, teamRank, textColor),
-                              ),
-                              title: Row(
-                                children: [
-                                  Text(team, style: const TextStyle(fontWeight: FontWeight.bold)),
-                                  if (teamName != null) ...[
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        teamName,
-                                        style: TextStyle(
-                                          fontSize: 13,
-                                          color: colorScheme.onSurfaceVariant,
-                                        ),
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                              subtitle: school != null
-                                  ? Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Row(
-                                          children: [
-                                            ExcludeSemantics(
-                                              child: Icon(
-                                                Icons.group_outlined,
-                                                size: 14,
-                                                color: colorScheme.onSurfaceVariant,
-                                              ),
-                                            ),
-                                            const SizedBox(width: 4),
-                                            Expanded(
-                                              child: Text(
-                                                school,
-                                                style: TextStyle(
-                                                  fontSize: 13,
-                                                  color: colorScheme.onSurfaceVariant,
+                          return Padding(
+                            padding: EdgeInsetsDirectional.only(
+                              top: outerTopPadding,
+                              bottom: 4,
+                              start: 4,
+                            ),
+                            child: Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                Card(
+                                  key: ValueKey('team_card_$team'),
+                                  margin: EdgeInsets.zero,
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(12),
+                                    onTap: () {
+                                      _showTeamHistory(
+                                        context,
+                                        team,
+                                        list,
+                                        teamName: teamName,
+                                        school: school,
+                                      );
+                                    },
+                                    child: Padding(
+                                      padding: EdgeInsets.fromLTRB(14, cardTopPadding, 14, 12),
+                                      child: Row(
+                                        crossAxisAlignment: CrossAxisAlignment.center,
+                                        children: [
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Row(
+                                                  children: [
+                                                    Flexible(
+                                                      flex: teamName != null ? 0 : 1,
+                                                      child: Text(
+                                                        team,
+                                                        key: ValueKey('team_card_number_$team'),
+                                                        style: const TextStyle(
+                                                          fontSize: 16,
+                                                          fontWeight: FontWeight.bold,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                    if (teamName != null) ...[
+                                                      const SizedBox(width: 8),
+                                                      Expanded(
+                                                        child: Text(
+                                                          teamName,
+                                                          style: TextStyle(
+                                                            fontSize: 13,
+                                                            color: colorScheme.onSurfaceVariant,
+                                                          ),
+                                                          maxLines: 1,
+                                                          overflow: TextOverflow.ellipsis,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ],
                                                 ),
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
+                                                if (school != null) ...[
+                                                  const SizedBox(height: 3),
+                                                  Row(
+                                                    children: [
+                                                      ExcludeSemantics(
+                                                        child: Icon(
+                                                          Icons.group_outlined,
+                                                          size: 14,
+                                                          color: colorScheme.onSurfaceVariant,
+                                                        ),
+                                                      ),
+                                                      const SizedBox(width: 4),
+                                                      Expanded(
+                                                        child: Text(
+                                                          school,
+                                                          style: TextStyle(
+                                                            fontSize: 13,
+                                                            color: colorScheme.onSurfaceVariant,
+                                                          ),
+                                                          maxLines: 1,
+                                                          overflow: TextOverflow.ellipsis,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ],
+                                                if (issueEntries.isEmpty) ...[
+                                                  const SizedBox(height: 4),
+                                                  Text(
+                                                    context.l10n.teamListNoteCount(0),
+                                                    style: TextStyle(
+                                                      fontSize: 13,
+                                                      color: colorScheme.onSurfaceVariant,
+                                                    ),
+                                                  ),
+                                                ] else ...[
+                                                  const SizedBox(height: 6),
+                                                  Wrap(
+                                                    spacing: 6,
+                                                    runSpacing: 4,
+                                                    children: issueEntries
+                                                        .map(
+                                                          (issueEntry) => _buildIssuePill(
+                                                            context: context,
+                                                            ruleset: ruleset,
+                                                            entry: issueEntry,
+                                                          ),
+                                                        )
+                                                        .toList(),
+                                                  ),
+                                                ],
+                                              ],
                                             ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(context.l10n.teamListNoteCount(list.length)),
-                                      ],
-                                    )
-                                  : Text(
-                                      context.l10n.teamListNoteCount(list.length),
-                                    ),
-                              trailing: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  if (majorCount > 0)
-                                    Container(
-                                      margin: const EdgeInsets.only(right: 6),
-                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color: Colors.red.shade700,
-                                        borderRadius: BorderRadius.circular(4),
-                                      ),
-                                      child: Text(
-                                        context.l10n.teamListMajorCountBadge(majorCount),
-                                        style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          ExcludeSemantics(
+                                            child: Icon(
+                                              Icons.chevron_right,
+                                              color: colorScheme.onSurfaceVariant,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
-                                  const SizedBox(width: 8),
-                                  const Icon(Icons.chevron_right),
-                                ],
-                              ),
-                              onTap: () {
-                                _showTeamHistory(
-                                  context,
-                                  team,
-                                  list,
-                                  teamName: teamName,
-                                  school: school,
-                                );
-                              },
+                                  ),
+                                ),
+                                PositionedDirectional(
+                                  top: badgeTopOffset,
+                                  start: -4,
+                                  child: IgnorePointer(
+                                    ignoring: true,
+                                    child: _buildRankBadge(context, team, teamRank),
+                                  ),
+                                ),
+                              ],
                             ),
                           );
                         },
@@ -480,17 +539,33 @@ class _TeamListScreenState extends State<TeamListScreen> {
     );
   }
 
-  Widget _buildRankAvatar(BuildContext context, int? teamRank, Color textColor) {
+  Widget _buildRankBadge(BuildContext context, String teamNumber, int? teamRank) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final scaffoldBg = Theme.of(context).scaffoldBackgroundColor;
+
     if (teamRank == null) {
       return Semantics(
+        container: true,
         label: context.l10n.teamListUnrankedSemantics,
         excludeSemantics: true,
-        child: Text(
-          '-',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: textColor,
+        child: Container(
+          key: ValueKey('team_rank_badge_$teamNumber'),
+          constraints: const BoxConstraints(minWidth: 24),
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+          decoration: BoxDecoration(
+            color: colorScheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: scaffoldBg, width: 1.5),
+          ),
+          child: Text(
+            '-',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+              color: colorScheme.onSurfaceVariant,
+              height: 1.15,
+            ),
           ),
         ),
       );
@@ -498,44 +573,102 @@ class _TeamListScreenState extends State<TeamListScreen> {
 
     final langCode = Localizations.maybeLocaleOf(context)?.languageCode ?? 'en';
     final suffix = langCode == 'en' ? getOrdinalSuffix(teamRank) : '';
-    final numFontSize = teamRank > 99 ? 13.0 : (teamRank > 9 ? 15.5 : 17.5);
-    final suffixFontSize = teamRank > 99 ? 8.0 : (teamRank > 9 ? 9.5 : 10.5);
 
     return Semantics(
+      container: true,
       label: context.l10n.teamListRankSemantics(teamRank, suffix),
       excludeSemantics: true,
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 2.0),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '$teamRank',
-                style: TextStyle(
-                  fontSize: numFontSize,
-                  fontWeight: FontWeight.bold,
-                  color: textColor,
-                  height: 1.0,
-                ),
-              ),
-              if (suffix.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 0.5),
-                  child: Text(
-                    suffix,
-                    style: TextStyle(
-                      fontSize: suffixFontSize,
-                      fontWeight: FontWeight.bold,
-                      color: textColor,
-                      height: 1.0,
-                    ),
-                  ),
-                ),
-            ],
+      child: Container(
+        key: ValueKey('team_rank_badge_$teamNumber'),
+        constraints: const BoxConstraints(minWidth: 24),
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+        decoration: BoxDecoration(
+          color: colorScheme.primaryContainer,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: scaffoldBg, width: 1.5),
+        ),
+        child: Text(
+          '$teamRank$suffix',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.bold,
+            color: colorScheme.onPrimaryContainer,
+            height: 1.15,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildIssuePill({
+    required BuildContext context,
+    required GameRuleset ruleset,
+    required TeamIssuePillEntry entry,
+  }) {
+    final Color bg;
+    final Color fg;
+    final String typeLabel = localizeSeverity(context, entry.severity);
+
+    switch (entry.severity.toLowerCase()) {
+      case 'major':
+        bg = Colors.red.shade900;
+        fg = Colors.white;
+        break;
+      case 'minor':
+        bg = Colors.yellow.shade600;
+        fg = Colors.black87;
+        break;
+      case 'inspection':
+        bg = Colors.teal.shade700;
+        fg = Colors.white;
+        break;
+      case 'disabled':
+        bg = Colors.purple.shade700;
+        fg = Colors.white;
+        break;
+      case 'general':
+      default:
+        bg = Colors.blueGrey.shade100;
+        fg = Colors.blueGrey.shade900;
+        break;
+    }
+
+    final hasRuleCode = entry.ruleCode != null && entry.ruleCode!.isNotEmpty;
+    final displayText = hasRuleCode
+        ? context.l10n.teamListIssuePillWithRule(entry.count, typeLabel, entry.ruleCode!)
+        : context.l10n.teamListIssuePillNoRule(entry.count, typeLabel);
+
+    final matchedRule = hasRuleCode ? ruleset.findRule(entry.ruleCode!) : null;
+    final summary = matchedRule?.summary;
+    final tooltipMessage = summary != null && summary.isNotEmpty
+        ? '$typeLabel ${matchedRule!.code}: $summary (${entry.count})'
+        : displayText;
+
+    final semanticsLabel = hasRuleCode
+        ? context.l10n.teamListIssuePillSemanticsWithRule(typeLabel, entry.ruleCode!, entry.count)
+        : context.l10n.teamListIssuePillSemanticsNoRule(typeLabel, entry.count);
+
+    return Semantics(
+      container: true,
+      label: semanticsLabel,
+      excludeSemantics: true,
+      child: Tooltip(
+        excludeFromSemantics: true,
+        message: tooltipMessage,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Text(
+            displayText,
+            style: TextStyle(
+              color: fg,
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ),
       ),

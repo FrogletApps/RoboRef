@@ -509,6 +509,28 @@ void main() {
       }
     });
 
+    testWidgets('TeamListScreen floating rank badges & issue pills expose TTS-friendly semantics', (tester) async {
+      final handle = tester.ensureSemantics();
+      try {
+        await tester.pumpWidget(
+          buildTestableScreen(child: const TeamListScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.bySemanticsLabel('Rank 1st'), findsOneWidget);
+        expect(find.bySemanticsLabel('Rank 14th'), findsOneWidget);
+        expect(find.bySemanticsLabel('Unranked'), findsOneWidget);
+
+        expect(find.bySemanticsLabel('Major SG1 (1)'), findsOneWidget);
+        expect(find.bySemanticsLabel('Minor SG1 (2)'), findsOneWidget);
+        expect(find.bySemanticsLabel(RegExp(r'×|\d+x')), findsNothing);
+
+        await expectPassesScreenReaderTreeAudit(tester, screenName: 'TeamListScreen');
+      } finally {
+        handle.dispose();
+      }
+    });
+
     testWidgets('RegionPickerSheet (multi-select) and DivisionPickerSheet expose 1 tappable semantics node per row', (tester) async {
       final handle = tester.ensureSemantics();
       try {

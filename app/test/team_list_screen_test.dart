@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,16 +8,50 @@ import 'package:roboref/core/utils/team_utils.dart';
 import 'package:roboref/database/app_database.dart';
 import 'package:roboref/features/teams/screens/team_list_screen.dart';
 import 'package:roboref/features/teams/state/team_controller.dart';
+import 'package:roboref/features/event_selection/state/event_controller.dart';
 import 'package:roboref/features/incidents/state/incident_controller.dart';
 import 'package:roboref/features/settings/state/sync_settings_controller.dart';
 
 List<String?> _extractVisibleTeamNumbers(WidgetTester tester) {
-  final listTiles = tester.widgetList<ListTile>(find.byType(ListTile)).toList();
-  return listTiles.map((tile) {
-    final row = tile.title as Row;
-    final textWidget = row.children.first as Text;
-    return textWidget.data;
-  }).toList();
+  final textFinder = find.byWidgetPredicate(
+    (w) =>
+        w is Text &&
+        w.key is ValueKey<String> &&
+        (w.key as ValueKey<String>).value.startsWith('team_card_number_'),
+  );
+  final entries = textFinder.evaluate().map((element) {
+    final widget = element.widget as Text;
+    final top = tester.getTopLeft(find.byWidget(widget)).dy;
+    return (top: top, data: widget.data);
+  }).toList()
+    ..sort((a, b) => a.top.compareTo(b.top));
+  return entries.map((e) => e.data).toList();
+}
+
+IncidentNote _buildTestNote({
+  required String id,
+  required String teamNumber,
+  required String severity,
+  List<String> ruleCodes = const [],
+}) {
+  return IncidentNote(
+    id: id,
+    sku: 'RE-V5RC-26-4487',
+    teamNumber: teamNumber,
+    ruleCodesJson: jsonEncode(ruleCodes),
+    severity: severity,
+    notes: 'Test note $id',
+    refereeName: 'Ref',
+    deviceId: 'dev',
+    createdAt: 1000,
+    updatedAt: 1000,
+    editHistoryJson: '[]',
+    photoIdsJson: '[]',
+    forJudges: false,
+    isDeleted: false,
+    version: 0,
+    isSynced: true,
+  );
 }
 
 void main() {
@@ -31,6 +66,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          activeEventProvider.overrideWith((ref) => Stream.value(null)),
           activeTournamentTeamsProvider.overrideWith((ref) => Stream.value(teams)),
           activeTournamentNotesProvider.overrideWith((ref) => Stream.value([])),
         ],
@@ -49,15 +85,10 @@ void main() {
     expect(find.text('1016X'), findsWidgets);
 
     // Verify ordering in list
-    final listTiles = tester.widgetList<ListTile>(find.byType(ListTile)).toList();
-    expect(listTiles.length, 4);
+    final cards = tester.widgetList<Card>(find.byType(Card)).toList();
+    expect(cards.length, 4);
 
-    final titleTexts = listTiles.map((tile) {
-      final row = tile.title as Row;
-      final textWidget = row.children.first as Text;
-      return textWidget.data;
-    }).toList();
-
+    final titleTexts = _extractVisibleTeamNumbers(tester);
     expect(titleTexts, equals(['1A', '96F', '224A', '1016X']));
   });
 
@@ -89,6 +120,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          activeEventProvider.overrideWith((ref) => Stream.value(null)),
           activeTournamentTeamsProvider.overrideWith((ref) => Stream.value(registeredTeams)),
           activeTournamentNotesProvider.overrideWith((ref) => Stream.value([note])),
         ],
@@ -100,20 +132,16 @@ void main() {
 
     await tester.pumpAndSettle();
 
-    final listTiles = tester.widgetList<ListTile>(find.byType(ListTile)).toList();
-    expect(listTiles.length, 3);
+    final cards = tester.widgetList<Card>(find.byType(Card)).toList();
+    expect(cards.length, 3);
 
-    final titleTexts = listTiles.map((tile) {
-      final row = tile.title as Row;
-      final textWidget = row.children.first as Text;
-      return textWidget.data;
-    }).toList();
+    final titleTexts = _extractVisibleTeamNumbers(tester);
 
     // 12B < 96F < 1016X
     expect(titleTexts, equals(['12B', '96F', '1016X']));
   });
 
-  testWidgets('TeamListScreen displays team event ranking in the leading icon avatar', (tester) async {
+  testWidgets('TeamListScreen displays floating rank badge over top-left with right chevron and no CircleAvatar', (tester) async {
     const teamsWithRanks = [
       Team(sku: 'RE-V5RC-26-4487', teamNumber: '1A', teamName: 'One A', rank: 1),
       Team(sku: 'RE-V5RC-26-4487', teamNumber: '96F', teamName: 'Ninety Six', rank: 14),
@@ -124,6 +152,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          activeEventProvider.overrideWith((ref) => Stream.value(null)),
           activeTournamentTeamsProvider.overrideWith((ref) => Stream.value(teamsWithRanks)),
           activeTournamentNotesProvider.overrideWith((ref) => Stream.value([])),
         ],
@@ -135,16 +164,131 @@ void main() {
 
     await tester.pumpAndSettle();
 
-    final avatars = tester.widgetList<CircleAvatar>(find.byType(CircleAvatar)).toList();
-    expect(avatars.length, 4);
+    expect(find.byType(CircleAvatar), findsNothing);
+    expect(find.byIcon(Icons.chevron_right), findsNWidgets(4));
 
-    // 1A (Rank 1st), 96F (Rank 14th), 224A (Rank 105th), 1016X (Unranked '-')
-    expect(find.text('1'), findsOneWidget);
-    expect(find.text('st'), findsOneWidget);
-    expect(find.text('14'), findsOneWidget);
-    expect(find.text('105'), findsOneWidget);
-    expect(find.text('th'), findsNWidgets(2)); // 14th and 105th
+    // 1A (1st), 96F (14th), 224A (105th), 1016X (-)
+    expect(find.text('1st'), findsOneWidget);
+    expect(find.text('14th'), findsOneWidget);
+    expect(find.text('105th'), findsOneWidget);
     expect(find.text('-'), findsOneWidget);
+
+    // Verify floating badge sits overlapping above the top-left of each team card
+    for (final teamNum in ['1A', '96F', '224A', '1016X']) {
+      final cardRect = tester.getRect(find.byKey(ValueKey('team_card_$teamNum')));
+      final badgeRect = tester.getRect(find.byKey(ValueKey('team_rank_badge_$teamNum')));
+      expect(badgeRect.top, lessThan(cardRect.top));
+      expect(badgeRect.bottom, greaterThan(cardRect.top));
+      expect(badgeRect.left, lessThan(cardRect.left));
+    }
+  });
+
+  testWidgets('TeamListScreen shows No notes logged only when a team has no notes and pills without summary text when notes exist', (tester) async {
+    const teams = [
+      Team(sku: 'RE-V5RC-26-4487', teamNumber: '1A', teamName: 'One A'),
+      Team(sku: 'RE-V5RC-26-4487', teamNumber: '2A', teamName: 'Two A'),
+    ];
+
+    final notes = [
+      _buildTestNote(id: 'n1', teamNumber: '2A', severity: 'major', ruleCodes: ['<SG1>']),
+      _buildTestNote(id: 'n2', teamNumber: '2A', severity: 'major', ruleCodes: ['<SG1>']),
+      _buildTestNote(id: 'n3', teamNumber: '2A', severity: 'major', ruleCodes: ['<SG1>']),
+      _buildTestNote(id: 'n4', teamNumber: '2A', severity: 'minor', ruleCodes: ['<GG2>']),
+      _buildTestNote(id: 'n5', teamNumber: '2A', severity: 'minor', ruleCodes: ['<GG2>']),
+      _buildTestNote(id: 'n6', teamNumber: '2A', severity: 'inspection'),
+      _buildTestNote(id: 'n7', teamNumber: '2A', severity: 'disabled'),
+      _buildTestNote(id: 'n8', teamNumber: '2A', severity: 'general'),
+    ];
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          activeEventProvider.overrideWith((ref) => Stream.value(null)),
+          activeTournamentTeamsProvider.overrideWith((ref) => Stream.value(teams)),
+          activeTournamentNotesProvider.overrideWith((ref) => Stream.value(notes)),
+        ],
+        child: const MaterialApp(
+          home: TeamListScreen(),
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    final card1A = find.byKey(const ValueKey('team_card_1A'));
+    final card2A = find.byKey(const ValueKey('team_card_2A'));
+
+    expect(find.descendant(of: card1A, matching: find.text('No notes logged')), findsOneWidget);
+    expect(find.descendant(of: card2A, matching: find.text('No notes logged')), findsNothing);
+    expect(find.descendant(of: card2A, matching: find.text('3 Major, 2 Minor, 3 Other')), findsNothing);
+    expect(find.descendant(of: card2A, matching: find.text('3x Major SG1')), findsOneWidget);
+    expect(find.descendant(of: card2A, matching: find.text('2x Minor GG2')), findsOneWidget);
+    expect(find.textContaining('MAJOR'), findsNothing);
+  });
+
+  testWidgets('TeamListScreen displays prioritized individual issue pills with expected colors', (tester) async {
+    const teams = [
+      Team(sku: 'RE-V5RC-26-4487', teamNumber: '1114A', teamName: 'Simbotics', rank: 1),
+    ];
+
+    final notes = [
+      _buildTestNote(id: 'g1', teamNumber: '1114A', severity: 'general'),
+      _buildTestNote(id: 'd1', teamNumber: '1114A', severity: 'disabled', ruleCodes: ['<S1>']),
+      _buildTestNote(id: 'i1', teamNumber: '1114A', severity: 'inspection', ruleCodes: ['<R5>']),
+      _buildTestNote(id: 'm1', teamNumber: '1114A', severity: 'minor', ruleCodes: ['<GG2>']),
+      _buildTestNote(id: 'm2', teamNumber: '1114A', severity: 'minor', ruleCodes: ['<GG2>']),
+      _buildTestNote(id: 'M1', teamNumber: '1114A', severity: 'major', ruleCodes: ['<SG1>']),
+    ];
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          activeEventProvider.overrideWith((ref) => Stream.value(null)),
+          activeTournamentTeamsProvider.overrideWith((ref) => Stream.value(teams)),
+          activeTournamentNotesProvider.overrideWith((ref) => Stream.value(notes)),
+        ],
+        child: const MaterialApp(
+          home: TeamListScreen(),
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    final pillLabels = [
+      '1x Major SG1',
+      '2x Minor GG2',
+      '1x Inspection R5',
+      '1x Disabled S1',
+      '1x General',
+    ];
+
+    for (final label in pillLabels) {
+      expect(find.text(label), findsOneWidget);
+    }
+
+    // Verify priority order visually (left-to-right / top-to-bottom):
+    // Major -> Minor -> Inspection -> Disabled -> General
+    final positions = pillLabels.map((label) => tester.getTopLeft(find.text(label))).toList();
+    for (int i = 0; i < positions.length - 1; i++) {
+      final curr = positions[i];
+      final next = positions[i + 1];
+      final inReadingOrder = curr.dy < next.dy || (curr.dy == next.dy && curr.dx < next.dx);
+      expect(inReadingOrder, isTrue, reason: '${pillLabels[i]} should appear before ${pillLabels[i + 1]}');
+    }
+
+    Color? pillColor(String text) {
+      final container = tester.widget<Container>(
+        find.ancestor(of: find.text(text), matching: find.byType(Container)).first,
+      );
+      return (container.decoration as BoxDecoration).color;
+    }
+
+    expect(pillColor('1x Major SG1'), equals(Colors.red.shade900));
+    expect(pillColor('2x Minor GG2'), equals(Colors.yellow.shade600));
+    expect(pillColor('1x Inspection R5'), equals(Colors.teal.shade700));
+    expect(pillColor('1x Disabled S1'), equals(Colors.purple.shade700));
+    expect(pillColor('1x General'), equals(Colors.blueGrey.shade100));
   });
 
   testWidgets('TeamListScreen search field shows clear button when typed and clears search query on tap', (tester) async {
@@ -156,6 +300,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          activeEventProvider.overrideWith((ref) => Stream.value(null)),
           activeTournamentTeamsProvider.overrideWith((ref) => Stream.value(teams)),
           activeTournamentNotesProvider.overrideWith((ref) => Stream.value([])),
         ],
@@ -210,6 +355,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          activeEventProvider.overrideWith((ref) => Stream.value(null)),
           activeTournamentTeamsProvider.overrideWith((ref) => Stream.value(teams)),
           activeTournamentNotesProvider.overrideWith((ref) => Stream.value([])),
         ],
@@ -257,6 +403,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          activeEventProvider.overrideWith((ref) => Stream.value(null)),
           activeTournamentTeamsProvider.overrideWith((ref) => Stream.value(teams)),
           activeTournamentNotesProvider.overrideWith((ref) => Stream.value([])),
         ],
@@ -319,6 +466,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          activeEventProvider.overrideWith((ref) => Stream.value(null)),
           activeTournamentTeamsProvider.overrideWith((ref) => Stream.value(teams)),
           activeTournamentNotesProvider.overrideWith((ref) => Stream.value([])),
         ],
@@ -423,14 +571,23 @@ void main() {
       ),
     ];
 
+    final notes = [
+      _buildTestNote(id: 'n1', teamNumber: '1114A', severity: 'major', ruleCodes: ['<SG1>']),
+      _buildTestNote(id: 'n2', teamNumber: '1114A', severity: 'minor', ruleCodes: ['<GG2>']),
+      _buildTestNote(id: 'n3', teamNumber: '1114A', severity: 'inspection', ruleCodes: ['<R5>']),
+      _buildTestNote(id: 'n4', teamNumber: '1114A', severity: 'disabled', ruleCodes: ['<S1>']),
+      _buildTestNote(id: 'n5', teamNumber: '1114A', severity: 'general'),
+    ];
+
     for (final theme in [AppTheme.lightTheme, AppTheme.darkTheme]) {
       final handle = tester.ensureSemantics();
       try {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
+              activeEventProvider.overrideWith((ref) => Stream.value(null)),
               activeTournamentTeamsProvider.overrideWith((ref) => Stream.value(teams)),
-              activeTournamentNotesProvider.overrideWith((ref) => Stream.value([])),
+              activeTournamentNotesProvider.overrideWith((ref) => Stream.value(notes)),
             ],
             child: MaterialApp(
               theme: theme,
@@ -460,8 +617,9 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          activeEventProvider.overrideWith((ref) => Stream.value(null)),
           activeTournamentTeamsProvider.overrideWith((ref) => Stream.value(teams)),
-          activeTournamentNotesProvider.overrideWith((ref) => Stream.value([])),
+          activeTournamentNotesProvider.overrideWith((ref) => Stream.value(notes)),
         ],
         child: MaterialApp(
           theme: AppTheme.lightTheme,
