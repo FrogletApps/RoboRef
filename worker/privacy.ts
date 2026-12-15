@@ -113,7 +113,14 @@ export function renderPrivacyHtml(markdown: string): string {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>RoboRef Privacy Policy</title>
   <link rel="icon" type="image/png" href="/favicon.png">
-  <meta name="description" content="Privacy Policy for RoboRef - Offline-first match anomaly log and referee assistant.">
+  <link rel="canonical" href="https://roboref.app/privacy">
+  <meta name="description" content="Privacy Policy for RoboRef — Offline-first match anomaly log and referee assistant for VEX Robotics competitions.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="RoboRef">
+  <meta property="og:url" content="https://roboref.app/privacy">
+  <meta property="og:title" content="RoboRef Privacy Policy">
+  <meta property="og:description" content="Privacy Policy for RoboRef — Offline-first match anomaly log and referee assistant for VEX Robotics competitions.">
+  <meta property="og:image" content="https://roboref.app/icons/Icon-512.png">
   <style>
     :root {
       --bg: #f8fafc;

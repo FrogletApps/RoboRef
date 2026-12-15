@@ -18,7 +18,42 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="RoboRef is an anomaly log for Head Referees at VEX robotics competitions. It allows you to quickly record violations, see summaries before a match, and share your log with others.">
+  <meta name="description" content="RoboRef is an offline-first match anomaly log and referee assistant for Head Referees at VEX Robotics competitions (V5RC, VIQRC, VEX U, and VEX AI). Record rule violations quickly, review prior team incident histories, and sync across devices.">
+  <link rel="canonical" href="https://roboref.app/">
+
+  <!-- Open Graph & Twitter Card -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="RoboRef">
+  <meta property="og:url" content="https://roboref.app/">
+  <meta property="og:title" content="RoboRef — VEX Robotics Referee Assistant &amp; Match Anomaly Log">
+  <meta property="og:description" content="Offline-first match anomaly log and referee assistant for Head Referees at VEX Robotics competitions (V5RC, VIQRC, VEX U, and VEX AI).">
+  <meta property="og:image" content="https://roboref.app/icons/Icon-512.png">
+  <meta property="og:image:alt" content="RoboRef application icon">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="RoboRef — VEX Robotics Referee Assistant &amp; Match Anomaly Log">
+  <meta name="twitter:description" content="Offline-first match anomaly log and referee assistant for Head Referees at VEX Robotics competitions (V5RC, VIQRC, VEX U, and VEX AI).">
+  <meta name="twitter:image" content="https://roboref.app/icons/Icon-512.png">
+
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "RoboRef",
+      "url": "https://roboref.app/",
+      "image": "https://roboref.app/icons/Icon-512.png",
+      "applicationCategory": "UtilitiesApplication",
+      "operatingSystem": "Web, Android, iOS",
+      "description": "Offline-first match anomaly log and referee assistant for Head Referees at VEX Robotics competitions (V5RC, VIQRC, VEX U, and VEX AI).",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      },
+      "sameAs": [
+        "https://play.google.com/store/apps/details?id=app.roboref"
+      ]
+    }
+  </script>
 
   <!-- Mobile web app capable tags -->
   <meta name="mobile-web-app-capable" content="yes">
@@ -206,11 +241,12 @@
       }
     }
   </style>
+  <noscript><style>#roboref-splash{display:none!important;} html,body{overflow:auto;}</style></noscript>
 
   <script>
     (function() {
       var hostname = window.location.hostname;
-      var title = "RoboRef";
+      var appTitle = "RoboRef";
       var manifestFile = "manifest.json";
 
       var isLocal = hostname === "localhost" ||
@@ -226,20 +262,32 @@
       );
 
       if (isLocal) {
-        title = "RoboRef Local";
+        appTitle = "RoboRef Local";
         manifestFile = "manifest-local.json";
       } else if (isTest) {
-        title = "RoboRef Test";
+        appTitle = "RoboRef Test";
         manifestFile = "manifest-test.json";
       }
 
-      document.title = title;
+      if (isLocal || isTest) {
+        document.title = appTitle;
+
+        var canonicalLink = document.querySelector('link[rel="canonical"]');
+        if (canonicalLink && canonicalLink.parentNode) {
+          canonicalLink.parentNode.removeChild(canonicalLink);
+        }
+
+        var robotsMeta = document.createElement("meta");
+        robotsMeta.setAttribute("name", "robots");
+        robotsMeta.setAttribute("content", "noindex, nofollow");
+        document.head.appendChild(robotsMeta);
+      }
 
       var appleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
-      if (appleTitle) appleTitle.setAttribute("content", title);
+      if (appleTitle) appleTitle.setAttribute("content", appTitle);
 
       var appName = document.querySelector('meta[name="application-name"]');
-      if (appName) appName.setAttribute("content", title);
+      if (appName) appName.setAttribute("content", appTitle);
 
       var manifestLink = document.querySelector('link[rel="manifest"]');
       if (manifestLink) {
@@ -321,6 +369,23 @@
       }, 12000);
     })();
   </script>
+
+  <noscript>
+    <main style="max-width:680px;margin:48px auto;padding:24px;color:var(--splash-text);background:var(--splash-card-bg);border:1px solid var(--splash-border);border-radius:12px;line-height:1.6;">
+      <h1 style="margin-top:0;color:var(--splash-brand);">RoboRef — VEX Robotics Referee Assistant &amp; Match Anomaly Log</h1>
+      <p>RoboRef is an offline-first match anomaly log and referee assistant built for Head Referees at VEX Robotics competitions (V5RC, VIQRC, VEX U, and VEX AI).</p>
+      <ul>
+        <li><strong>Offline-First Incident Logging:</strong> Record rule violations, severity levels, and referee notes reliably even without venue internet.</li>
+        <li><strong>Prior Infraction History:</strong> Review cumulative team incident histories before each match starts.</li>
+        <li><strong>Venue LAN &amp; Cloud Sync:</strong> Synchronize logs across referee devices over local venue networks or Cloudflare cloud sync.</li>
+      </ul>
+      <p>JavaScript is required to launch the RoboRef web app.</p>
+      <p>
+        <a href="/privacy" style="color:var(--splash-brand);margin-right:16px;">Privacy Policy</a>
+        <a href="https://play.google.com/store/apps/details?id=app.roboref" rel="noopener noreferrer" style="color:var(--splash-brand);">Get RoboRef on Google Play</a>
+      </p>
+    </main>
+  </noscript>
 
   <script src="flutter_bootstrap.js" async></script>
 </body>
