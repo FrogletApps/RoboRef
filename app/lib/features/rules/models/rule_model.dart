@@ -45,7 +45,7 @@ class GameRuleset {
     required this.gameTitle,
     required this.season,
     required this.program,
-    this.version = 'Version 2.1',
+    this.version = 'Version 2.2',
     required this.manualUrl,
     required this.qaUrl,
     required this.rules,

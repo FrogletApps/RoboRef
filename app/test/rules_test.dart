@@ -19,7 +19,24 @@ void main() {
       expect(v5rc.rules.any((r) => r.code == '<GG2>'), isTrue);
       expect(v5rc.rules.any((r) => r.code == '<S1>'), isTrue);
       expect(v5rc.rules.any((r) => r.code == '<R1>'), isTrue);
-      expect(v5rc.version, equals('Version 2.1'));
+      expect(v5rc.version, equals('Version 2.2'));
+      expect(v5rc.manualUrl, equals('https://manuals.vex.com/v5/override/v2.2/game/'));
+      expect(v5rc.findRule('SG1')?.link, equals('https://manuals.vex.com/v5/override/v2.2/game/#sg1'));
+      expect(v5rc.findRule('SC1')?.link, equals('https://manuals.vex.com/v5/override/v2.2/game/#sc1'));
+      expect(v5rc.findRule('GG1')?.link, equals('https://manuals.vex.com/v5/override/v2.2/game/#gg1'));
+      expect(v5rc.findRule('G1')?.link, equals('https://manuals.vex.com/v5/override/v2.2/game/#g1'));
+      expect(v5rc.findRule('S1')?.link, equals('https://manuals.vex.com/v5/override/v2.2/game/#s1'));
+      expect(v5rc.findRule('R1')?.link, equals('https://manuals.vex.com/v5/override/v2.2/robot/#r1'));
+      expect(v5rc.findRule('RSC1')?.link, equals('https://manuals.vex.com/v5/override/v2.2/skills/#rsc1'));
+      expect(v5rc.findRule('T1')?.link, equals('https://manuals.vex.com/v5/override/v2.2/event/#t1'));
+      expect(v5rc.findRule('VUG1')?.link, equals('https://manuals.vex.com/v5/override/v2.2/vex-u/#vug1'));
+      expect(v5rc.findRule('VUR1')?.link, equals('https://manuals.vex.com/v5/override/v2.2/vex-u/#vur1'));
+      expect(v5rc.findRule('VURS1')?.link, equals('https://manuals.vex.com/v5/override/v2.2/vex-u/#vurs1'));
+      expect(v5rc.findRule('VUT1')?.link, equals('https://manuals.vex.com/v5/override/v2.2/vex-u/#vut1'));
+      for (final r in v5rc.rules) {
+        expect(r.link, startsWith('https://manuals.vex.com/'));
+        expect(r.link, endsWith('#${r.cleanCode.toLowerCase()}'));
+      }
       expect(v5rc.findRule('GG2')?.title, equals("A Team's Robot should attend every Match"));
       expect(v5rc.findRule('SG1')?.title, equals('Starting a Match'));
       expect(v5rc.findRule('SG13')?.title, equals('Load Zones are protected'));
@@ -30,7 +47,20 @@ void main() {
 
       final viqrc = getGameRuleset('VIQRC', '2026-2027');
       expect(viqrc.program, equals('VIQRC'));
-      expect(viqrc.version, equals('Version 2.1'));
+      expect(viqrc.version, equals('Version 2.2'));
+      expect(viqrc.manualUrl, equals('https://manuals.vex.com/iq/level-up/v2.2/game/'));
+      expect(viqrc.findRule('SC1')?.link, equals('https://manuals.vex.com/iq/level-up/v2.2/game/#sc1'));
+      expect(viqrc.findRule('SG1')?.link, equals('https://manuals.vex.com/iq/level-up/v2.2/game/#sg1'));
+      expect(viqrc.findRule('S1')?.link, equals('https://manuals.vex.com/iq/level-up/v2.2/game/#s1'));
+      expect(viqrc.findRule('G1')?.link, equals('https://manuals.vex.com/iq/level-up/v2.2/game/#g1'));
+      expect(viqrc.findRule('GG1')?.link, equals('https://manuals.vex.com/iq/level-up/v2.2/game/#gg1'));
+      expect(viqrc.findRule('RSC3')?.link, equals('https://manuals.vex.com/iq/level-up/v2.2/skills/#rsc3'));
+      expect(viqrc.findRule('R1')?.link, equals('https://manuals.vex.com/iq/level-up/v2.2/robot/#r1'));
+      expect(viqrc.findRule('T1')?.link, equals('https://manuals.vex.com/iq/level-up/v2.2/event/#t1'));
+      for (final r in viqrc.rules) {
+        expect(r.link, startsWith('https://manuals.vex.com/'));
+        expect(r.link, endsWith('#${r.cleanCode.toLowerCase()}'));
+      }
       expect(viqrc.rules.isNotEmpty, isTrue);
       expect(viqrc.rules.any((r) => r.code == '<GG2>'), isTrue);
       expect(viqrc.findRule('G5')?.title, equals('There is a difference between accidentally and willfully violating a Robot rule'));
@@ -38,14 +68,29 @@ void main() {
 
       final vexu = getGameRuleset('VEX U', '2026-2027');
       expect(vexu.program, equals('VEX U'));
-      expect(vexu.version, equals('Version 2.1'));
+      expect(vexu.version, equals('Version 2.2'));
+      expect(vexu.manualUrl, equals('https://manuals.vex.com/v5/override/v2.2/game/'));
       expect(vexu.rules.any((r) => r.code == '<VUG1>'), isTrue);
 
       final vexai = getGameRuleset('VEX AI', '2026-2027');
       expect(vexai.program, equals('VEX AI'));
-      expect(vexai.version, equals('Version 2.1'));
+      expect(vexai.version, equals('Version 2.2'));
+      expect(vexai.manualUrl, equals('https://manuals.vex.com/v5/override/v2.2/game/'));
       expect(vexai.rules.isNotEmpty, isTrue);
       expect(vexai.rules.any((r) => r.code == '<SG1>'), isTrue);
+    });
+
+    test('older game manual seasons remain unchanged', () {
+      for (final season in ['2025-2026', '2024-2025', '2023-2024']) {
+        expect(
+          getGameRuleset('V5RC', season).manualUrl,
+          equals('https://www.vexrobotics.com/v5rc-manual'),
+        );
+        expect(
+          getGameRuleset('VIQRC', season).manualUrl,
+          equals('https://www.vexrobotics.com/viqrc-manual'),
+        );
+      }
     });
   });
 
@@ -71,7 +116,7 @@ void main() {
 
       // Check Game Rules Summary header and version
       expect(find.text('Game Rules Summary'), findsOneWidget);
-      expect(find.text('Version 2.1'), findsOneWidget);
+      expect(find.text('Version 2.2'), findsOneWidget);
 
       // Check external links bar
       expect(find.text('V5RC Manual'), findsOneWidget);
