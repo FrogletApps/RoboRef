@@ -117,6 +117,8 @@ void main() {
       final json = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
       expect(json['name'], 'RoboRef');
       expect(json['short_name'], 'RoboRef');
+      expect(json['theme_color'], '#F8FAF8');
+      expect(json['background_color'], '#F8FAF8');
     });
 
     test('validates manifest-test.json (Test)', () {
@@ -125,6 +127,8 @@ void main() {
       final json = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
       expect(json['name'], 'RoboRef Test');
       expect(json['short_name'], 'RoboRef Test');
+      expect(json['theme_color'], '#F8FAF8');
+      expect(json['background_color'], '#F8FAF8');
     });
 
     test('validates manifest-local.json (Local)', () {
@@ -133,6 +137,8 @@ void main() {
       final json = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
       expect(json['name'], 'RoboRef Local');
       expect(json['short_name'], 'RoboRef Local');
+      expect(json['theme_color'], '#F8FAF8');
+      expect(json['background_color'], '#F8FAF8');
     });
   });
 }

@@ -199,10 +199,13 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
                   actions: [
                     IconButton(
                       icon: isReloading
-                          ? const SizedBox(
+                          ? SizedBox(
                               width: 20,
                               height: 20,
-                              child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                              child: CircularProgressIndicator(
+                                color: Theme.of(context).appBarTheme.foregroundColor,
+                                strokeWidth: 2,
+                              ),
                             )
                           : const Icon(Icons.refresh),
                       tooltip: context.l10n.workspaceRefreshMatchesTooltip,

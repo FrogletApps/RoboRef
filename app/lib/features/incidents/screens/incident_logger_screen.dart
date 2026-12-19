@@ -79,10 +79,13 @@ class _IncidentLoggerScreenState extends State<IncidentLoggerScreen> {
                   actions: [
                     IconButton(
                       icon: settings.isSyncing
-                          ? const SizedBox(
+                          ? SizedBox(
                               width: 20,
                               height: 20,
-                              child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                              child: CircularProgressIndicator(
+                                color: Theme.of(context).appBarTheme.foregroundColor,
+                                strokeWidth: 2,
+                              ),
                             )
                           : const Icon(Icons.sync),
                       tooltip: context.l10n.workspaceSyncNotesTooltip,

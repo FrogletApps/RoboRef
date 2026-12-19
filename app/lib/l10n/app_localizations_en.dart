@@ -2,7 +2,6 @@
 
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -329,10 +328,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String eventSelectionLoadedTournamentSummary(
-    String eventName,
-    int teamsCount,
-    int matchesCount,
-  ) {
+      String eventName, int teamsCount, int matchesCount) {
     String _temp0 = intl.Intl.pluralLogic(
       teamsCount,
       locale: localeName,
@@ -406,9 +402,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String eventSelectionNoDivisionsMatching(
-    String pluralLabelLower,
-    String query,
-  ) {
+      String pluralLabelLower, String query) {
     return 'No $pluralLabelLower matching \"$query\"';
   }
 
@@ -710,10 +704,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String teamListIssuePillWithRule(
-    int count,
-    String severity,
-    String ruleCode,
-  ) {
+      int count, String severity, String ruleCode) {
     return '${count}x $severity $ruleCode';
   }
 
@@ -724,10 +715,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String teamListIssuePillSemanticsWithRule(
-    String severity,
-    String ruleCode,
-    int count,
-  ) {
+      String severity, String ruleCode, int count) {
     return '$severity $ruleCode ($count)';
   }
 
@@ -1376,10 +1364,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String eventShareConflictDescription(
-    String sku,
-    String adminName,
-    int count,
-  ) {
+      String sku, String adminName, int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
@@ -1852,10 +1837,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String matchScheduleViolationPillSemanticsWithRule(
-    String severity,
-    String ruleCode,
-    int count,
-  ) {
+      String severity, String ruleCode, int count) {
     return '$severity $ruleCode ($count)';
   }
 
@@ -1900,10 +1882,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String incidentsEditHistoryFieldChangeSemantics(
-    String field,
-    String fromValue,
-    String toValue,
-  ) {
+      String field, String fromValue, String toValue) {
     return '$field: changed from $fromValue to $toValue';
   }
 
