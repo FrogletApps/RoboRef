@@ -1,5 +1,11 @@
 # Change Log
 
+## 2026.12.19+391
+
+- **Page Headers**: Left-aligned page titles, removed event names from workspace headers, and removed top-left back icons outside Pick An Event.
+- **Navigation History**: Added web browser forward/back and mobile native back-gesture navigation across pages and event tabs.
+- **Current Event Banner**: Added a Current Event card with a Switch Event button at the top of the Manage tab.
+
 ## 2026.12.15+390
 
 - **Team List Display**: Moved team rank to a compact floating top-left badge and replaced the note summary with prioritized color-coded issue pills.

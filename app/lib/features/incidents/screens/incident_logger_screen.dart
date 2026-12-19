@@ -70,14 +70,11 @@ class _IncidentLoggerScreenState extends State<IncidentLoggerScreen> {
         return Scaffold(
           appBar: widget.showAppBar
               ? AppBar(
-                  title: Column(
-                    children: [
-                      Text(context.l10n.workspaceTitleNotes, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-                      Text(
-                        settings.currentSku,
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.normal, color: Colors.white70),
-                      ),
-                    ],
+                  automaticallyImplyLeading: false,
+                  title: Text(
+                    context.l10n.workspaceTitleNotes,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                   actions: [
                     IconButton(

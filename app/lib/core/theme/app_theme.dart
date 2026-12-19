@@ -26,7 +26,7 @@ class AppTheme {
     ),
     scaffoldBackgroundColor: const Color(0xFFF8FAF8),
     appBarTheme: const AppBarTheme(
-      centerTitle: true,
+      centerTitle: false,
       elevation: 0,
       backgroundColor: brandGreen,
       foregroundColor: Colors.white,
@@ -114,7 +114,7 @@ class AppTheme {
     ),
     scaffoldBackgroundColor: const Color(0xFF121212),
     appBarTheme: const AppBarTheme(
-      centerTitle: true,
+      centerTitle: false,
       elevation: 0,
       backgroundColor: Color(0xFF121212),
       foregroundColor: Colors.white,

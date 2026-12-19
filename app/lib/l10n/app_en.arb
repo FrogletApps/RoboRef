@@ -1578,6 +1578,14 @@
   "@settingsTitle": {
     "description": "AppBar title on the Settings screen"
   },
+  "settingsCurrentEventSection": "Current Event",
+  "@settingsCurrentEventSection": {
+    "description": "Section header at the top of the Manage tab showing the active event"
+  },
+  "settingsSwitchEventButton": "Switch Event",
+  "@settingsSwitchEventButton": {
+    "description": "Button label on the Manage tab to leave the current event and switch to another event"
+  },
   "settingsAppearanceSection": "Appearance",
   "@settingsAppearanceSection": {
     "description": "Section header for theme and language settings"

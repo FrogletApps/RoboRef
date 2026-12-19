@@ -203,15 +203,189 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           }
         }
 
+        final dateRange = event != null
+            ? formatEventDateRange(
+                event.startDate,
+                event.endDate,
+                Localizations.maybeLocaleOf(context)?.toString(),
+              )
+            : '';
+        final locationSummary = event != null
+            ? [event.venue, event.city, event.region]
+                .where((s) => s != null && s.isNotEmpty)
+                .join(', ')
+            : '';
+        final skuColor = currentSku.isNotEmpty ? getSkuColor(currentSku) : colorScheme.primary;
+        final skuTextColor = currentSku.isNotEmpty
+            ? getSkuForegroundColor(currentSku, Theme.of(context).brightness)
+            : colorScheme.primary;
+        final serverType = getLocalizedServerTypeDisplayName(context, settings.serverUrl);
+
         return Scaffold(
           appBar: widget.showAppBar
               ? AppBar(
-                  title: Text(context.l10n.settingsTitle),
+                  automaticallyImplyLeading: false,
+                  title: Text(
+                    context.l10n.settingsTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 )
               : null,
           body: ListView(
             padding: const EdgeInsets.all(16.0),
             children: [
+              // Current Event Banner (Event Manage Page only)
+              if (_isEventManagePage) ...[
+                Text(
+                  context.l10n.settingsCurrentEventSection,
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 12),
+                Card(
+                  key: const ValueKey('manage_connected_event_card'),
+                  margin: EdgeInsets.zero,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    side: BorderSide(
+                      color: colorScheme.outlineVariant.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14.0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (currentSku.isNotEmpty || dateRange.isNotEmpty || isEventShared)
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              if (currentSku.isNotEmpty)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: skuColor.withValues(alpha: 0.15),
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(color: skuColor.withValues(alpha: 0.4)),
+                                  ),
+                                  child: Text(
+                                    currentSku,
+                                    style: TextStyle(
+                                      color: skuTextColor,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12,
+                                      fontFamily: 'monospace',
+                                    ),
+                                  ),
+                                ),
+                              if (dateRange.isNotEmpty)
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (currentSku.isNotEmpty) ...[
+                                      ExcludeSemantics(
+                                        child: Text(
+                                          '•',
+                                          style: TextStyle(color: colorScheme.onSurfaceVariant),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                    ],
+                                    Flexible(
+                                      child: Text(
+                                        dateRange,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: colorScheme.onSurfaceVariant,
+                                        ),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              if (isEventShared)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: Colors.green.withValues(alpha: isDark ? 0.2 : 0.12),
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      ExcludeSemantics(
+                                        child: Icon(Icons.share, size: 12, color: successGreen),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Flexible(
+                                        child: Text(
+                                          context.l10n.homeSharingLabel(serverType),
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.bold,
+                                            color: successGreen,
+                                          ),
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                            ],
+                          ),
+                        if (event != null && event.name.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            event.name,
+                            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                          ),
+                        ],
+                        if (locationSummary.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              ExcludeSemantics(
+                                child: Icon(
+                                  Icons.location_on_outlined,
+                                  size: 13,
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: Text(
+                                  locationSummary,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            key: const ValueKey('manage_switch_event_button'),
+                            onPressed: () => AppRouter.goHome(context),
+                            icon: const Icon(Icons.swap_horiz_rounded, size: 18),
+                            label: Text(context.l10n.settingsSwitchEventButton),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                const Divider(),
+                const SizedBox(height: 24),
+              ],
+
               // Appearance Section
               Text(
                 context.l10n.settingsAppearanceSection,

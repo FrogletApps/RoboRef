@@ -48,34 +48,10 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
     super.initState();
     _currentIndex = widget.initialTabIndex;
     Future.microtask(() async {
-      if (!mounted) return;
-      final requestedSku = widget.initialSku?.trim().toUpperCase();
-      String activeSku = ref.read(syncSettingsProvider).currentSku;
-
-      if (requestedSku != null && requestedSku.isNotEmpty) {
-        activeSku = requestedSku;
-        try {
-          final db = ref.read(databaseProvider);
-          final existingEvent = await db.getEventBySku(requestedSku);
-          if (existingEvent == null) {
-            await ref.read(eventControllerProvider.notifier).addManualEvent(sku: requestedSku);
-          } else if (ref.read(syncSettingsProvider).currentSku.trim().toUpperCase() != requestedSku) {
-            ref.read(syncSettingsProvider.notifier).setSku(requestedSku);
-          }
-
-          final joinShare = widget.initialJoinShare?.trim().toUpperCase();
-          if (joinShare != null && joinShare.isNotEmpty && mounted) {
-            await ref.read(shareControllerProvider.notifier).joinShare(
-                  shareId: joinShare,
-                  sku: requestedSku,
-                );
-          }
-        } catch (_) {}
-      }
-
-      if (!mounted) return;
-      ref.read(shareControllerProvider.notifier).loadEventShareState(activeSku);
-      _autoFetchMissingTournamentData(activeSku);
+      await _activateSku(
+        widget.initialSku,
+        joinShare: widget.initialJoinShare,
+      );
     });
 
     _startPollingTimer();
@@ -85,6 +61,56 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
         _checkSyncIfShared(quiet: true);
       },
     );
+  }
+
+  @override
+  void didUpdateWidget(covariant EventWorkspaceScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialTabIndex != oldWidget.initialTabIndex &&
+        widget.initialTabIndex != _currentIndex) {
+      setState(() => _currentIndex = widget.initialTabIndex);
+      if (_currentIndex == 1 || _currentIndex == 2 || _currentIndex == 4) {
+        _checkSyncIfShared(quiet: true);
+      }
+    }
+    final newSku = widget.initialSku?.trim().toUpperCase();
+    final oldSku = oldWidget.initialSku?.trim().toUpperCase();
+    if (newSku != null && newSku.isNotEmpty && newSku != oldSku) {
+      Future.microtask(() async {
+        await _activateSku(newSku, joinShare: widget.initialJoinShare);
+      });
+    }
+  }
+
+  Future<void> _activateSku(String? rawRequestedSku, {String? joinShare}) async {
+    if (!mounted) return;
+    final requestedSku = rawRequestedSku?.trim().toUpperCase();
+    String activeSku = ref.read(syncSettingsProvider).currentSku;
+
+    if (requestedSku != null && requestedSku.isNotEmpty) {
+      activeSku = requestedSku;
+      try {
+        final db = ref.read(databaseProvider);
+        final existingEvent = await db.getEventBySku(requestedSku);
+        if (existingEvent == null) {
+          await ref.read(eventControllerProvider.notifier).addManualEvent(sku: requestedSku);
+        } else if (ref.read(syncSettingsProvider).currentSku.trim().toUpperCase() != requestedSku) {
+          ref.read(syncSettingsProvider.notifier).setSku(requestedSku);
+        }
+
+        final cleanJoinShare = joinShare?.trim().toUpperCase();
+        if (cleanJoinShare != null && cleanJoinShare.isNotEmpty && mounted) {
+          await ref.read(shareControllerProvider.notifier).joinShare(
+                shareId: cleanJoinShare,
+                sku: requestedSku,
+              );
+        }
+      } catch (_) {}
+    }
+
+    if (!mounted) return;
+    ref.read(shareControllerProvider.notifier).loadEventShareState(activeSku);
+    _autoFetchMissingTournamentData(activeSku);
   }
 
   Future<void> _autoFetchMissingTournamentData(String rawSku) async {
@@ -184,7 +210,6 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
     final shareState = ref.watch(shareControllerProvider);
     final activeEventAsync = ref.watch(activeEventProvider);
     final event = activeEventAsync.value;
-    final eventName = (event?.name.isNotEmpty ?? false) ? event!.name : settings.currentSku;
 
     final screens = const [
       MatchScheduleScreen(showAppBar: false),
@@ -407,20 +432,35 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Column(
-          children: [
-            Text(
-              titles[_currentIndex],
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
-            ),
-            Text(
-              _currentIndex == 3 ? ruleset.version : eventName,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.normal, color: Colors.white70),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
-        ),
+        automaticallyImplyLeading: false,
+        title: _currentIndex == 3
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    titles[_currentIndex],
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  Text(
+                    ruleset.version,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.normal,
+                      color: Colors.white70,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              )
+            : Text(
+                titles[_currentIndex],
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
         actions: buildActions(),
       ),
       body: IndexedStack(
@@ -430,10 +470,16 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _currentIndex,
         onDestinationSelected: (idx) {
-          setState(() => _currentIndex = idx);
-          AppRouter.updateBrowserUrl(
-            AppRoutes.eventPath(settings.currentSku, tabIndex: idx),
-          );
+          if (idx == _currentIndex) return;
+          final activeSku = settings.currentSku.trim().isNotEmpty
+              ? settings.currentSku
+              : (widget.initialSku ?? '');
+          final delegate = AppRouter.maybeDelegateOf(context);
+          if (delegate != null && activeSku.isNotEmpty) {
+            delegate.push(AppRoutes.eventPath(activeSku, tabIndex: idx));
+          } else {
+            setState(() => _currentIndex = idx);
+          }
           if (idx == 1 || idx == 2 || idx == 4) {
             _checkSyncIfShared(quiet: true);
           }

@@ -71,15 +71,44 @@ Future<void> main() async {
   );
 }
 
-class RoboRefApp extends ConsumerWidget {
-  const RoboRefApp({super.key});
+class RoboRefApp extends ConsumerStatefulWidget {
+  final String? initialRoute;
+
+  const RoboRefApp({
+    super.key,
+    this.initialRoute,
+  });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<RoboRefApp> createState() => _RoboRefAppState();
+}
+
+class _RoboRefAppState extends ConsumerState<RoboRefApp> {
+  late final AppRouterDelegate _routerDelegate;
+  late final RouterConfig<ParsedAppRoute> _routerConfig;
+
+  @override
+  void initState() {
+    super.initState();
+    _routerDelegate = AppRouterDelegate();
+    _routerConfig = AppRouter.createConfig(
+      initialPath: widget.initialRoute,
+      delegate: _routerDelegate,
+    );
+  }
+
+  @override
+  void dispose() {
+    _routerDelegate.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final themeMode = ref.watch(themeModeProvider);
     final selectedLocale = ref.watch(localeProvider);
 
-    return MaterialApp(
+    return MaterialApp.router(
       title: getAppTitle(),
       onGenerateTitle: (ctx) => getLocalizedAppTitle(ctx),
       debugShowCheckedModeBanner: false,
@@ -124,8 +153,7 @@ class RoboRefApp extends ConsumerWidget {
         }
         return supportedLocales.first;
       },
-      onGenerateRoute: AppRouter.onGenerateRoute,
-      onGenerateInitialRoutes: AppRouter.onGenerateInitialRoutes,
+      routerConfig: _routerConfig,
     );
   }
 }

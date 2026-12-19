@@ -21,7 +21,12 @@ class ShareScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(context.l10n.shareTitle),
+        automaticallyImplyLeading: false,
+        title: Text(
+          context.l10n.shareTitle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
       ),
       body: Center(
         child: SingleChildScrollView(

@@ -1080,6 +1080,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsTitle => 'Settings';
 
   @override
+  String get settingsCurrentEventSection => 'Current Event';
+
+  @override
+  String get settingsSwitchEventButton => 'Switch Event';
+
+  @override
   String get settingsAppearanceSection => 'Appearance';
 
   @override

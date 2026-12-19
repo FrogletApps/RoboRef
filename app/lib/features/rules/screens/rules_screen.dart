@@ -206,11 +206,16 @@ class _RulesScreenState extends ConsumerState<RulesScreen> {
     return Scaffold(
       appBar: widget.showAppBar
           ? AppBar(
+              automaticallyImplyLeading: false,
               title: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
                     context.l10n.workspaceTitleRules,
                     style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                   Text(
                     ruleset.version,

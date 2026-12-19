@@ -69,7 +69,12 @@ class _PrivacyPolicyScreenState extends State<PrivacyPolicyScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(context.l10n.privacyTitle),
+        automaticallyImplyLeading: false,
+        title: Text(
+          context.l10n.privacyTitle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
         actions: [
           if (!kIsWeb)
             IconButton(

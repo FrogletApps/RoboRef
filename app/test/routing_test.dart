@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:roboref/core/l10n/l10n.dart';
 import 'package:roboref/core/routing/app_router.dart';
+import 'package:roboref/core/theme/app_theme.dart';
 import 'package:roboref/database/app_database.dart';
 import 'package:roboref/features/event_selection/screens/event_selection_screen.dart';
 import 'package:roboref/features/event_workspace/screens/event_workspace_screen.dart';
@@ -119,60 +120,73 @@ void main() {
       await db.close();
     });
 
-    Widget buildRoutedApp(String initialRoute) {
+    Widget buildRoutedApp(String initialRoute, {AppRouterDelegate? delegate}) {
       return ProviderScope(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
           databaseProvider.overrideWithValue(db),
         ],
-        child: MaterialApp(
+        child: MaterialApp.router(
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          initialRoute: initialRoute,
-          onGenerateRoute: AppRouter.onGenerateRoute,
-          onGenerateInitialRoutes: AppRouter.onGenerateInitialRoutes,
+          routerConfig: AppRouter.createConfig(
+            initialPath: initialRoute,
+            delegate: delegate,
+          ),
         ),
       );
     }
 
-    testWidgets('opens /changelog directly with Back button to Home', (tester) async {
+    test('AppTheme left-aligns AppBar titles in light and dark themes', () {
+      expect(AppTheme.lightTheme.appBarTheme.centerTitle, isFalse);
+      expect(AppTheme.darkTheme.appBarTheme.centerTitle, isFalse);
+    });
+
+    testWidgets('opens /changelog directly without Back button', (tester) async {
       await tester.pumpWidget(buildRoutedApp('/changelog'));
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(find.byType(ChangeLogScreen), findsOneWidget);
+      expect(find.byTooltip('Back'), findsNothing);
+    });
+
+    testWidgets('opens /privacy directly without Back button', (tester) async {
+      await tester.pumpWidget(buildRoutedApp('/privacy'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PrivacyPolicyScreen), findsOneWidget);
+      expect(find.byTooltip('Back'), findsNothing);
+    });
+
+    testWidgets('opens /share directly without Back button', (tester) async {
+      await tester.pumpWidget(buildRoutedApp('/share'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ShareScreen), findsOneWidget);
+      expect(find.byTooltip('Back'), findsNothing);
+    });
+
+    testWidgets('opens /settings directly without Back button', (tester) async {
+      await tester.pumpWidget(buildRoutedApp('/settings'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SettingsScreen), findsOneWidget);
+      expect(find.byTooltip('Back'), findsNothing);
+    });
+
+    testWidgets('opens /events directly WITH Back button to Home', (tester) async {
+      await tester.pumpWidget(buildRoutedApp('/events'));
+      await tester.pumpAndSettle();
+      expect(find.byType(EventSelectionScreen), findsOneWidget);
       expect(find.byTooltip('Back'), findsOneWidget);
     });
 
-    testWidgets('opens /privacy directly', (tester) async {
-      await tester.pumpWidget(buildRoutedApp('/privacy'));
-      await tester.pump();
-      expect(find.byType(PrivacyPolicyScreen), findsOneWidget);
-    });
-
-    testWidgets('opens /share directly', (tester) async {
-      await tester.pumpWidget(buildRoutedApp('/share'));
-      await tester.pump();
-      expect(find.byType(ShareScreen), findsOneWidget);
-    });
-
-    testWidgets('opens /settings directly', (tester) async {
-      await tester.pumpWidget(buildRoutedApp('/settings'));
-      await tester.pump();
-      expect(find.byType(SettingsScreen), findsOneWidget);
-    });
-
-    testWidgets('opens /events directly', (tester) async {
-      await tester.pumpWidget(buildRoutedApp('/events'));
-      await tester.pump();
-      expect(find.byType(EventSelectionScreen), findsOneWidget);
-    });
-
-    testWidgets('opens /rules directly', (tester) async {
+    testWidgets('opens /rules directly without Back button', (tester) async {
       await tester.pumpWidget(buildRoutedApp('/rules'));
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(find.byType(RulesScreen), findsOneWidget);
+      expect(find.byTooltip('Back'), findsNothing);
     });
 
-    testWidgets('opens /event/<SKU>/teams directly on Teams tab', (tester) async {
+    testWidgets('opens /event/<SKU>/teams directly on Teams tab without Back button', (tester) async {
       await tester.pumpWidget(buildRoutedApp('/event/RE-V5RC-26-0042/teams'));
       await tester.pump();
       final workspace = tester.widget<EventWorkspaceScreen>(
@@ -180,6 +194,191 @@ void main() {
       );
       expect(workspace.initialSku, 'RE-V5RC-26-0042');
       expect(workspace.initialTabIndex, 1);
+      expect(find.byTooltip('Back'), findsNothing);
+    });
+
+    testWidgets('EventWorkspaceScreen AppBar hides event name and left-aligns Rules version', (tester) async {
+      await db.upsertEvent(
+        EventsCompanion.insert(
+          sku: 'RE-V5RC-26-0042',
+          name: 'Very Long Tournament Name That Should Not Be In Header',
+          program: 'V5RC',
+          season: '2026-2027',
+          startDate: '2026-12-19',
+          endDate: '2026-12-20',
+          updatedAt: 1000,
+        ),
+      );
+
+      final delegate = AppRouterDelegate();
+      addTearDown(delegate.dispose);
+      await tester.pumpWidget(buildRoutedApp('/event/RE-V5RC-26-0042', delegate: delegate));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.text('Very Long Tournament Name That Should Not Be In Header'),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: find.byType(AppBar), matching: find.text('Match Schedule')),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Rules'));
+      await tester.pumpAndSettle();
+
+      final appBarTitle = tester.widget<AppBar>(find.byType(AppBar)).title;
+      expect(appBarTitle, isA<Column>());
+      expect((appBarTitle! as Column).crossAxisAlignment, CrossAxisAlignment.start);
+      expect(
+        find.descendant(of: find.byType(AppBar), matching: find.text('Game Rules Summary')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: find.byType(AppBar), matching: find.text('Version 2.2')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('supports Web Back/Forward history across top-level pages', (tester) async {
+      final delegate = AppRouterDelegate();
+      addTearDown(delegate.dispose);
+      await tester.pumpWidget(buildRoutedApp('/', delegate: delegate));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HomeScreen), findsOneWidget);
+
+      // Home -> Settings -> ChangeLog
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SettingsScreen), findsOneWidget);
+      expect(delegate.currentConfiguration.canonicalPath, '/settings');
+
+      delegate.push('/changelog');
+      await tester.pumpAndSettle();
+      expect(find.byType(ChangeLogScreen), findsOneWidget);
+      expect(delegate.currentConfiguration.canonicalPath, '/changelog');
+
+      // Browser Back: ChangeLog -> Settings -> Home
+      await delegate.setNewRoutePath(AppRouter.parseRoute('/settings'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SettingsScreen), findsOneWidget);
+
+      await delegate.setNewRoutePath(AppRouter.parseRoute('/'));
+      await tester.pumpAndSettle();
+      expect(find.byType(HomeScreen), findsOneWidget);
+
+      // Browser Forward: Home -> Settings -> ChangeLog
+      await delegate.setNewRoutePath(AppRouter.parseRoute('/settings'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SettingsScreen), findsOneWidget);
+
+      await delegate.setNewRoutePath(AppRouter.parseRoute('/changelog'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ChangeLogScreen), findsOneWidget);
+    });
+
+    testWidgets('supports Web Back/Forward and mobile popRoute across event tabs and overlays', (tester) async {
+      final delegate = AppRouterDelegate();
+      addTearDown(delegate.dispose);
+      await tester.pumpWidget(buildRoutedApp('/', delegate: delegate));
+      await tester.pumpAndSettle();
+
+      // Home -> Event Matches -> Teams -> Notes
+      delegate.push('/event/RE-V5RC-26-0042');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byType(EventWorkspaceScreen), findsOneWidget);
+      expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 0);
+
+      await tester.tap(find.text('Teams'));
+      await tester.pump();
+      expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 1);
+      expect(delegate.currentConfiguration.canonicalPath, '/event/RE-V5RC-26-0042/teams');
+
+      await tester.tap(find.text('Notes'));
+      await tester.pump();
+      expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 2);
+      expect(delegate.currentConfiguration.canonicalPath, '/event/RE-V5RC-26-0042/notes');
+
+      // Browser Back: Notes -> Teams -> Matches -> Home
+      await delegate.setNewRoutePath(AppRouter.parseRoute('/event/RE-V5RC-26-0042/teams'));
+      await tester.pump();
+      expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 1);
+
+      await delegate.setNewRoutePath(AppRouter.parseRoute('/event/RE-V5RC-26-0042'));
+      await tester.pump();
+      expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 0);
+
+      await delegate.setNewRoutePath(AppRouter.parseRoute('/'));
+      await tester.pumpAndSettle();
+      expect(find.byType(HomeScreen), findsOneWidget);
+
+      // Browser Forward: Home -> Matches -> Teams -> Notes
+      await delegate.setNewRoutePath(AppRouter.parseRoute('/event/RE-V5RC-26-0042'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 0);
+
+      await delegate.setNewRoutePath(AppRouter.parseRoute('/event/RE-V5RC-26-0042/teams'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 1);
+
+      await delegate.setNewRoutePath(AppRouter.parseRoute('/event/RE-V5RC-26-0042/notes'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 2);
+
+      // Open an imperative dialog and verify popRoute closes dialog BEFORE popping tab
+      showDialog<void>(
+        context: delegate.navigatorKey.currentContext!,
+        builder: (_) => const AlertDialog(title: Text('Temp Dialog')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Temp Dialog'), findsOneWidget);
+
+      expect(await delegate.popRoute(), isTrue);
+      await tester.pumpAndSettle();
+      expect(find.text('Temp Dialog'), findsNothing);
+      expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 2);
+
+      // Mobile native back steps through visited tabs: Notes -> Teams -> Matches -> Home
+      expect(await delegate.popRoute(), isTrue);
+      await tester.pump();
+      expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 1);
+
+      expect(await delegate.popRoute(), isTrue);
+      await tester.pump();
+      expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 0);
+
+      expect(await delegate.popRoute(), isTrue);
+      await tester.pumpAndSettle();
+      expect(find.byType(HomeScreen), findsOneWidget);
+
+      // At Home, popRoute returns false so OS exits/handles normally
+      expect(await delegate.popRoute(), isFalse);
+    });
+
+    testWidgets('AppRouter.goHome returns cleanly to Home from nested event tab', (tester) async {
+      final delegate = AppRouterDelegate();
+      addTearDown(delegate.dispose);
+      await tester.pumpWidget(buildRoutedApp('/event/RE-V5RC-26-0042/manage', delegate: delegate));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.byType(EventWorkspaceScreen), findsOneWidget);
+      final manageButton = find.byKey(const ValueKey('manage_switch_event_button'));
+      expect(manageButton, findsOneWidget);
+
+      await tester.tap(manageButton);
+      await tester.pumpAndSettle();
+      expect(find.byType(HomeScreen), findsOneWidget);
+      expect(delegate.currentConfiguration.canonicalPath, '/');
     });
   });
 }

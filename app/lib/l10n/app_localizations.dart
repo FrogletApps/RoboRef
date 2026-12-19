@@ -1781,6 +1781,18 @@ abstract class AppLocalizations {
   /// **'Settings'**
   String get settingsTitle;
 
+  /// Section header at the top of the Manage tab showing the active event
+  ///
+  /// In en, this message translates to:
+  /// **'Current Event'**
+  String get settingsCurrentEventSection;
+
+  /// Button label on the Manage tab to leave the current event and switch to another event
+  ///
+  /// In en, this message translates to:
+  /// **'Switch Event'**
+  String get settingsSwitchEventButton;
+
   /// Section header for theme and language settings
   ///
   /// In en, this message translates to:

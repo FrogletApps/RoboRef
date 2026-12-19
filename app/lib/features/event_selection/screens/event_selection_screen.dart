@@ -350,6 +350,7 @@ class _EventSelectionScreenState extends ConsumerState<EventSelectionScreen> {
   Future<void> _handleEventSelection(EventModel event) async {
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
+    final routerDelegate = AppRouter.maybeDelegateOf(context);
     final l10n = context.l10n;
 
     // 1. Instantly select event and store metadata in SQLite and Riverpod
@@ -368,9 +369,14 @@ class _EventSelectionScreenState extends ConsumerState<EventSelectionScreen> {
     } catch (_) {}
 
     // 2. Navigate immediately to the Event Workspace screen
-    navigator.pushReplacement(
-      AppRouter.routeForPath(AppRoutes.eventPath(event.sku)),
-    );
+    final eventPath = AppRoutes.eventPath(event.sku);
+    if (mounted) {
+      AppRouter.pushReplacement(context, eventPath);
+    } else if (routerDelegate != null) {
+      routerDelegate.pushReplacement(eventPath);
+    } else {
+      navigator.pushReplacement(AppRouter.routeForPath(eventPath));
+    }
 
     // 3. Show loading notification
     messenger.showSnackBar(

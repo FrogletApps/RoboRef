@@ -71,7 +71,12 @@ class _TeamListScreenState extends State<TeamListScreen> {
         return Scaffold(
           appBar: widget.showAppBar
               ? AppBar(
-                  title: Text(context.l10n.workspaceTitleTeamHistories),
+                  automaticallyImplyLeading: false,
+                  title: Text(
+                    context.l10n.workspaceTitleTeamHistories,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                   actions: [
                     IconButton(
                       icon: isReloading

@@ -1470,6 +1470,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Advanced Settings'), findsNothing);
+      expect(find.text('Current Event'), findsNothing);
+      expect(find.text('Switch Event'), findsNothing);
       expect(find.text('About RoboRef'), findsOneWidget);
       expect(find.text('Sync Server Configuration'), findsNothing);
       expect(find.text('Sync & Sharing'), findsNothing);
@@ -1545,32 +1547,40 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Advanced Settings'), findsNothing);
+      expect(find.text('Current Event'), findsOneWidget);
+      expect(find.text('Test Tournament'), findsOneWidget);
+      expect(find.text('RE-V5RC-24-1234'), findsOneWidget);
+      expect(find.text('Switch Event'), findsOneWidget);
       expect(find.text('Appearance'), findsOneWidget);
       expect(find.text('Referee Setup'), findsOneWidget);
-      expect(find.text('Sync Server Configuration'), findsOneWidget);
       expect(find.text('Event Information'), findsOneWidget);
+      expect(find.text('Sync Server Configuration'), findsOneWidget);
       expect(find.text('About RoboRef'), findsOneWidget);
-      expect(find.byType(Divider), findsNWidgets(4));
+      expect(find.byType(Divider), findsNWidgets(5));
 
+      final currentEventPos = tester.getTopLeft(find.text('Current Event')).dy;
       final appearancePos = tester.getTopLeft(find.text('Appearance')).dy;
       final refereePos = tester.getTopLeft(find.text('Referee Setup')).dy;
-      final syncServerPos = tester.getTopLeft(find.text('Sync Server Configuration')).dy;
       final eventInfoPos = tester.getTopLeft(find.text('Event Information')).dy;
+      final syncServerPos = tester.getTopLeft(find.text('Sync Server Configuration')).dy;
       final aboutPos = tester.getTopLeft(find.text('About RoboRef')).dy;
 
       final divider0Pos = tester.getTopLeft(find.byType(Divider).at(0)).dy;
       final divider1Pos = tester.getTopLeft(find.byType(Divider).at(1)).dy;
       final divider2Pos = tester.getTopLeft(find.byType(Divider).at(2)).dy;
       final divider3Pos = tester.getTopLeft(find.byType(Divider).at(3)).dy;
+      final divider4Pos = tester.getTopLeft(find.byType(Divider).at(4)).dy;
 
-      expect(appearancePos, lessThan(divider0Pos), reason: 'Appearance must be above Divider 0');
-      expect(divider0Pos, lessThan(refereePos), reason: 'Divider 0 must be above Referee Setup');
-      expect(refereePos, lessThan(divider1Pos), reason: 'Referee Setup must be above Divider 1');
-      expect(divider1Pos, lessThan(syncServerPos), reason: 'Divider 1 must be above Sync Server Configuration');
-      expect(syncServerPos, lessThan(divider2Pos), reason: 'Sync Server Configuration must be above Divider 2');
+      expect(currentEventPos, lessThan(divider0Pos), reason: 'Current Event must be above Divider 0');
+      expect(divider0Pos, lessThan(appearancePos), reason: 'Divider 0 must be above Appearance');
+      expect(appearancePos, lessThan(divider1Pos), reason: 'Appearance must be above Divider 1');
+      expect(divider1Pos, lessThan(refereePos), reason: 'Divider 1 must be above Referee Setup');
+      expect(refereePos, lessThan(divider2Pos), reason: 'Referee Setup must be above Divider 2');
       expect(divider2Pos, lessThan(eventInfoPos), reason: 'Divider 2 must be above Event Information');
       expect(eventInfoPos, lessThan(divider3Pos), reason: 'Event Information must be above Divider 3');
-      expect(divider3Pos, lessThan(aboutPos), reason: 'Divider 3 must be above About RoboRef');
+      expect(divider3Pos, lessThan(syncServerPos), reason: 'Divider 3 must be above Sync Server Configuration');
+      expect(syncServerPos, lessThan(divider4Pos), reason: 'Sync Server Configuration must be above Divider 4');
+      expect(divider4Pos, lessThan(aboutPos), reason: 'Divider 4 must be above About RoboRef');
     });
 
     testWidgets('displays dividers between all sections on event manage page when not shared', (tester) async {
@@ -1620,33 +1630,41 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Advanced Settings'), findsNothing);
+      expect(find.text('Current Event'), findsOneWidget);
+      expect(find.text('Test Tournament'), findsOneWidget);
+      expect(find.text('RE-V5RC-24-1234'), findsOneWidget);
+      expect(find.text('Switch Event'), findsOneWidget);
       expect(find.text('Appearance'), findsOneWidget);
       expect(find.text('Referee Setup'), findsOneWidget);
+      expect(find.text('Event Information'), findsOneWidget);
       expect(find.text('Sync & Sharing'), findsOneWidget);
       expect(find.text('Sharing Not Enabled'), findsOneWidget);
-      expect(find.text('Event Information'), findsOneWidget);
       expect(find.text('About RoboRef'), findsOneWidget);
-      expect(find.byType(Divider), findsNWidgets(4));
+      expect(find.byType(Divider), findsNWidgets(5));
 
+      final currentEventPos = tester.getTopLeft(find.text('Current Event')).dy;
       final appearancePos = tester.getTopLeft(find.text('Appearance')).dy;
       final refereePos = tester.getTopLeft(find.text('Referee Setup')).dy;
-      final syncSharingPos = tester.getTopLeft(find.text('Sync & Sharing')).dy;
       final eventInfoPos = tester.getTopLeft(find.text('Event Information')).dy;
+      final syncSharingPos = tester.getTopLeft(find.text('Sync & Sharing')).dy;
       final aboutPos = tester.getTopLeft(find.text('About RoboRef')).dy;
 
       final divider0Pos = tester.getTopLeft(find.byType(Divider).at(0)).dy;
       final divider1Pos = tester.getTopLeft(find.byType(Divider).at(1)).dy;
       final divider2Pos = tester.getTopLeft(find.byType(Divider).at(2)).dy;
       final divider3Pos = tester.getTopLeft(find.byType(Divider).at(3)).dy;
+      final divider4Pos = tester.getTopLeft(find.byType(Divider).at(4)).dy;
 
-      expect(appearancePos, lessThan(divider0Pos), reason: 'Appearance must be above Divider 0');
-      expect(divider0Pos, lessThan(refereePos), reason: 'Divider 0 must be above Referee Setup');
-      expect(refereePos, lessThan(divider1Pos), reason: 'Referee Setup must be above Divider 1');
-      expect(divider1Pos, lessThan(syncSharingPos), reason: 'Divider 1 must be above Sync & Sharing');
-      expect(syncSharingPos, lessThan(divider2Pos), reason: 'Sync & Sharing must be above Divider 2');
+      expect(currentEventPos, lessThan(divider0Pos), reason: 'Current Event must be above Divider 0');
+      expect(divider0Pos, lessThan(appearancePos), reason: 'Divider 0 must be above Appearance');
+      expect(appearancePos, lessThan(divider1Pos), reason: 'Appearance must be above Divider 1');
+      expect(divider1Pos, lessThan(refereePos), reason: 'Divider 1 must be above Referee Setup');
+      expect(refereePos, lessThan(divider2Pos), reason: 'Referee Setup must be above Divider 2');
       expect(divider2Pos, lessThan(eventInfoPos), reason: 'Divider 2 must be above Event Information');
       expect(eventInfoPos, lessThan(divider3Pos), reason: 'Event Information must be above Divider 3');
-      expect(divider3Pos, lessThan(aboutPos), reason: 'Divider 3 must be above About RoboRef');
+      expect(divider3Pos, lessThan(syncSharingPos), reason: 'Divider 3 must be above Sync & Sharing');
+      expect(syncSharingPos, lessThan(divider4Pos), reason: 'Sync & Sharing must be above Divider 4');
+      expect(divider4Pos, lessThan(aboutPos), reason: 'Divider 4 must be above About RoboRef');
     });
   });
 }

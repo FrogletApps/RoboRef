@@ -128,7 +128,12 @@ class _ChangeLogScreenState extends State<ChangeLogScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(context.l10n.changelogTitle),
+        automaticallyImplyLeading: false,
+        title: Text(
+          context.l10n.changelogTitle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
