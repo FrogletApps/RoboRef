@@ -63,7 +63,7 @@ import 'app_localizations_en.dart';
 /// property.
 abstract class AppLocalizations {
   AppLocalizations(String locale)
-    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+      : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -85,9 +85,9 @@ abstract class AppLocalizations {
   /// of delegates is preferred or required.
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
-        delegate,
-        ...GlobalMaterialLocalizations.delegates,
-      ];
+    delegate,
+    ...GlobalMaterialLocalizations.delegates,
+  ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[Locale('en')];
@@ -613,10 +613,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Loaded \"{eventName}\" ({teamsCount, plural, =1{1 team} other{{teamsCount} teams}}, {matchesCount, plural, =1{1 match} other{{matchesCount} matches}})'**
   String eventSelectionLoadedTournamentSummary(
-    String eventName,
-    int teamsCount,
-    int matchesCount,
-  );
+      String eventName, int teamsCount, int matchesCount);
 
   /// Snackbar notice when loading tournament data returns a warning/error
   ///
@@ -701,9 +698,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No {pluralLabelLower} matching \"{query}\"'**
   String eventSelectionNoDivisionsMatching(
-    String pluralLabelLower,
-    String query,
-  );
+      String pluralLabelLower, String query);
 
   /// AppBar title for the Match Schedule tab
   ///
@@ -1196,10 +1191,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{severity} {ruleCode} ({count})'**
   String teamListIssuePillSemanticsWithRule(
-    String severity,
-    String ruleCode,
-    int count,
-  );
+      String severity, String ruleCode, int count);
 
   /// Screen reader label for a team card issue pill without a rule code
   ///
@@ -3006,10 +2998,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{severity} {ruleCode} ({count})'**
   String matchScheduleViolationPillSemanticsWithRule(
-    String severity,
-    String ruleCode,
-    int count,
-  );
+      String severity, String ruleCode, int count);
 
   /// Screen reader label for a violation pill without a specific rule code
   ///
@@ -3070,10 +3059,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{field}: changed from {fromValue} to {toValue}'**
   String incidentsEditHistoryFieldChangeSemantics(
-    String field,
-    String fromValue,
-    String toValue,
-  );
+      String field, String fromValue, String toValue);
 
   /// Standard affirmative label
   ///
@@ -3155,9 +3141,8 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
   }
 
   throw FlutterError(
-    'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
-    'an issue with the localizations generation tool. Please file an issue '
-    'on GitHub with a reproducible sample app and the gen-l10n configuration '
-    'that was used.',
-  );
+      'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+      'an issue with the localizations generation tool. Please file an issue '
+      'on GitHub with a reproducible sample app and the gen-l10n configuration '
+      'that was used.');
 }
