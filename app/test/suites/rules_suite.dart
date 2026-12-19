@@ -171,6 +171,58 @@ void main() {
       await tester.tap(find.byType(ElevatedButton).last); // Or tap back / barrier
       await tester.pumpAndSettle();
     });
+
+    testWidgets('rule cards use the same trailing chevron icon style and placement as Teams', (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({
+        'current_sku': 'RE-V5RC-26-8909',
+      });
+      final prefs = await SharedPreferences.getInstance();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            activeEventProvider.overrideWith((ref) => Stream.value(null)),
+          ],
+          child: const MaterialApp(
+            home: RulesScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final colorScheme = Theme.of(tester.element(find.byType(RulesScreen))).colorScheme;
+      final cards = find.byType(Card);
+      expect(cards, findsWidgets);
+
+      final firstCard = cards.first;
+      final chevronFinder = find.descendant(
+        of: firstCard,
+        matching: find.byIcon(Icons.chevron_right),
+      );
+      expect(chevronFinder, findsOneWidget);
+
+      final chevronIcon = tester.widget<Icon>(chevronFinder);
+      expect(chevronIcon.size, isNull);
+      expect(chevronIcon.color, equals(colorScheme.onSurfaceVariant));
+
+      final excludeSemanticsFinder = find.ancestor(
+        of: chevronFinder,
+        matching: find.byType(ExcludeSemantics),
+      );
+      expect(excludeSemanticsFinder, findsWidgets);
+
+      final outerRowFinder = find.ancestor(
+        of: chevronFinder,
+        matching: find.byType(Row),
+      );
+      expect(outerRowFinder, findsOneWidget);
+      final outerRow = tester.widget<Row>(outerRowFinder);
+      expect(outerRow.crossAxisAlignment, CrossAxisAlignment.center);
+      expect(outerRow.children.length, 3);
+      expect(outerRow.children.first, isA<Expanded>());
+      expect(outerRow.children.last, isA<ExcludeSemantics>());
+    });
   });
 
   group('Rules Disclaimer Tests', () {

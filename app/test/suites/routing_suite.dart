@@ -253,6 +253,62 @@ void main() {
       );
     });
 
+    testWidgets('EventWorkspaceScreen AppBar uses Icons.refresh on Matches, Teams, and Notes tabs', (tester) async {
+      await db.upsertEvent(
+        EventsCompanion.insert(
+          sku: 'RE-V5RC-26-0042',
+          name: 'Icon Consistency Event',
+          program: 'V5RC',
+          season: '2026-2027',
+          startDate: '2026-12-19',
+          endDate: '2026-12-20',
+          updatedAt: 1000,
+        ),
+      );
+
+      final delegate = AppRouterDelegate();
+      addTearDown(delegate.dispose);
+      await tester.pumpWidget(buildRoutedApp('/event/RE-V5RC-26-0042', delegate: delegate));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final appBarFinder = find.byType(AppBar);
+
+      // Matches tab
+      expect(
+        find.descendant(of: appBarFinder, matching: find.byIcon(Icons.refresh)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: appBarFinder, matching: find.byIcon(Icons.sync)),
+        findsNothing,
+      );
+
+      // Teams tab
+      await tester.tap(find.text('Teams'));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: appBarFinder, matching: find.byIcon(Icons.refresh)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: appBarFinder, matching: find.byIcon(Icons.sync)),
+        findsNothing,
+      );
+
+      // Notes tab
+      await tester.tap(find.text('Notes'));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: appBarFinder, matching: find.byIcon(Icons.refresh)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: appBarFinder, matching: find.byIcon(Icons.sync)),
+        findsNothing,
+      );
+    });
+
     testWidgets('supports Web Back/Forward history across top-level pages', (tester) async {
       final delegate = AppRouterDelegate();
       addTearDown(delegate.dispose);

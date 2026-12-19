@@ -987,4 +987,40 @@ void main() {
     expect(find.text('Team 1114A History'), findsOneWidget);
     expect(find.text('FOR JUDGES'), findsOneWidget);
   });
+
+  testWidgets('IncidentLoggerScreen AppBar uses Icons.refresh for Sync Notes', (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          activeTournamentNotesProvider.overrideWithValue(const AsyncValue.data([])),
+          activeEventProvider.overrideWith((ref) => Stream.value(null)),
+        ],
+        child: const MaterialApp(
+          home: IncidentLoggerScreen(showAppBar: true),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final appBarFinder = find.byType(AppBar);
+    expect(appBarFinder, findsOneWidget);
+
+    final syncButtonFinder = find.descendant(
+      of: appBarFinder,
+      matching: find.byTooltip('Sync Notes'),
+    );
+    expect(syncButtonFinder, findsOneWidget);
+    expect(
+      find.descendant(of: syncButtonFinder, matching: find.byIcon(Icons.refresh)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: appBarFinder, matching: find.byIcon(Icons.sync)),
+      findsNothing,
+    );
+  });
 }

@@ -382,50 +382,60 @@ class _RulesScreenState extends ConsumerState<RulesScreen> {
                           onTap: () => _showRuleDetails(context, rule, ruleset.qaUrl),
                           child: Padding(
                             padding: const EdgeInsets.all(14.0),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
-                                Row(
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                      decoration: BoxDecoration(
-                                        color: badgeColor.withValues(alpha: 0.12),
-                                        borderRadius: BorderRadius.circular(6),
-                                        border: Border.all(color: badgeColor.withValues(alpha: 0.35)),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                            decoration: BoxDecoration(
+                                              color: badgeColor.withValues(alpha: 0.12),
+                                              borderRadius: BorderRadius.circular(6),
+                                              border: Border.all(color: badgeColor.withValues(alpha: 0.35)),
+                                            ),
+                                            child: Text(
+                                              rule.code,
+                                              style: TextStyle(
+                                                color: badgeColor,
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 13,
+                                                fontFamily: 'monospace',
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: Text(
+                                              localizeRuleGroup(context, rule.group),
+                                              style: TextStyle(
+                                                fontSize: 11.5,
+                                                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                              ),
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                      child: Text(
-                                        rule.code,
-                                        style: TextStyle(
-                                          color: badgeColor,
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 13,
-                                          fontFamily: 'monospace',
-                                        ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        rule.title,
+                                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
                                       ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        localizeRuleGroup(context, rule.group),
-                                        style: TextStyle(
-                                          fontSize: 11.5,
-                                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                        ),
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                    Icon(
-                                      Icons.chevron_right,
-                                      size: 18,
-                                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  rule.title,
-                                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                                const SizedBox(width: 8),
+                                ExcludeSemantics(
+                                  child: Icon(
+                                    Icons.chevron_right,
+                                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                  ),
                                 ),
                               ],
                             ),
