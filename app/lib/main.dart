@@ -1,4 +1,5 @@
 import 'dart:ui';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
 import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;
@@ -11,6 +12,7 @@ import 'core/l10n/l10n.dart';
 import 'core/routing/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_controller.dart';
+import 'core/theme/web_theme_sync.dart';
 import 'core/utils/sku_utils.dart';
 import 'features/settings/state/sync_settings_controller.dart';
 
@@ -83,13 +85,17 @@ class RoboRefApp extends ConsumerStatefulWidget {
   ConsumerState<RoboRefApp> createState() => _RoboRefAppState();
 }
 
-class _RoboRefAppState extends ConsumerState<RoboRefApp> {
+class _RoboRefAppState extends ConsumerState<RoboRefApp>
+    with WidgetsBindingObserver {
   late final AppRouterDelegate _routerDelegate;
   late final RouterConfig<ParsedAppRoute> _routerConfig;
+  ThemeMode? _lastSyncedThemeMode;
+  Brightness? _lastSyncedBrightness;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _routerDelegate = AppRouterDelegate();
     _routerConfig = AppRouter.createConfig(
       initialPath: widget.initialRoute,
@@ -98,20 +104,52 @@ class _RoboRefAppState extends ConsumerState<RoboRefApp> {
   }
 
   @override
+  void didChangePlatformBrightness() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _routerDelegate.dispose();
     super.dispose();
+  }
+
+  void _syncWebThemeIfNeeded(
+    ThemeMode themeMode,
+    Brightness effectiveBrightness,
+  ) {
+    if (_lastSyncedThemeMode == themeMode &&
+        _lastSyncedBrightness == effectiveBrightness) {
+      return;
+    }
+    _lastSyncedThemeMode = themeMode;
+    _lastSyncedBrightness = effectiveBrightness;
+    syncWebTheme(
+      themeMode: themeMode,
+      effectiveBrightness: effectiveBrightness,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final themeMode = ref.watch(themeModeProvider);
     final selectedLocale = ref.watch(localeProvider);
+    final platformBrightness =
+        WidgetsBinding.instance.platformDispatcher.platformBrightness;
+    final effectiveBrightness =
+        resolveEffectiveBrightness(themeMode, platformBrightness);
+    _syncWebThemeIfNeeded(themeMode, effectiveBrightness);
 
     return MaterialApp.router(
       title: getAppTitle(),
       onGenerateTitle: (ctx) => getLocalizedAppTitle(ctx),
       debugShowCheckedModeBanner: false,
+      color: kIsWeb
+          ? AppTheme.backgroundColorForBrightness(effectiveBrightness)
+          : null,
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
       themeMode: themeMode,
