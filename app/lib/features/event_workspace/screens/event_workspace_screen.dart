@@ -425,7 +425,7 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
                         strokeWidth: 2,
                       ),
                     )
-                  : const Icon(Icons.sync),
+                  : const Icon(Icons.refresh),
               tooltip: context.l10n.workspaceSyncNotesTooltip,
               onPressed: settings.isSyncing
                   ? null

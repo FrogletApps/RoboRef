@@ -889,26 +889,110 @@ void main() {
     await tester.pumpAndSettle();
 
     final expectedSchedule = formatMatchScheduleDateTime(isoScheduled);
-    final fieldFinder = find.text('Technology Field');
-    final dateFinder = find.text(expectedSchedule.date!);
-    final timeFinder = find.text(expectedSchedule.time!);
+    final matchCard = find.ancestor(
+      of: find.text('Q 15'),
+      matching: find.byType(Card),
+    );
+    expect(matchCard, findsOneWidget);
+
+    final fieldFinder = find.descendant(of: matchCard, matching: find.text('Technology Field'));
+    final dateFinder = find.descendant(of: matchCard, matching: find.text(expectedSchedule.date!));
+    final pipeFinder = find.descendant(of: matchCard, matching: find.text('|'));
+    final timeFinder = find.descendant(of: matchCard, matching: find.text(expectedSchedule.time!));
 
     expect(fieldFinder, findsOneWidget);
     expect(dateFinder, findsOneWidget);
+    expect(pipeFinder, findsOneWidget);
     expect(timeFinder, findsOneWidget);
 
-    // Verify vertical order: field (top right) < date (bottom right) < time (under date)
-    final fieldTop = tester.getTopLeft(fieldFinder).dy;
-    final dateTop = tester.getTopLeft(dateFinder).dy;
-    final timeTop = tester.getTopLeft(timeFinder).dy;
+    // Verify vertical order: field (top right) above inline "date | time" (bottom right)
+    final fieldRect = tester.getRect(fieldFinder);
+    final dateRect = tester.getRect(dateFinder);
+    final pipeRect = tester.getRect(pipeFinder);
+    final timeRect = tester.getRect(timeFinder);
 
-    expect(fieldTop < dateTop, isTrue, reason: 'Field name should be at the top right above date');
-    expect(dateTop < timeTop, isTrue, reason: 'Date should be above time at bottom right');
+    expect(fieldRect.bottom < dateRect.top, isTrue, reason: 'Field name should be at the top right above date/time');
+    expect((dateRect.center.dy - timeRect.center.dy).abs(), lessThanOrEqualTo(2.0), reason: 'Date and time should be on the same horizontal line');
+    expect(dateRect.right < pipeRect.left, isTrue, reason: 'Date should appear left of the separator');
+    expect(pipeRect.right < timeRect.left, isTrue, reason: 'Time should appear right of the separator');
 
     // Verify compact gap between match number and alliances
     final matchBottom = tester.getBottomLeft(find.text('Q 15')).dy;
     final redTop = tester.getTopLeft(find.text('RED').last).dy;
     expect(redTop - matchBottom, lessThanOrEqualTo(12.0), reason: 'Gap between match number and alliances should be compact');
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('MatchScheduleScreen renders chevron between field name and inline date/time aligned right', (WidgetTester tester) async {
+    const isoScheduled = '2026-11-21T14:30:00Z';
+    await testDb.into(testDb.matches).insert(
+      MatchesCompanion(
+        matchId: const Value('m_chevron'),
+        divisionId: const Value(1),
+        sku: const Value('RE-V5RC-26-4487'),
+        name: const Value('Q16'),
+        field: const Value('Technology Field'),
+        scheduledTime: const Value(isoScheduled),
+        redTeamsJson: Value(jsonEncode(['1114A', '2056A'])),
+        blueTeamsJson: Value(jsonEncode(['217A', '148A'])),
+      ),
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(testDb),
+        ],
+        child: const MaterialApp(
+          home: MatchScheduleScreen(),
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    final expectedSchedule = formatMatchScheduleDateTime(isoScheduled);
+    final colorScheme = Theme.of(tester.element(find.byType(MatchScheduleScreen))).colorScheme;
+    final matchCard = find.ancestor(
+      of: find.text('Q 16'),
+      matching: find.byType(Card),
+    );
+    expect(matchCard, findsOneWidget);
+
+    final chevronFinder = find.descendant(
+      of: matchCard,
+      matching: find.byIcon(Icons.chevron_right),
+    );
+    expect(chevronFinder, findsOneWidget);
+
+    final chevronIcon = tester.widget<Icon>(chevronFinder);
+    expect(chevronIcon.size, isNull);
+    expect(chevronIcon.color, equals(colorScheme.onSurfaceVariant));
+
+    final excludeSemanticsFinder = find.ancestor(
+      of: chevronFinder,
+      matching: find.byType(ExcludeSemantics),
+    );
+    expect(excludeSemanticsFinder, findsWidgets);
+
+    final fieldTextFinder = find.descendant(of: matchCard, matching: find.text('Technology Field'));
+    final fieldBadgeFinder = find.ancestor(of: fieldTextFinder, matching: find.byType(Container)).first;
+    final dateFinder = find.descendant(of: matchCard, matching: find.text(expectedSchedule.date!));
+    final timeFinder = find.descendant(of: matchCard, matching: find.text(expectedSchedule.time!));
+
+    final fieldBadgeRect = tester.getRect(fieldBadgeFinder);
+    final chevronRect = tester.getRect(chevronFinder);
+    final dateRect = tester.getRect(dateFinder);
+    final timeRect = tester.getRect(timeFinder);
+
+    expect(fieldBadgeRect.bottom, lessThanOrEqualTo(chevronRect.top));
+    expect(chevronRect.bottom, lessThanOrEqualTo(dateRect.top));
+
+    expect((fieldBadgeRect.right - chevronRect.right).abs(), lessThanOrEqualTo(1.0));
+    expect((timeRect.right - chevronRect.right).abs(), lessThanOrEqualTo(1.0));
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
