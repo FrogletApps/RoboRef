@@ -2795,6 +2795,36 @@ abstract class AppLocalizations {
   /// **'You were removed from this shared event session.'**
   String get errorRemovedFromSharedSession;
 
+  /// Message shown when an active online share session expired on the server due to inactivity
+  ///
+  /// In en, this message translates to:
+  /// **'This online share session expired due to inactivity. Your local notes are still saved on this device.'**
+  String get errorShareSessionExpired;
+
+  /// Message shown when an active online share session is no longer found or has ended on the server
+  ///
+  /// In en, this message translates to:
+  /// **'This online share session has ended. Your local notes are still saved on this device.'**
+  String get errorShareSessionEnded;
+
+  /// Tooltip for the workspace share icon when the event's online share session has timed out
+  ///
+  /// In en, this message translates to:
+  /// **'Online share session timed out'**
+  String get workspaceShareSessionTimedOutTooltip;
+
+  /// Heading of the warning card shown in the event sharing sheet after a session times out
+  ///
+  /// In en, this message translates to:
+  /// **'Sharing Session Timed Out'**
+  String get eventShareSessionTimedOutTitle;
+
+  /// Warning message shown when an online share session timed out after 30 days of inactivity
+  ///
+  /// In en, this message translates to:
+  /// **'This online sharing session was inactive for over 30 days and has timed out. All data is still safely stored on referees\' devices. You can join or start a new share below.'**
+  String get eventShareSessionTimedOutMessage;
+
   /// Tooltip for button that minimises the search and filter controls
   ///
   /// In en, this message translates to:
