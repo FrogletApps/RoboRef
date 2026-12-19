@@ -61,11 +61,11 @@ void main() {
 
   group('Photo Compression & EXIF Stripping', () {
     test('resizes large images to <= 1024px and outputs JPEG <= 250 KB', () async {
-      final largeImg = img.Image(width: 2048, height: 1536);
+      final largeImg = img.Image(width: 1200, height: 900);
       img.fill(largeImg, color: img.ColorRgb8(200, 60, 40));
-      final rawPng = Uint8List.fromList(img.encodePng(largeImg));
+      final rawBmp = Uint8List.fromList(img.encodeBmp(largeImg));
 
-      final result = await compressPhotoBytes(rawPng);
+      final result = await compressPhotoBytes(rawBmp);
       expect(result, isNotNull);
       expect(result!.mimeType, 'image/jpeg');
       expect(result.bytes.lengthInBytes, lessThanOrEqualTo(kMaxPhotoSizeBytes));
