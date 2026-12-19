@@ -2045,13 +2045,7 @@ abstract class AppLocalizations {
   /// **'Checking...'**
   String get settingsBadgeChecking;
 
-  /// Section header for event links on the manage tab
-  ///
-  /// In en, this message translates to:
-  /// **'Event Information'**
-  String get settingsEventInfoSection;
-
-  /// List tile title linking to the event's page on VEX Events
+  /// Button label linking to the event's page on VEX Events
   ///
   /// In en, this message translates to:
   /// **'VEX Events Page'**

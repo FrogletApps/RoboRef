@@ -4,7 +4,8 @@
 
 - **Page Headers**: Unified the home header with all other pages, removed top-left back icons, and added the clickable RoboRef logo on the left to return home.
 - **Navigation History**: Added web browser forward/back and mobile native back-gesture navigation across pages and event tabs.
-- **Current Event Banner**: Added a Current Event card with a Switch Event button at the top of the Manage tab.
+- **Current Event Banner**: Added a Current Event card with VEX Events Page and Switch Event buttons at the top of the Manage tab.
+- **Settings & Manage Layout**: Moved the Appearance section below Sync & Sharing and above About RoboRef.
 
 ## 2026.12.15+390
 

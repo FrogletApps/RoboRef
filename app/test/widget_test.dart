@@ -146,7 +146,14 @@ void main() {
       tester.getTopLeft(find.text('Current Event')).dy,
       lessThan(tester.getTopLeft(find.text('Appearance')).dy),
     );
-    expect(find.text('Event Information'), findsOneWidget);
+    expect(find.text('Event Information'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('manage_connected_event_card')),
+        matching: find.byKey(const ValueKey('manage_vex_events_button')),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('VEX Events Page'), findsOneWidget);
     expect(find.text('About RoboRef'), findsOneWidget);
     expect(find.text('Current Version'), findsOneWidget);

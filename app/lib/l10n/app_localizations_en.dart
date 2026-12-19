@@ -1234,9 +1234,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsBadgeChecking => 'Checking...';
 
   @override
-  String get settingsEventInfoSection => 'Event Information';
-
-  @override
   String get settingsVexEventsPage => 'VEX Events Page';
 
   @override

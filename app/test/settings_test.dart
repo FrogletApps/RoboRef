@@ -806,7 +806,7 @@ void main() {
       expect(find.text('VEX Events Page'), findsNothing);
     });
 
-    testWidgets('displays "Event Information" section above "About RoboRef" with "VEX Events Page" tile when on event manage page', (tester) async {
+    testWidgets('displays "VEX Events Page" and "Switch Event" buttons inside "Current Event" card and hides "Event Information" when on event manage page', (tester) async {
       tester.view.physicalSize = const Size(800, 1400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -830,23 +830,75 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Both sections must exist
-      expect(find.text('Event Information'), findsOneWidget);
+      // Current Event card exists above Appearance and About RoboRef; Event Information is removed
+      expect(find.text('Current Event'), findsOneWidget);
+      expect(find.text('Event Information'), findsNothing);
+      expect(find.text('Appearance'), findsOneWidget);
       expect(find.text('About RoboRef'), findsOneWidget);
 
-      // Verify "Event Information" appears above "About RoboRef"
-      final eventInfoPos = tester.getTopLeft(find.text('Event Information')).dy;
+      final currentEventPos = tester.getTopLeft(find.text('Current Event')).dy;
+      final appearancePos = tester.getTopLeft(find.text('Appearance')).dy;
       final aboutPos = tester.getTopLeft(find.text('About RoboRef')).dy;
-      expect(eventInfoPos, lessThan(aboutPos), reason: 'Event Information must be positioned above About RoboRef');
+      expect(currentEventPos, lessThan(appearancePos));
+      expect(appearancePos, lessThan(aboutPos));
 
-      // VEX Events Page tile exists and has public icon
-      final vexEventsTile = find.widgetWithText(ListTile, 'VEX Events Page');
-      expect(vexEventsTile, findsOneWidget);
-      expect(find.descendant(of: vexEventsTile, matching: find.byIcon(Icons.public)), findsOneWidget);
+      // Both buttons are inside the Current Event card with expected icons
+      final eventCard = find.byKey(const ValueKey('manage_connected_event_card'));
+      expect(eventCard, findsOneWidget);
 
-      // Tap VEX Events Page tile
-      await tester.tap(vexEventsTile);
+      final vexEventsButton = find.byKey(const ValueKey('manage_vex_events_button'));
+      final switchEventButton = find.byKey(const ValueKey('manage_switch_event_button'));
+      expect(find.descendant(of: eventCard, matching: vexEventsButton), findsOneWidget);
+      expect(find.descendant(of: eventCard, matching: switchEventButton), findsOneWidget);
+      expect(find.descendant(of: vexEventsButton, matching: find.text('VEX Events Page')), findsOneWidget);
+      expect(find.descendant(of: vexEventsButton, matching: find.byIcon(Icons.public)), findsOneWidget);
+      expect(find.descendant(of: switchEventButton, matching: find.text('Switch Event')), findsOneWidget);
+      expect(find.descendant(of: switchEventButton, matching: find.byIcon(Icons.swap_horiz_rounded)), findsOneWidget);
+
+      // Wide viewport renders buttons side-by-side
+      expect(
+        tester.getTopLeft(vexEventsButton).dy,
+        equals(tester.getTopLeft(switchEventButton).dy),
+      );
+
+      // Tap VEX Events Page button
+      await tester.tap(vexEventsButton);
       await tester.pump();
+    });
+
+    testWidgets('stacks "VEX Events Page" above "Switch Event" on narrow mobile viewport without overflow', (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+        ],
+      );
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            home: SettingsScreen(isEventManagePage: true),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final vexEventsButton = find.byKey(const ValueKey('manage_vex_events_button'));
+      final switchEventButton = find.byKey(const ValueKey('manage_switch_event_button'));
+      expect(vexEventsButton, findsOneWidget);
+      expect(switchEventButton, findsOneWidget);
+
+      expect(
+        tester.getBottomLeft(vexEventsButton).dy,
+        lessThanOrEqualTo(tester.getTopLeft(switchEventButton).dy),
+      );
     });
 
     testWidgets('toggling Experimental Features prompts confirmation warning and gates Import Event Data', (tester) async {
@@ -1479,10 +1531,10 @@ void main() {
       expect(find.text('Experimental Features'), findsOneWidget);
 
       // On main settings page in test env:
-      // Dividers between: Appearance & Referee Setup, Referee Setup & About RoboRef, About RoboRef & Experimental Features
+      // Dividers between: Referee Setup & Appearance, Appearance & About RoboRef, About RoboRef & Experimental Features
       expect(find.byType(Divider), findsNWidgets(3));
-      final appearancePos = tester.getTopLeft(find.text('Appearance')).dy;
       final refereePos = tester.getTopLeft(find.text('Referee Setup')).dy;
+      final appearancePos = tester.getTopLeft(find.text('Appearance')).dy;
       final aboutPos = tester.getTopLeft(find.text('About RoboRef')).dy;
       final experimentalPos = tester.getTopLeft(find.text('Experimental Features')).dy;
 
@@ -1490,9 +1542,9 @@ void main() {
       final divider1Pos = tester.getTopLeft(find.byType(Divider).at(1)).dy;
       final divider2Pos = tester.getTopLeft(find.byType(Divider).at(2)).dy;
 
-      expect(appearancePos, lessThan(divider0Pos));
-      expect(divider0Pos, lessThan(refereePos));
-      expect(refereePos, lessThan(divider1Pos));
+      expect(refereePos, lessThan(divider0Pos));
+      expect(divider0Pos, lessThan(appearancePos));
+      expect(appearancePos, lessThan(divider1Pos));
       expect(divider1Pos, lessThan(aboutPos));
       expect(aboutPos, lessThan(divider2Pos));
       expect(divider2Pos, lessThan(experimentalPos));
@@ -1550,37 +1602,41 @@ void main() {
       expect(find.text('Current Event'), findsOneWidget);
       expect(find.text('Test Tournament'), findsOneWidget);
       expect(find.text('RE-V5RC-24-1234'), findsOneWidget);
+      expect(find.text('VEX Events Page'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('manage_connected_event_card')),
+          matching: find.byKey(const ValueKey('manage_vex_events_button')),
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Switch Event'), findsOneWidget);
       expect(find.text('Appearance'), findsOneWidget);
       expect(find.text('Referee Setup'), findsOneWidget);
-      expect(find.text('Event Information'), findsOneWidget);
+      expect(find.text('Event Information'), findsNothing);
       expect(find.text('Sync Server Configuration'), findsOneWidget);
       expect(find.text('About RoboRef'), findsOneWidget);
-      expect(find.byType(Divider), findsNWidgets(5));
+      expect(find.byType(Divider), findsNWidgets(4));
 
       final currentEventPos = tester.getTopLeft(find.text('Current Event')).dy;
-      final appearancePos = tester.getTopLeft(find.text('Appearance')).dy;
       final refereePos = tester.getTopLeft(find.text('Referee Setup')).dy;
-      final eventInfoPos = tester.getTopLeft(find.text('Event Information')).dy;
       final syncServerPos = tester.getTopLeft(find.text('Sync Server Configuration')).dy;
+      final appearancePos = tester.getTopLeft(find.text('Appearance')).dy;
       final aboutPos = tester.getTopLeft(find.text('About RoboRef')).dy;
 
       final divider0Pos = tester.getTopLeft(find.byType(Divider).at(0)).dy;
       final divider1Pos = tester.getTopLeft(find.byType(Divider).at(1)).dy;
       final divider2Pos = tester.getTopLeft(find.byType(Divider).at(2)).dy;
       final divider3Pos = tester.getTopLeft(find.byType(Divider).at(3)).dy;
-      final divider4Pos = tester.getTopLeft(find.byType(Divider).at(4)).dy;
 
       expect(currentEventPos, lessThan(divider0Pos), reason: 'Current Event must be above Divider 0');
-      expect(divider0Pos, lessThan(appearancePos), reason: 'Divider 0 must be above Appearance');
-      expect(appearancePos, lessThan(divider1Pos), reason: 'Appearance must be above Divider 1');
-      expect(divider1Pos, lessThan(refereePos), reason: 'Divider 1 must be above Referee Setup');
-      expect(refereePos, lessThan(divider2Pos), reason: 'Referee Setup must be above Divider 2');
-      expect(divider2Pos, lessThan(eventInfoPos), reason: 'Divider 2 must be above Event Information');
-      expect(eventInfoPos, lessThan(divider3Pos), reason: 'Event Information must be above Divider 3');
-      expect(divider3Pos, lessThan(syncServerPos), reason: 'Divider 3 must be above Sync Server Configuration');
-      expect(syncServerPos, lessThan(divider4Pos), reason: 'Sync Server Configuration must be above Divider 4');
-      expect(divider4Pos, lessThan(aboutPos), reason: 'Divider 4 must be above About RoboRef');
+      expect(divider0Pos, lessThan(refereePos), reason: 'Divider 0 must be above Referee Setup');
+      expect(refereePos, lessThan(divider1Pos), reason: 'Referee Setup must be above Divider 1');
+      expect(divider1Pos, lessThan(syncServerPos), reason: 'Divider 1 must be above Sync Server Configuration');
+      expect(syncServerPos, lessThan(divider2Pos), reason: 'Sync Server Configuration must be above Divider 2');
+      expect(divider2Pos, lessThan(appearancePos), reason: 'Divider 2 must be above Appearance');
+      expect(appearancePos, lessThan(divider3Pos), reason: 'Appearance must be above Divider 3');
+      expect(divider3Pos, lessThan(aboutPos), reason: 'Divider 3 must be above About RoboRef');
     });
 
     testWidgets('displays dividers between all sections on event manage page when not shared', (tester) async {
@@ -1633,38 +1689,42 @@ void main() {
       expect(find.text('Current Event'), findsOneWidget);
       expect(find.text('Test Tournament'), findsOneWidget);
       expect(find.text('RE-V5RC-24-1234'), findsOneWidget);
+      expect(find.text('VEX Events Page'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('manage_connected_event_card')),
+          matching: find.byKey(const ValueKey('manage_vex_events_button')),
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Switch Event'), findsOneWidget);
       expect(find.text('Appearance'), findsOneWidget);
       expect(find.text('Referee Setup'), findsOneWidget);
-      expect(find.text('Event Information'), findsOneWidget);
+      expect(find.text('Event Information'), findsNothing);
       expect(find.text('Sync & Sharing'), findsOneWidget);
       expect(find.text('Sharing Not Enabled'), findsOneWidget);
       expect(find.text('About RoboRef'), findsOneWidget);
-      expect(find.byType(Divider), findsNWidgets(5));
+      expect(find.byType(Divider), findsNWidgets(4));
 
       final currentEventPos = tester.getTopLeft(find.text('Current Event')).dy;
-      final appearancePos = tester.getTopLeft(find.text('Appearance')).dy;
       final refereePos = tester.getTopLeft(find.text('Referee Setup')).dy;
-      final eventInfoPos = tester.getTopLeft(find.text('Event Information')).dy;
       final syncSharingPos = tester.getTopLeft(find.text('Sync & Sharing')).dy;
+      final appearancePos = tester.getTopLeft(find.text('Appearance')).dy;
       final aboutPos = tester.getTopLeft(find.text('About RoboRef')).dy;
 
       final divider0Pos = tester.getTopLeft(find.byType(Divider).at(0)).dy;
       final divider1Pos = tester.getTopLeft(find.byType(Divider).at(1)).dy;
       final divider2Pos = tester.getTopLeft(find.byType(Divider).at(2)).dy;
       final divider3Pos = tester.getTopLeft(find.byType(Divider).at(3)).dy;
-      final divider4Pos = tester.getTopLeft(find.byType(Divider).at(4)).dy;
 
       expect(currentEventPos, lessThan(divider0Pos), reason: 'Current Event must be above Divider 0');
-      expect(divider0Pos, lessThan(appearancePos), reason: 'Divider 0 must be above Appearance');
-      expect(appearancePos, lessThan(divider1Pos), reason: 'Appearance must be above Divider 1');
-      expect(divider1Pos, lessThan(refereePos), reason: 'Divider 1 must be above Referee Setup');
-      expect(refereePos, lessThan(divider2Pos), reason: 'Referee Setup must be above Divider 2');
-      expect(divider2Pos, lessThan(eventInfoPos), reason: 'Divider 2 must be above Event Information');
-      expect(eventInfoPos, lessThan(divider3Pos), reason: 'Event Information must be above Divider 3');
-      expect(divider3Pos, lessThan(syncSharingPos), reason: 'Divider 3 must be above Sync & Sharing');
-      expect(syncSharingPos, lessThan(divider4Pos), reason: 'Sync & Sharing must be above Divider 4');
-      expect(divider4Pos, lessThan(aboutPos), reason: 'Divider 4 must be above About RoboRef');
+      expect(divider0Pos, lessThan(refereePos), reason: 'Divider 0 must be above Referee Setup');
+      expect(refereePos, lessThan(divider1Pos), reason: 'Referee Setup must be above Divider 1');
+      expect(divider1Pos, lessThan(syncSharingPos), reason: 'Divider 1 must be above Sync & Sharing');
+      expect(syncSharingPos, lessThan(divider2Pos), reason: 'Sync & Sharing must be above Divider 2');
+      expect(divider2Pos, lessThan(appearancePos), reason: 'Divider 2 must be above Appearance');
+      expect(appearancePos, lessThan(divider3Pos), reason: 'Appearance must be above Divider 3');
+      expect(divider3Pos, lessThan(aboutPos), reason: 'Divider 3 must be above About RoboRef');
     });
   });
 }

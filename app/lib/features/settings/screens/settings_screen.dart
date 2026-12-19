@@ -368,14 +368,40 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           ),
                         ],
                         const SizedBox(height: 12),
-                        SizedBox(
-                          width: double.infinity,
-                          child: OutlinedButton.icon(
-                            key: const ValueKey('manage_switch_event_button'),
-                            onPressed: () => AppRouter.goHome(context),
-                            icon: const Icon(Icons.swap_horiz_rounded, size: 18),
-                            label: Text(context.l10n.settingsSwitchEventButton),
-                          ),
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            final textScale = MediaQuery.textScalerOf(context).scale(14.0) / 14.0;
+                            final stackButtons = constraints.maxWidth < 360 * textScale;
+                            final vexEventsButton = OutlinedButton.icon(
+                              key: const ValueKey('manage_vex_events_button'),
+                              onPressed: () => _openExternalUrl(context, vexEventsUrl),
+                              icon: const Icon(Icons.public, size: 18),
+                              label: Text(context.l10n.settingsVexEventsPage),
+                            );
+                            final switchEventButton = OutlinedButton.icon(
+                              key: const ValueKey('manage_switch_event_button'),
+                              onPressed: () => AppRouter.goHome(context),
+                              icon: const Icon(Icons.swap_horiz_rounded, size: 18),
+                              label: Text(context.l10n.settingsSwitchEventButton),
+                            );
+                            if (stackButtons) {
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  vexEventsButton,
+                                  const SizedBox(height: 8),
+                                  switchEventButton,
+                                ],
+                              );
+                            }
+                            return Row(
+                              children: [
+                                Expanded(child: vexEventsButton),
+                                const SizedBox(width: 8),
+                                Expanded(child: switchEventButton),
+                              ],
+                            );
+                          },
                         ),
                       ],
                     ),
@@ -385,81 +411,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 const Divider(),
                 const SizedBox(height: 24),
               ],
-
-              // Appearance Section
-              Text(
-                context.l10n.settingsAppearanceSection,
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                context.l10n.settingsThemeDescription,
-                style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 13),
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: SegmentedButton<ThemeMode>(
-                  segments: [
-                    ButtonSegment<ThemeMode>(
-                      value: ThemeMode.system,
-                      label: Text(context.l10n.settingsThemeDevice),
-                      icon: const Icon(Icons.brightness_auto),
-                    ),
-                    ButtonSegment<ThemeMode>(
-                      value: ThemeMode.light,
-                      label: Text(context.l10n.settingsThemeLight),
-                      icon: const Icon(Icons.light_mode_outlined),
-                    ),
-                    ButtonSegment<ThemeMode>(
-                      value: ThemeMode.dark,
-                      label: Text(context.l10n.settingsThemeDark),
-                      icon: const Icon(Icons.dark_mode_outlined),
-                    ),
-                  ],
-                  selected: {themeMode},
-                  onSelectionChanged: (Set<ThemeMode> newSelection) {
-                    ref.read(themeModeProvider.notifier).setThemeMode(newSelection.first);
-                  },
-                ),
-              ),
-              if ((env == AppEnvironment.local || env == AppEnvironment.test) &&
-                  settings.experimentalFeaturesEnabled) ...[
-                const SizedBox(height: 16),
-                DropdownButtonFormField<String>(
-                  key: ValueKey('language_dropdown_$selectedLocaleCode'),
-                  initialValue: selectedLocaleCode,
-                  isExpanded: true,
-                  decoration: InputDecoration(
-                    labelText: context.l10n.settingsLanguageLabel,
-                    border: const OutlineInputBorder(),
-                    isDense: true,
-                    prefixIcon: const Icon(Icons.language_outlined),
-                  ),
-                  items: [
-                    DropdownMenuItem<String>(
-                      value: 'system',
-                      child: Text(
-                        context.l10n.settingsLanguageSystemDefault,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    ...supportedLocaleOptions.map(
-                      (option) => DropdownMenuItem<String>(
-                        value: option.code,
-                        child: Text(option.nativeName),
-                      ),
-                    ),
-                  ],
-                  onChanged: (newCode) {
-                    if (newCode == null) return;
-                    ref.read(localeProvider.notifier).setLocaleByCode(newCode);
-                  },
-                ),
-              ],
-              const SizedBox(height: 24),
-              const Divider(),
-              const SizedBox(height: 24),
 
               // Referee Setup Section
               Text(
@@ -487,40 +438,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               const SizedBox(height: 24),
               const Divider(),
               const SizedBox(height: 24),
-
-
-              // Event Information Section (if on the manage page for the event)
-              if (_isEventManagePage) ...[
-                Text(
-                  context.l10n.settingsEventInfoSection,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 12),
-                Card(
-                  margin: EdgeInsets.zero,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    side: BorderSide(
-                      color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.35),
-                    ),
-                  ),
-                  child: ListTile(
-                    leading: Icon(
-                      Icons.public,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                    title: Text(
-                      context.l10n.settingsVexEventsPage,
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                    ),
-                    trailing: const Icon(Icons.chevron_right, size: 20),
-                    onTap: () => _openExternalUrl(context, vexEventsUrl),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                const Divider(),
-                const SizedBox(height: 24),
-              ],
 
 
               // Sync & Sharing Section (on Event Manage Page when sharing is NOT enabled)
@@ -901,6 +818,81 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 const Divider(),
                 const SizedBox(height: 24),
               ],
+
+              // Appearance Section
+              Text(
+                context.l10n.settingsAppearanceSection,
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                context.l10n.settingsThemeDescription,
+                style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 13),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<ThemeMode>(
+                  segments: [
+                    ButtonSegment<ThemeMode>(
+                      value: ThemeMode.system,
+                      label: Text(context.l10n.settingsThemeDevice),
+                      icon: const Icon(Icons.brightness_auto),
+                    ),
+                    ButtonSegment<ThemeMode>(
+                      value: ThemeMode.light,
+                      label: Text(context.l10n.settingsThemeLight),
+                      icon: const Icon(Icons.light_mode_outlined),
+                    ),
+                    ButtonSegment<ThemeMode>(
+                      value: ThemeMode.dark,
+                      label: Text(context.l10n.settingsThemeDark),
+                      icon: const Icon(Icons.dark_mode_outlined),
+                    ),
+                  ],
+                  selected: {themeMode},
+                  onSelectionChanged: (Set<ThemeMode> newSelection) {
+                    ref.read(themeModeProvider.notifier).setThemeMode(newSelection.first);
+                  },
+                ),
+              ),
+              if ((env == AppEnvironment.local || env == AppEnvironment.test) &&
+                  settings.experimentalFeaturesEnabled) ...[
+                const SizedBox(height: 16),
+                DropdownButtonFormField<String>(
+                  key: ValueKey('language_dropdown_$selectedLocaleCode'),
+                  initialValue: selectedLocaleCode,
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    labelText: context.l10n.settingsLanguageLabel,
+                    border: const OutlineInputBorder(),
+                    isDense: true,
+                    prefixIcon: const Icon(Icons.language_outlined),
+                  ),
+                  items: [
+                    DropdownMenuItem<String>(
+                      value: 'system',
+                      child: Text(
+                        context.l10n.settingsLanguageSystemDefault,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    ...supportedLocaleOptions.map(
+                      (option) => DropdownMenuItem<String>(
+                        value: option.code,
+                        child: Text(option.nativeName),
+                      ),
+                    ),
+                  ],
+                  onChanged: (newCode) {
+                    if (newCode == null) return;
+                    ref.read(localeProvider.notifier).setLocaleByCode(newCode);
+                  },
+                ),
+              ],
+              const SizedBox(height: 24),
+              const Divider(),
+              const SizedBox(height: 24),
 
               // About RoboRef Section
               Text(

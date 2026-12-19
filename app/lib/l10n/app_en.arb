@@ -1794,13 +1794,9 @@
   "@settingsBadgeChecking": {
     "description": "Connection badge text while checking server status"
   },
-  "settingsEventInfoSection": "Event Information",
-  "@settingsEventInfoSection": {
-    "description": "Section header for event links on the manage tab"
-  },
   "settingsVexEventsPage": "VEX Events Page",
   "@settingsVexEventsPage": {
-    "description": "List tile title linking to the event's page on VEX Events"
+    "description": "Button label linking to the event's page on VEX Events"
   },
   "settingsAboutSection": "About RoboRef",
   "@settingsAboutSection": {
