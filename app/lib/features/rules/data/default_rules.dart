@@ -1080,6 +1080,52 @@ GameRuleset _getViqrcRuleset(String? season) {
 /// Official translated VEX rulesets can be registered here as they are imported.
 final Map<String, GameRuleset> _localizedRulesetRegistry = {};
 
+/// Default "Most Common Rule Violations" codes keyed by normalized season (`YYYY-YYYY`)
+/// and normalized program (`V5RC`, `VIQRC`, `VEXU`, `VEXAI`).
+///
+/// `VEXU` and `VEXAI` inherit `V5RC` for the same season unless explicitly overridden.
+/// Seasons/programs without an entry fall back to [kFallbackDefaultCommonRuleCodes].
+const Map<String, Map<String, List<String>>>
+    kDefaultCommonRuleCodesBySeasonAndProgram = {
+  '2026-2027': {
+    'V5RC': ['SG10', 'SG9', 'SG11', 'SG13', 'GG17', 'GG16'],
+    'VIQRC': ['GG11', 'SG6', 'SG7', 'GG4', 'GG12', 'SG4'],
+  },
+};
+
+final _seasonYearRangeRegex = RegExp(r'\b(\d{4}-\d{4})\b');
+
+String _normalizeSeasonKey(String? season) {
+  final trimmed = (season ?? '').trim();
+  if (trimmed.isEmpty) return '2026-2027';
+  final match = _seasonYearRangeRegex.firstMatch(trimmed);
+  if (match != null) return match.group(1)!;
+  return trimmed;
+}
+
+/// Returns the default "Most Common Rule Violations" codes for [program] and [season].
+///
+/// `VEX U` and `VEX AI` inherit `V5RC` defaults for the same season unless
+/// explicitly overridden in [kDefaultCommonRuleCodesBySeasonAndProgram].
+List<String> getDefaultCommonRuleCodes(String? program, String? season) {
+  final normSeason = _normalizeSeasonKey(season);
+  final normProg = _normalizeProgramKey(program);
+  final seasonDefaults = kDefaultCommonRuleCodesBySeasonAndProgram[normSeason];
+  if (seasonDefaults != null) {
+    final direct = seasonDefaults[normProg];
+    if (direct != null && direct.isNotEmpty) {
+      return direct;
+    }
+    if (normProg == 'VEXU' || normProg == 'VEXAI') {
+      final v5Defaults = seasonDefaults['V5RC'];
+      if (v5Defaults != null && v5Defaults.isNotEmpty) {
+        return v5Defaults;
+      }
+    }
+  }
+  return kFallbackDefaultCommonRuleCodes;
+}
+
 /// Registers a translated official VEX [GameRuleset] for a given [locale], [program], and [season].
 void registerLocalizedRuleset({
   required Locale locale,
@@ -1088,11 +1134,12 @@ void registerLocalizedRuleset({
   required GameRuleset ruleset,
 }) {
   final normProg = _normalizeProgramKey(program);
+  final normSeason = _normalizeSeasonKey(season);
   if (locale.countryCode != null && locale.countryCode!.isNotEmpty) {
     _localizedRulesetRegistry[
-        '${locale.languageCode}_${locale.countryCode}_${normProg}_$season'] = ruleset;
+        '${locale.languageCode}_${locale.countryCode}_${normProg}_$normSeason'] = ruleset;
   } else {
-    _localizedRulesetRegistry['${locale.languageCode}_${normProg}_$season'] = ruleset;
+    _localizedRulesetRegistry['${locale.languageCode}_${normProg}_$normSeason'] = ruleset;
   }
 }
 
@@ -1109,29 +1156,36 @@ String _normalizeProgramKey(String? program) {
 /// falls back to the canonical English VEX Game Manual ruleset.
 GameRuleset getGameRuleset(String? program, String? season, {Locale? locale}) {
   final prog = (program ?? 'V5RC').toUpperCase();
-  final normalizedSeason = season ?? '2026-2027';
+  final normalizedSeason = _normalizeSeasonKey(season);
   final normProg = _normalizeProgramKey(prog);
 
+  GameRuleset? base;
   if (locale != null) {
     if (locale.countryCode != null && locale.countryCode!.isNotEmpty) {
       final fullKey =
           '${locale.languageCode}_${locale.countryCode}_${normProg}_$normalizedSeason';
-      final match = _localizedRulesetRegistry[fullKey];
-      if (match != null) return match;
+      base = _localizedRulesetRegistry[fullKey];
     }
-    final langKey = '${locale.languageCode}_${normProg}_$normalizedSeason';
-    final langMatch = _localizedRulesetRegistry[langKey];
-    if (langMatch != null) return langMatch;
+    base ??=
+        _localizedRulesetRegistry['${locale.languageCode}_${normProg}_$normalizedSeason'];
   }
 
-  if (prog.contains('IQ') || prog == 'VIQRC') {
-    return _getViqrcRuleset(normalizedSeason);
+  if (base == null) {
+    if (prog.contains('IQ') || prog == 'VIQRC') {
+      base = _getViqrcRuleset(normalizedSeason);
+    } else if (prog.contains('U') || prog == 'VEX U' || prog == 'VURC') {
+      base = _getVexURuleset(normalizedSeason);
+    } else if (prog.contains('AI') || prog == 'VEX AI' || prog == 'VAIRC') {
+      base = _getVexAiRuleset(normalizedSeason);
+    } else {
+      base = _getV5rcRuleset(normalizedSeason);
+    }
   }
-  if (prog.contains('U') || prog == 'VEX U' || prog == 'VURC') {
-    return _getVexURuleset(normalizedSeason);
+
+  if (base.defaultCommonRuleCodes.isNotEmpty) {
+    return base;
   }
-  if (prog.contains('AI') || prog == 'VEX AI' || prog == 'VAIRC') {
-    return _getVexAiRuleset(normalizedSeason);
-  }
-  return _getV5rcRuleset(normalizedSeason);
+  return base.copyWith(
+    defaultCommonRuleCodes: getDefaultCommonRuleCodes(normProg, base.season),
+  );
 }

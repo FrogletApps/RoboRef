@@ -56,12 +56,15 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
       );
     });
 
-    _startPollingTimer();
+    final initialLifecycleState = WidgetsBinding.instance.lifecycleState;
+    if (initialLifecycleState != AppLifecycleState.hidden &&
+        initialLifecycleState != AppLifecycleState.paused &&
+        initialLifecycleState != AppLifecycleState.detached) {
+      _startPollingTimer();
+    }
 
     _lifecycleListener = AppLifecycleListener(
-      onResume: () {
-        _checkSyncIfShared(quiet: true);
-      },
+      onStateChange: _handleAppLifecycleStateChange,
     );
   }
 
@@ -102,10 +105,24 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
 
         final cleanJoinShare = joinShare?.trim().toUpperCase();
         if (cleanJoinShare != null && cleanJoinShare.isNotEmpty && mounted) {
-          await ref.read(shareControllerProvider.notifier).joinShare(
+          final joined = await ref.read(shareControllerProvider.notifier).joinShare(
                 shareId: cleanJoinShare,
                 sku: requestedSku,
               );
+          if (!joined && mounted) {
+            final errorMessage = ref.read(shareControllerProvider).errorMessage ??
+                context.l10n.errorCouldNotJoinShareSession;
+            ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+              SnackBar(
+                content: Text(
+                  errorMessage,
+                  style: TextStyle(color: Theme.of(context).colorScheme.onError),
+                ),
+                backgroundColor: Theme.of(context).colorScheme.error,
+                duration: const Duration(seconds: 6),
+              ),
+            );
+          }
         }
       } catch (_) {}
     }
@@ -168,6 +185,29 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
     });
   }
 
+  void _stopPollingTimer() {
+    _pollingTimer?.cancel();
+    _pollingTimer = null;
+  }
+
+  void _handleAppLifecycleStateChange(AppLifecycleState state) {
+    switch (state) {
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.paused:
+      case AppLifecycleState.detached:
+        _stopPollingTimer();
+        break;
+      case AppLifecycleState.resumed:
+        if (mounted) {
+          _startPollingTimer();
+          _checkSyncIfShared(quiet: true);
+        }
+        break;
+      case AppLifecycleState.inactive:
+        break;
+    }
+  }
+
   void _checkSyncIfShared({bool quiet = true}) {
     if (!mounted) return;
     final shareState = ref.read(shareControllerProvider);
@@ -179,7 +219,7 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
 
   @override
   void dispose() {
-    _pollingTimer?.cancel();
+    _stopPollingTimer();
     _lifecycleListener?.dispose();
     super.dispose();
   }
@@ -208,6 +248,25 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<EventShareState>(shareControllerProvider, (previous, next) {
+      if (!mounted) return;
+      final sameSku = previous != null &&
+          previous.sku.trim().toUpperCase() == next.sku.trim().toUpperCase();
+      final justDisconnected = sameSku && previous.isShared && !next.isShared;
+      if (!justDisconnected) return;
+      final message = next.isSessionTimedOut
+          ? context.l10n.eventShareSessionTimedOutMessage
+          : next.errorMessage;
+      if (message != null && message.isNotEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(message),
+            duration: const Duration(seconds: 4),
+          ),
+        );
+      }
+    });
+
     final settings = ref.watch(syncSettingsProvider);
     final shareState = ref.watch(shareControllerProvider);
     final activeEventAsync = ref.watch(activeEventProvider);
@@ -392,6 +451,10 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
       // Share Event button available in header
       // Check both reactive event record and shareState
       final isEventShared = event?.isShared ?? shareState.isShared;
+      final isShareForCurrentSku =
+          shareState.sku.trim().toUpperCase() == settings.currentSku.trim().toUpperCase();
+      final isSessionTimedOut =
+          !isEventShared && isShareForCurrentSku && shareState.isSessionTimedOut;
       final role = (event?.shareRole != null ? ShareRole.fromString(event!.shareRole) : null) ?? shareState.role;
       final participantCount = shareState.participants.length;
 
@@ -418,6 +481,20 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
             child: shareIcon,
           );
         }
+      } else if (isSessionTimedOut) {
+        shareIcon = Badge(
+          key: const ValueKey('workspace_share_expired_badge'),
+          backgroundColor: Colors.red.shade700,
+          padding: const EdgeInsets.symmetric(horizontal: 2),
+          label: const ExcludeSemantics(
+            child: Icon(
+              Icons.priority_high,
+              size: 12,
+              color: Colors.white,
+            ),
+          ),
+          child: shareIcon,
+        );
       }
 
       final connectedCount = participantCount > 0 ? participantCount : 1;
@@ -428,7 +505,9 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
               ? (role == ShareRole.admin
                   ? context.l10n.workspaceHostingOnlineTooltip(connectedCount)
                   : context.l10n.workspaceConnectedOnlineTooltip(connectedCount))
-              : context.l10n.commonShareEventOnline,
+              : (isSessionTimedOut
+                  ? context.l10n.workspaceShareSessionTimedOutTooltip
+                  : context.l10n.commonShareEventOnline),
           onPressed: () => _showShareSheet(context, settings.currentSku),
         ),
       );
