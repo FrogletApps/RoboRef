@@ -13,6 +13,7 @@ import {
   insertReleaseIntoChangelog,
   listFragments,
   releaseChangelog,
+  stageUnreleasedChangelog,
   validateFragmentContent,
   validateFragmentFilename,
 } from './changelog.mjs';
@@ -377,5 +378,110 @@ describe('releaseChangelog and checkFragments', () => {
     const failed = checkFragments({ fragmentsDir });
     assert.equal(failed.ok, false);
     assert.equal(failed.errors.length, 2);
+  });
+});
+
+describe('stageUnreleasedChangelog', () => {
+  it('writes staged unreleased file without modifying changeLog.md or deleting fragments', () => {
+    const root = makeTempDir();
+    const fragmentsDir = path.join(root, 'changelog.d');
+    const changelogPath = path.join(root, 'changeLog.md');
+    const unreleasedPath = path.join(root, 'generated', 'unreleasedChangeLog.md');
+    fs.mkdirSync(fragmentsDir);
+
+    const originalChangelog = '# Change Log\n\n## 2026.12.15+390\n\n- **Old**: Entry.\n';
+    fs.writeFileSync(changelogPath, originalChangelog);
+    fs.writeFileSync(path.join(fragmentsDir, '2026.12.19-a1b2.md'), '- **One**: First pending.\n');
+    fs.writeFileSync(path.join(fragmentsDir, '2026.12.19-c3d4.md'), '- **Two**: Second pending.\n');
+
+    const result = stageUnreleasedChangelog({ fragmentsDir, unreleasedPath });
+
+    assert.equal(result.staged, true);
+    assert.equal(result.removed, false);
+    assert.equal(result.fragmentCount, 2);
+    assert.equal(
+      fs.readFileSync(unreleasedPath, 'utf8'),
+      '- **One**: First pending.\n- **Two**: Second pending.\n'
+    );
+    assert.equal(fs.readFileSync(changelogPath, 'utf8'), originalChangelog);
+    assert.equal(fs.existsSync(path.join(fragmentsDir, '2026.12.19-a1b2.md')), true);
+    assert.equal(fs.existsSync(path.join(fragmentsDir, '2026.12.19-c3d4.md')), true);
+  });
+
+  it('removes existing staged file when no fragments exist (only README.md)', () => {
+    const root = makeTempDir();
+    const fragmentsDir = path.join(root, 'changelog.d');
+    const unreleasedPath = path.join(root, 'generated', 'unreleasedChangeLog.md');
+    fs.mkdirSync(fragmentsDir);
+    fs.mkdirSync(path.dirname(unreleasedPath), { recursive: true });
+    fs.writeFileSync(path.join(fragmentsDir, 'README.md'), '# Docs\n');
+    fs.writeFileSync(unreleasedPath, '- **Stale**: Old preview.\n');
+
+    const result = stageUnreleasedChangelog({ fragmentsDir, unreleasedPath });
+
+    assert.equal(result.staged, false);
+    assert.equal(result.removed, true);
+    assert.equal(result.fragmentCount, 0);
+    assert.equal(fs.existsSync(unreleasedPath), false);
+  });
+
+  it('clears existing staged file when clear is true even if fragments exist', () => {
+    const root = makeTempDir();
+    const fragmentsDir = path.join(root, 'changelog.d');
+    const unreleasedPath = path.join(root, 'generated', 'unreleasedChangeLog.md');
+    fs.mkdirSync(fragmentsDir);
+    fs.mkdirSync(path.dirname(unreleasedPath), { recursive: true });
+    fs.writeFileSync(path.join(fragmentsDir, '2026.12.19-a1b2.md'), '- **One**: Pending.\n');
+    fs.writeFileSync(unreleasedPath, '- **One**: Pending.\n');
+
+    const result = stageUnreleasedChangelog({ fragmentsDir, unreleasedPath, clear: true });
+
+    assert.equal(result.staged, false);
+    assert.equal(result.removed, true);
+    assert.equal(fs.existsSync(unreleasedPath), false);
+    assert.equal(fs.existsSync(path.join(fragmentsDir, '2026.12.19-a1b2.md')), true);
+  });
+
+  it('rejects invalid or misnamed fragments without writing staged file', () => {
+    const root = makeTempDir();
+    const fragmentsDir = path.join(root, 'changelog.d');
+    const unreleasedPath = path.join(root, 'generated', 'unreleasedChangeLog.md');
+    fs.mkdirSync(fragmentsDir);
+    fs.writeFileSync(path.join(fragmentsDir, 'bad-name.md'), '- **Bad**: Wrong filename.\n');
+
+    assert.throws(
+      () => stageUnreleasedChangelog({ fragmentsDir, unreleasedPath }),
+      /Invalid changelog fragments/
+    );
+    assert.equal(fs.existsSync(unreleasedPath), false);
+  });
+
+  it('releaseChangelog deletes stale staged file on real release and keeps it on dryRun', () => {
+    const root = makeTempDir();
+    const fragmentsDir = path.join(root, 'changelog.d');
+    const changelogPath = path.join(root, 'changeLog.md');
+    const unreleasedPath = path.join(root, 'generated', 'unreleasedChangeLog.md');
+    fs.mkdirSync(fragmentsDir);
+    fs.mkdirSync(path.dirname(unreleasedPath), { recursive: true });
+    fs.writeFileSync(changelogPath, '# Change Log\n\n## 2026.12.15+390\n\n- **Old**: Entry.\n');
+    fs.writeFileSync(path.join(fragmentsDir, '2026.12.19-a1b2.md'), '- **New**: Entry.\n');
+    fs.writeFileSync(unreleasedPath, '- **New**: Entry.\n');
+
+    releaseChangelog({
+      fragmentsDir,
+      changelogPath,
+      unreleasedPath,
+      version: '2026.12.19+395',
+      dryRun: true,
+    });
+    assert.equal(fs.existsSync(unreleasedPath), true);
+
+    releaseChangelog({
+      fragmentsDir,
+      changelogPath,
+      unreleasedPath,
+      version: '2026.12.19+395',
+    });
+    assert.equal(fs.existsSync(unreleasedPath), false);
   });
 });

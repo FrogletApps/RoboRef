@@ -1,8 +1,26 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:roboref/features/home/screens/changelog_screen.dart';
+
+class _FakeAssetBundle extends CachingAssetBundle {
+  final Map<String, String> assets;
+
+  _FakeAssetBundle(this.assets);
+
+  @override
+  Future<ByteData> load(String key) async {
+    final value = assets[key];
+    if (value == null) {
+      throw FlutterError('Unable to load asset: $key');
+    }
+    final bytes = utf8.encode(value);
+    return ByteData.sublistView(Uint8List.fromList(bytes));
+  }
+}
 
 String getPubspecVersion() {
   final pubspecFile = File('pubspec.yaml');
@@ -177,6 +195,96 @@ void main() {
 
       expect(find.text('Unable to load change log'), findsOneWidget);
       expect(find.text('Retry'), findsOneWidget);
+    });
+  });
+
+  group('Unreleased Changelog Fragments', () {
+    test('parseUnreleasedChangeLog returns null for blank input and parses bullets', () {
+      expect(parseUnreleasedChangeLog('   \n\n  '), isNull);
+      expect(parseUnreleasedChangeLog('# Unreleased\n\n## Pending\n'), isNull);
+
+      final parsed = parseUnreleasedChangeLog(
+        '- **Local Preview**: Shows pending entries.\n- **Search Support**: Filters unreleased items.\n',
+      );
+      expect(parsed, isNotNull);
+      expect(parsed!.title, 'Unreleased');
+      expect(parsed.isUnreleased, isTrue);
+      expect(parsed.itemCount, 2);
+      expect(parsed.markdownContent, contains('Local Preview'));
+    });
+
+    test('loadChangeLogReleases prepends Unreleased section when staged asset exists', () async {
+      const releasedMarkdown = '# Change Log\n\n## 2026.12.19+395\n\n- **Released**: Shipped item.\n';
+      const unreleasedMarkdown = '- **Pending Feature**: Not yet released.\n';
+
+      final withUnreleased = _FakeAssetBundle({
+        'assets/changeLog.md': releasedMarkdown,
+        kDefaultUnreleasedChangeLogAssetPath: unreleasedMarkdown,
+      });
+
+      final releases = await loadChangeLogReleases(bundle: withUnreleased);
+      expect(releases.length, 2);
+      expect(releases.first.title, 'Unreleased');
+      expect(releases.first.isUnreleased, isTrue);
+      expect(releases.first.markdownContent, contains('Pending Feature'));
+      expect(releases[1].title, '2026.12.19+395');
+      expect(releases[1].isUnreleased, isFalse);
+
+      final withoutUnreleased = _FakeAssetBundle({
+        'assets/changeLog.md': releasedMarkdown,
+      });
+
+      final releasedOnly = await loadChangeLogReleases(bundle: withoutUnreleased);
+      expect(releasedOnly.length, 1);
+      expect(releasedOnly.first.title, '2026.12.19+395');
+      expect(releasedOnly.first.isUnreleased, isFalse);
+    });
+
+    testWidgets('renders Unreleased card and Pending badge when staged asset is present', (tester) async {
+      final bundle = _FakeAssetBundle({
+        'assets/changeLog.md': '# Change Log\n\n## 2026.12.19+395\n\n- **Shipped Item**: Already live.\n',
+        kDefaultUnreleasedChangeLogAssetPath: '- **Draft Change**: Visible locally.\n',
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ChangeLogScreen(assetBundle: bundle),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Unreleased'), findsOneWidget);
+      expect(find.text('Pending'), findsOneWidget);
+      expect(find.text('2026.12.19+395'), findsOneWidget);
+      expect(find.textContaining('Draft Change', findRichText: true), findsWidgets);
+
+      final unreleasedY = tester.getTopLeft(find.text('Unreleased')).dy;
+      final releasedY = tester.getTopLeft(find.text('2026.12.19+395')).dy;
+      expect(unreleasedY, lessThan(releasedY));
+
+      // Search filters unreleased entries while preserving Pending badge
+      await tester.enterText(find.byType(TextField), 'Draft Change');
+      await tester.pumpAndSettle();
+      expect(find.text('Unreleased'), findsOneWidget);
+      expect(find.text('Pending'), findsOneWidget);
+      expect(find.text('2026.12.19+395'), findsNothing);
+    });
+
+    testWidgets('omits Unreleased card and Pending badge when staged asset is absent', (tester) async {
+      final bundle = _FakeAssetBundle({
+        'assets/changeLog.md': '# Change Log\n\n## 2026.12.19+395\n\n- **Shipped Item**: Already live.\n',
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ChangeLogScreen(assetBundle: bundle),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Unreleased'), findsNothing);
+      expect(find.text('Pending'), findsNothing);
+      expect(find.text('2026.12.19+395'), findsOneWidget);
     });
   });
 }

@@ -28,7 +28,8 @@ Run from the repository root:
 
 - `npm run changelog:new` — create a new `YYYY.M.D-<4chars>.md` fragment file (optionally pass the entry text after `--`).
 - `npm run changelog:check` — validate both the filename format and bullet formatting of all pending fragment files.
+- `npm run changelog:stage` — stage pending fragments into the gitignored `app/assets/generated/unreleasedChangeLog.md` so local/dev builds display them under an **Unreleased** card in the app without editing `app/assets/changeLog.md` (pass `-- --clear` to remove it).
 - `npm run changelog:preview` — preview how pending fragments will be inserted into `app/assets/changeLog.md` without modifying files.
-- `npm run changelog:release` — compile pending fragments into `app/assets/changeLog.md` and remove consumed fragment files.
+- `npm run changelog:release` — compile pending fragments into `app/assets/changeLog.md`, remove consumed fragment files, and clear any staged unreleased file.
 
-Pending fragments are automatically validated on pull requests and assembled into `app/assets/changeLog.md` when merged to `main` (or manually via `npm run changelog:release`).
+`scripts/build.ps1` and `scripts/build.sh` automatically run `changelog:stage` for local/test builds and `changelog:stage --clear` for `APP_ENV=live` builds so production releases never include unreleased entries. Pending fragments are automatically validated on pull requests and assembled into `app/assets/changeLog.md` when merged to `main` (or manually via `npm run changelog:release`).

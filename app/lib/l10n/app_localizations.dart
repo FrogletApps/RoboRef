@@ -398,6 +398,18 @@ abstract class AppLocalizations {
   /// **'Release Notes'**
   String get changelogReleaseNotesFallback;
 
+  /// Release card title for pending local/unreleased changelog fragments
+  ///
+  /// In en, this message translates to:
+  /// **'Unreleased'**
+  String get changelogUnreleased;
+
+  /// Badge label shown next to the Unreleased changelog section heading
+  ///
+  /// In en, this message translates to:
+  /// **'Pending'**
+  String get changelogUnreleasedBadge;
+
   /// Hint text for searching the changelog
   ///
   /// In en, this message translates to:

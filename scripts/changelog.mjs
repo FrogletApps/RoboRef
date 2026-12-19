@@ -8,6 +8,13 @@ const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(SCRIPT_DIR, '..');
 const DEFAULT_FRAGMENTS_DIR = path.join(REPO_ROOT, 'changelog.d');
 const DEFAULT_CHANGELOG_PATH = path.join(REPO_ROOT, 'app', 'assets', 'changeLog.md');
+const DEFAULT_UNRELEASED_PATH = path.join(
+  REPO_ROOT,
+  'app',
+  'assets',
+  'generated',
+  'unreleasedChangeLog.md'
+);
 const RANDOM_ID_ALPHABET = '0123456789abcdefghijklmnopqrstuvwxyz';
 
 export const FRAGMENT_FILENAME_REGEX =
@@ -300,11 +307,70 @@ export function checkFragments({ fragmentsDir = DEFAULT_FRAGMENTS_DIR } = {}) {
 }
 
 /**
+ * Compiles pending fragments into a gitignored staged asset for local/dev preview
+ * without modifying `app/assets/changeLog.md` or deleting fragments.
+ * Pass `clear: true` (or have zero pending fragments) to remove any existing staged file.
+ */
+export function stageUnreleasedChangelog({
+  fragmentsDir = DEFAULT_FRAGMENTS_DIR,
+  unreleasedPath = DEFAULT_UNRELEASED_PATH,
+  clear = false,
+} = {}) {
+  const removeIfExists = () => {
+    if (fs.existsSync(unreleasedPath)) {
+      fs.unlinkSync(unreleasedPath);
+      return true;
+    }
+    return false;
+  };
+
+  if (clear) {
+    return {
+      staged: false,
+      removed: removeIfExists(),
+      fragmentCount: 0,
+      files: [],
+    };
+  }
+
+  const files = listFragments(fragmentsDir);
+  if (files.length === 0) {
+    return {
+      staged: false,
+      removed: removeIfExists(),
+      fragmentCount: 0,
+      files: [],
+    };
+  }
+
+  const check = checkFragments({ fragmentsDir });
+  if (!check.ok) {
+    const err = new Error(`Invalid changelog fragments:\n${check.errors.map((e) => `  - ${e}`).join('\n')}`);
+    err.code = 'INVALID_FRAGMENTS';
+    err.errors = check.errors;
+    throw err;
+  }
+
+  const content = `${check.entries.flatMap((entry) => entry.lines).join('\n')}\n`;
+  fs.mkdirSync(path.dirname(unreleasedPath), { recursive: true });
+  fs.writeFileSync(unreleasedPath, content, 'utf8');
+
+  return {
+    staged: true,
+    removed: false,
+    fragmentCount: files.length,
+    files,
+    content,
+  };
+}
+
+/**
  * Compiles pending fragments into `changelogPath` and optionally deletes consumed files.
  */
 export function releaseChangelog({
   fragmentsDir = DEFAULT_FRAGMENTS_DIR,
   changelogPath = DEFAULT_CHANGELOG_PATH,
+  unreleasedPath,
   version,
   dryRun = false,
   keep = false,
@@ -340,6 +406,14 @@ export function releaseChangelog({
       for (const entry of check.entries) {
         fs.unlinkSync(entry.fullPath);
       }
+      const effectiveUnreleasedPath =
+        unreleasedPath ??
+        (path.resolve(changelogPath) === path.resolve(DEFAULT_CHANGELOG_PATH)
+          ? DEFAULT_UNRELEASED_PATH
+          : null);
+      if (effectiveUnreleasedPath && fs.existsSync(effectiveUnreleasedPath)) {
+        fs.unlinkSync(effectiveUnreleasedPath);
+      }
     }
   }
 
@@ -358,20 +432,39 @@ function printHelp() {
       'Usage:',
       '  node scripts/changelog.mjs new [entry...]',
       '  node scripts/changelog.mjs check',
+      '  node scripts/changelog.mjs stage [--clear]',
       '  node scripts/changelog.mjs release [--version <ver>] [--dry-run] [--keep]',
       '  node scripts/changelog.mjs --help',
       '',
       'Commands:',
       '  new      Create a new fragment named YYYY.M.D-<4chars>.md in changelog.d/.',
       '  check    Validate all pending fragment filenames and contents in changelog.d/.',
+      '  stage    Write pending fragments to app/assets/generated/unreleasedChangeLog.md for dev builds.',
       '  release  Compile fragments into app/assets/changeLog.md.',
       '',
       'Options:',
+      '  --clear          Remove the staged unreleased changelog file (stage command).',
       '  --version <ver>  Override the release heading (default: YYYY.M.D+<git_commit_count>).',
       '  --dry-run        Print the resulting release notes without modifying files.',
       '  --keep           Keep fragment files after updating changeLog.md.',
     ].join('\n')
   );
+}
+
+function parseStageArgs(args) {
+  let clear = false;
+
+  for (const arg of args) {
+    if (arg === '--clear') {
+      clear = true;
+    } else if (arg === '--help' || arg === '-h') {
+      return { help: true, clear: false };
+    } else {
+      throw new Error(`Unknown option: ${arg}`);
+    }
+  }
+
+  return { clear, help: false };
 }
 
 function parseReleaseArgs(args) {
@@ -437,6 +530,35 @@ function runCli(argv) {
       return 1;
     }
     console.log(`Changelog fragments valid (${result.fragmentCount} pending).`);
+    return 0;
+  }
+
+  if (command === 'stage') {
+    const options = parseStageArgs(rest);
+    if (options.help) {
+      printHelp();
+      return 0;
+    }
+
+    const result = stageUnreleasedChangelog({ clear: options.clear });
+    if (options.clear) {
+      console.log(
+        result.removed
+          ? 'Cleared staged unreleased changelog.'
+          : 'No staged unreleased changelog to clear.'
+      );
+      return 0;
+    }
+
+    if (result.staged) {
+      console.log(
+        `Staged ${result.fragmentCount} pending changelog fragment(s) into app/assets/generated/unreleasedChangeLog.md.`
+      );
+    } else if (result.removed) {
+      console.log('No pending changelog fragments. Cleared staged unreleased changelog.');
+    } else {
+      console.log('No pending changelog fragments.');
+    }
     return 0;
   }
 

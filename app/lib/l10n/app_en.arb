@@ -234,6 +234,14 @@
   "@changelogReleaseNotesFallback": {
     "description": "Fallback release card title when markdown has no headings"
   },
+  "changelogUnreleased": "Unreleased",
+  "@changelogUnreleased": {
+    "description": "Release card title for pending local/unreleased changelog fragments"
+  },
+  "changelogUnreleasedBadge": "Pending",
+  "@changelogUnreleasedBadge": {
+    "description": "Badge label shown next to the Unreleased changelog section heading"
+  },
   "changelogSearchHint": "Search release notes...",
   "@changelogSearchHint": {
     "description": "Hint text for searching the changelog"

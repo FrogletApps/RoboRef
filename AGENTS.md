@@ -68,6 +68,7 @@ flutter analyze
 # Changelog Fragments (at repo root)
 npm run changelog:new      # Create a new YYYY.M.D-<4chars>.md fragment in changelog.d/
 npm run changelog:check    # Validate pending fragment filenames and contents in changelog.d/
+npm run changelog:stage    # Stage pending fragments into gitignored Unreleased preview asset (auto-run by build scripts)
 npm run changelog:preview  # Preview compiled release notes without modifying files
 npm run changelog:release  # Compile fragments into app/assets/changeLog.md and remove them
 npm run test:changelog     # Run changelog script unit tests

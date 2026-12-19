@@ -179,6 +179,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get changelogReleaseNotesFallback => 'Release Notes';
 
   @override
+  String get changelogUnreleased => 'Unreleased';
+
+  @override
+  String get changelogUnreleasedBadge => 'Pending';
+
+  @override
   String get changelogSearchHint => 'Search release notes...';
 
   @override
