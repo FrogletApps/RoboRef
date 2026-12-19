@@ -1385,6 +1385,177 @@ void main() {
       container.dispose();
       await tester.pump(Duration.zero);
     });
+
+    testWidgets('Failed manual join (HTTP error) suggests checking internet connection and updating RoboRef with liveRegion semantics', (tester) async {
+      final semanticsHandle = tester.ensureSemantics();
+      try {
+        final mockClient = MockClient((request) async {
+          if (request.url.path == '/api/share/join') {
+            return http.Response(jsonEncode({'error': 'SHARE_NOT_FOUND'}), 404);
+          }
+          return http.Response('{}', 404);
+        });
+
+        final container = ProviderContainer(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            databaseProvider.overrideWithValue(db),
+            activeEventProvider.overrideWith((ref) => Stream.value(null)),
+            syncSettingsHttpClientProvider.overrideWithValue(mockClient),
+          ],
+        );
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const MaterialApp(
+              home: Scaffold(
+                body: EventShareSheet(sku: 'RE-VRC-24-9999'),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.enterText(find.byType(TextField), 'BAD123');
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(ElevatedButton, 'Join'));
+        await tester.pumpAndSettle();
+
+        final bannerFinder = find.byKey(const ValueKey('event_share_error_banner'));
+        expect(bannerFinder, findsOneWidget);
+
+        final errorTextFinder = find.descendant(
+          of: bannerFinder,
+          matching: find.textContaining('Could not join share session'),
+        );
+        expect(errorTextFinder, findsOneWidget);
+        expect(
+          find.descendant(of: bannerFinder, matching: find.textContaining('internet connection')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: bannerFinder, matching: find.textContaining('latest version of RoboRef')),
+          findsOneWidget,
+        );
+        expect(
+          tester.getSemantics(errorTextFinder).getSemanticsData().flagsCollection.isLiveRegion,
+          isTrue,
+        );
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+        container.dispose();
+        await tester.pump(Duration.zero);
+      } finally {
+        semanticsHandle.dispose();
+      }
+    });
+
+    testWidgets('Failed manual join (network exception) suggests checking internet connection and updating RoboRef', (tester) async {
+      final mockClient = MockClient((request) async {
+        if (request.url.path == '/api/share/join') {
+          throw Exception('Network connection failed');
+        }
+        return http.Response('{}', 404);
+      });
+
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(db),
+          activeEventProvider.overrideWith((ref) => Stream.value(null)),
+          syncSettingsHttpClientProvider.overrideWithValue(mockClient),
+        ],
+      );
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            home: Scaffold(
+              body: EventShareSheet(sku: 'RE-VRC-24-9999'),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), 'ERR123');
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Join'));
+      await tester.pumpAndSettle();
+
+      final bannerFinder = find.byKey(const ValueKey('event_share_error_banner'));
+      expect(bannerFinder, findsOneWidget);
+      expect(
+        find.descendant(of: bannerFinder, matching: find.textContaining('Could not join share session')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: bannerFinder, matching: find.textContaining('internet connection')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: bannerFinder, matching: find.textContaining('latest version of RoboRef')),
+        findsOneWidget,
+      );
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      container.dispose();
+      await tester.pump(Duration.zero);
+    });
+
+    testWidgets('EventWorkspaceScreen shows SnackBar with update and connection suggestions when deep-link join fails', (tester) async {
+      final mockClient = MockClient((request) async {
+        if (request.url.path == '/api/share/join') {
+          return http.Response(jsonEncode({'error': 'SHARE_NOT_FOUND'}), 404);
+        }
+        return http.Response('{}', 200);
+      });
+
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(db),
+          syncSettingsHttpClientProvider.overrideWithValue(mockClient),
+        ],
+      );
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            home: EventWorkspaceScreen(
+              initialSku: 'RE-VRC-24-9999',
+              initialJoinShare: 'BAD123',
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final snackBarFinder = find.byType(SnackBar);
+      expect(snackBarFinder, findsOneWidget);
+      expect(
+        find.descendant(of: snackBarFinder, matching: find.textContaining('Could not join share session')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: snackBarFinder, matching: find.textContaining('internet connection')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: snackBarFinder, matching: find.textContaining('latest version of RoboRef')),
+        findsOneWidget,
+      );
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      container.dispose();
+      await tester.pump(Duration.zero);
+    });
   });
 
   group('Legacy Database Schema Migration Regression Tests', () {

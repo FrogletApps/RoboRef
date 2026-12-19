@@ -101,10 +101,24 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
 
         final cleanJoinShare = joinShare?.trim().toUpperCase();
         if (cleanJoinShare != null && cleanJoinShare.isNotEmpty && mounted) {
-          await ref.read(shareControllerProvider.notifier).joinShare(
+          final joined = await ref.read(shareControllerProvider.notifier).joinShare(
                 shareId: cleanJoinShare,
                 sku: requestedSku,
               );
+          if (!joined && mounted) {
+            final errorMessage = ref.read(shareControllerProvider).errorMessage ??
+                context.l10n.errorCouldNotJoinShareSession;
+            ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+              SnackBar(
+                content: Text(
+                  errorMessage,
+                  style: TextStyle(color: Theme.of(context).colorScheme.onError),
+                ),
+                backgroundColor: Theme.of(context).colorScheme.error,
+                duration: const Duration(seconds: 6),
+              ),
+            );
+          }
         }
       } catch (_) {}
     }
