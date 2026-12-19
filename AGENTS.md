@@ -60,7 +60,8 @@ cd app
 flutter pub get
 flutter run -d chrome --web-renderer html
 flutter run -d android
-flutter test
+flutter test                                     # Runs aggregated test/all_test.dart + standalone screen_reader_semantics_test.dart
+flutter test test/suites/<name>_suite.dart       # Run a single test suite individually
 flutter test test/screen_reader_semantics_test.dart
 flutter analyze
 

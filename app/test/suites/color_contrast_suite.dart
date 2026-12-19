@@ -39,6 +39,15 @@ import 'package:roboref/features/sharing/widgets/event_share_sheet.dart';
 import 'package:roboref/features/teams/screens/team_list_screen.dart';
 import 'package:roboref/l10n/app_localizations.dart';
 
+void configureContrastViewport(WidgetTester tester) {
+  tester.view.physicalSize = const Size(800, 600);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(() {
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+  });
+}
+
 Future<void> expectMeetsTextContrastGuideline(WidgetTester tester) async {
   final SemanticsHandle handle = tester.ensureSemantics();
   try {
@@ -340,6 +349,7 @@ void main() {
 
     group('WCAG 1.4.3 & 1.4.1 Color Contrast ($themeName)', () {
       testWidgets('HomeScreen meets contrast guidelines and uses accessible green sharing badge', (tester) async {
+        configureContrastViewport(tester);
         await tester.pumpWidget(
           buildTestableScreen(theme: themeData, child: const HomeScreen()),
         );
@@ -359,9 +369,12 @@ void main() {
       });
 
       testWidgets('EventSelectionScreen, RegionPickerSheet, and DivisionPickerSheet meet contrast guidelines', (tester) async {
+        configureContrastViewport(tester);
         await tester.pumpWidget(
           buildTestableScreen(theme: themeData, child: const EventSelectionScreen()),
         );
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(FilterChip, 'V5RC'));
         await tester.pumpAndSettle();
         await expectMeetsTextContrastGuideline(tester);
 
@@ -396,6 +409,7 @@ void main() {
       });
 
       testWidgets('MatchScheduleScreen & Match Details Sheet meet contrast and show explicit RED/BLUE badges', (tester) async {
+        configureContrastViewport(tester);
         await tester.pumpWidget(
           buildTestableScreen(theme: themeData, child: const MatchScheduleScreen()),
         );
@@ -449,6 +463,7 @@ void main() {
       });
 
       testWidgets('TeamListScreen, Team History Sheet, IncidentLoggerScreen, AddIncidentSheet, RuleSelectionSheet, and NoteEditHistorySheet meet contrast guidelines', (tester) async {
+        configureContrastViewport(tester);
         await tester.pumpWidget(
           buildTestableScreen(theme: themeData, child: const TeamListScreen()),
         );
@@ -526,6 +541,7 @@ void main() {
       });
 
       testWidgets('RulesScreen & Rule Details Sheet meet contrast guidelines', (tester) async {
+        configureContrastViewport(tester);
         await tester.pumpWidget(
           buildTestableScreen(theme: themeData, child: const RulesScreen()),
         );
@@ -538,6 +554,7 @@ void main() {
       });
 
       testWidgets('SettingsScreen (unshared, shared admin, shared member, checking & error states) meets contrast guidelines', (tester) async {
+        configureContrastViewport(tester);
         // 1. Unshared Event Manage view
         const unsharedState = EventShareState(sku: 'RE-V5RC-26-4487', isShared: false);
         await tester.pumpWidget(
@@ -657,6 +674,7 @@ void main() {
       });
 
       testWidgets('EventShareSheet (Local Only, Conflict, Shared Admin & Member, Error, Previous Names) meets contrast guidelines', (tester) async {
+        configureContrastViewport(tester);
         // 1. Local Only
         await tester.pumpWidget(
           buildTestableScreen(
@@ -791,6 +809,7 @@ void main() {
       });
 
       testWidgets('ShareScreen, EventImportSheet, ChangeLogScreen, and PrivacyPolicyScreen meet contrast guidelines', (tester) async {
+        configureContrastViewport(tester);
         await tester.pumpWidget(
           buildTestableScreen(theme: themeData, child: const ShareScreen()),
         );
