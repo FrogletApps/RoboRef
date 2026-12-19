@@ -55,12 +55,15 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
       );
     });
 
-    _startPollingTimer();
+    final initialLifecycleState = WidgetsBinding.instance.lifecycleState;
+    if (initialLifecycleState != AppLifecycleState.hidden &&
+        initialLifecycleState != AppLifecycleState.paused &&
+        initialLifecycleState != AppLifecycleState.detached) {
+      _startPollingTimer();
+    }
 
     _lifecycleListener = AppLifecycleListener(
-      onResume: () {
-        _checkSyncIfShared(quiet: true);
-      },
+      onStateChange: _handleAppLifecycleStateChange,
     );
   }
 
@@ -167,6 +170,29 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
     });
   }
 
+  void _stopPollingTimer() {
+    _pollingTimer?.cancel();
+    _pollingTimer = null;
+  }
+
+  void _handleAppLifecycleStateChange(AppLifecycleState state) {
+    switch (state) {
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.paused:
+      case AppLifecycleState.detached:
+        _stopPollingTimer();
+        break;
+      case AppLifecycleState.resumed:
+        if (mounted) {
+          _startPollingTimer();
+          _checkSyncIfShared(quiet: true);
+        }
+        break;
+      case AppLifecycleState.inactive:
+        break;
+    }
+  }
+
   void _checkSyncIfShared({bool quiet = true}) {
     if (!mounted) return;
     final shareState = ref.read(shareControllerProvider);
@@ -178,7 +204,7 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
 
   @override
   void dispose() {
-    _pollingTimer?.cancel();
+    _stopPollingTimer();
     _lifecycleListener?.dispose();
     super.dispose();
   }
@@ -207,6 +233,24 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<EventShareState>(shareControllerProvider, (previous, next) {
+      if (!mounted) return;
+      final disconnectedWithMessage = previous != null &&
+          previous.isShared &&
+          !next.isShared &&
+          previous.sku.trim().toUpperCase() == next.sku.trim().toUpperCase() &&
+          next.errorMessage != null &&
+          next.errorMessage!.isNotEmpty;
+      if (disconnectedWithMessage) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(next.errorMessage!),
+            duration: const Duration(seconds: 4),
+          ),
+        );
+      }
+    });
+
     final settings = ref.watch(syncSettingsProvider);
     final shareState = ref.watch(shareControllerProvider);
     final activeEventAsync = ref.watch(activeEventProvider);

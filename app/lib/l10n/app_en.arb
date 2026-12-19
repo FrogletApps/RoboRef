@@ -2470,6 +2470,14 @@
   "@errorRemovedFromSharedSession": {
     "description": "Message shown to a participant who was kicked/removed by the admin"
   },
+  "errorShareSessionExpired": "This online share session expired due to inactivity. Your local notes are still saved on this device.",
+  "@errorShareSessionExpired": {
+    "description": "Message shown when an active online share session expired on the server due to inactivity"
+  },
+  "errorShareSessionEnded": "This online share session has ended. Your local notes are still saved on this device.",
+  "@errorShareSessionEnded": {
+    "description": "Message shown when an active online share session is no longer found or has ended on the server"
+  },
   "filtersMinimiseTooltip": "Minimise filters",
   "@filtersMinimiseTooltip": {
     "description": "Tooltip for button that minimises the search and filter controls"

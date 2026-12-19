@@ -22,6 +22,22 @@ class CreateShareResult {
   });
 }
 
+class ShareStatusResult {
+  final ShareSessionModel? session;
+  final bool isEnded;
+  final bool isExpired;
+  final String? errorMessage;
+
+  const ShareStatusResult({
+    this.session,
+    this.isEnded = false,
+    this.isExpired = false,
+    this.errorMessage,
+  });
+
+  bool get isActive => session != null;
+}
+
 class LeaveShareResult {
   final bool success;
   final bool deleted;
@@ -155,9 +171,30 @@ class ShareClient {
     }
   }
 
-  /// Get status of a share session
-  Future<ShareSessionModel?> getShareStatus(String shareId, {String? deviceId}) async {
-    if (baseUrl.isEmpty) return null;
+  bool _isSessionEndedPayload(int statusCode, Map<String, dynamic>? data) {
+    if (statusCode == 410) return true;
+    if (statusCode != 404 || data == null) return false;
+    if (data['ended'] == true || data['expired'] == true) return true;
+    final errorStr = data['error']?.toString().trim().toLowerCase() ?? '';
+    return errorStr == 'share_not_found' ||
+        errorStr == 'session_expired' ||
+        errorStr.contains('share session not found') ||
+        errorStr.contains('has ended') ||
+        errorStr.contains('expired');
+  }
+
+  bool _isSessionExpiredPayload(int statusCode, Map<String, dynamic>? data) {
+    if (statusCode == 410 && data?['expired'] != false) return true;
+    if (data == null) return false;
+    if (data['expired'] == true) return true;
+    final errorStr = data['error']?.toString().trim().toLowerCase() ?? '';
+    return errorStr.contains('expired');
+  }
+
+  /// Get detailed status of a share session, distinguishing ended/expired sessions
+  /// from offline/transient network failures.
+  Future<ShareStatusResult> getShareStatusResult(String shareId, {String? deviceId}) async {
+    if (baseUrl.isEmpty) return const ShareStatusResult();
     try {
       final uri = Uri.parse('$baseUrl/api/share/status').replace(
         queryParameters: {
@@ -166,16 +203,33 @@ class ShareClient {
         },
       );
       final response = await _client.get(uri).timeout(const Duration(seconds: 5));
+      final data = _tryDecodeMap(response.body);
 
       if (response.statusCode == 200) {
-        final data = _tryDecodeMap(response.body);
         final rawSession = data?['session'];
         if (rawSession is Map) {
-          return ShareSessionModel.fromJson(Map<String, dynamic>.from(rawSession));
+          return ShareStatusResult(
+            session: ShareSessionModel.fromJson(Map<String, dynamic>.from(rawSession)),
+          );
         }
+        return const ShareStatusResult();
+      }
+
+      if ((response.statusCode == 410 || response.statusCode == 404) &&
+          _isSessionEndedPayload(response.statusCode, data)) {
+        return ShareStatusResult(
+          isEnded: true,
+          isExpired: _isSessionExpiredPayload(response.statusCode, data),
+          errorMessage: data?['error']?.toString(),
+        );
       }
     } catch (_) {}
-    return null;
+    return const ShareStatusResult();
+  }
+
+  /// Get status of a share session
+  Future<ShareSessionModel?> getShareStatus(String shareId, {String? deviceId}) async {
+    return (await getShareStatusResult(shareId, deviceId: deviceId)).session;
   }
 
   /// Join an existing share session
@@ -245,6 +299,13 @@ class ShareClient {
           remainingCount: (data['remainingCount'] is num)
               ? (data['remainingCount'] as num).toInt()
               : 0,
+        );
+      } else if (response.statusCode == 410 ||
+          (response.statusCode == 404 && _isSessionEndedPayload(response.statusCode, data))) {
+        return LeaveShareResult(
+          success: true,
+          deleted: true,
+          remainingCount: 0,
         );
       } else if (response.statusCode == 400 &&
           data != null &&

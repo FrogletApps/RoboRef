@@ -2795,6 +2795,18 @@ abstract class AppLocalizations {
   /// **'You were removed from this shared event session.'**
   String get errorRemovedFromSharedSession;
 
+  /// Message shown when an active online share session expired on the server due to inactivity
+  ///
+  /// In en, this message translates to:
+  /// **'This online share session expired due to inactivity. Your local notes are still saved on this device.'**
+  String get errorShareSessionExpired;
+
+  /// Message shown when an active online share session is no longer found or has ended on the server
+  ///
+  /// In en, this message translates to:
+  /// **'This online share session has ended. Your local notes are still saved on this device.'**
+  String get errorShareSessionEnded;
+
   /// Tooltip for button that minimises the search and filter controls
   ///
   /// In en, this message translates to:

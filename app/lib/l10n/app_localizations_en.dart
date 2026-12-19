@@ -1716,6 +1716,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'You were removed from this shared event session.';
 
   @override
+  String get errorShareSessionExpired =>
+      'This online share session expired due to inactivity. Your local notes are still saved on this device.';
+
+  @override
+  String get errorShareSessionEnded =>
+      'This online share session has ended. Your local notes are still saved on this device.';
+
+  @override
   String get filtersMinimiseTooltip => 'Minimise filters';
 
   @override

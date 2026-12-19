@@ -4,12 +4,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:drift/drift.dart' as drift;
 import 'package:drift/native.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:roboref/database/app_database.dart';
 import 'package:roboref/features/event_workspace/screens/event_workspace_screen.dart';
 import 'package:roboref/features/incidents/state/incident_controller.dart';
 import 'package:roboref/features/settings/state/sync_settings_controller.dart';
+import 'package:roboref/features/sharing/state/share_controller.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -149,6 +152,308 @@ void main() {
       await tester.pumpAndSettle();
 
       // Clean up and unmount to trigger dispose()
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets(
+        'EventWorkspaceScreen pauses polling on hidden/paused and resumes on resumed',
+        (WidgetTester tester) async {
+      addTearDown(() {
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      });
+
+      final requestedPaths = <String>[];
+      final mockClient = MockClient((request) async {
+        requestedPaths.add(request.url.path);
+        if (request.url.path == '/api/share/status') {
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'session': {
+                'id': 'SHARE1',
+                'sku': 'RE-V5RC-24-9999',
+                'adminDeviceId': 'test-device-uuid',
+                'adminRefereeName': 'Head Ref Bob',
+                'createdAt': 1000,
+                'updatedAt': 1000,
+                'participants': [
+                  {
+                    'deviceId': 'test-device-uuid',
+                    'refereeName': 'Head Ref Bob',
+                    'role': 'admin',
+                    'joinedAt': 1000,
+                  }
+                ],
+              },
+            }),
+            200,
+          );
+        }
+        if (request.url.path == '/api/sync/pull') {
+          return http.Response(
+            jsonEncode({
+              'sku': 'RE-V5RC-24-9999',
+              'latestVersion': 0,
+              'changes': [],
+            }),
+            200,
+          );
+        }
+        return http.Response('{}', 200);
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            databaseProvider.overrideWithValue(db),
+            syncSettingsHttpClientProvider.overrideWithValue(mockClient),
+          ],
+          child: const MaterialApp(
+            home: EventWorkspaceScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Clear initial load requests and verify active 60s polling fires
+      requestedPaths.clear();
+      await tester.pump(const Duration(seconds: 60));
+      await tester.pumpAndSettle();
+      expect(requestedPaths, contains('/api/share/status'));
+      expect(requestedPaths, contains('/api/sync/pull'));
+
+      // Hidden stops polling completely
+      requestedPaths.clear();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      await tester.pump(const Duration(seconds: 120));
+      await tester.pumpAndSettle();
+      expect(requestedPaths, isEmpty);
+
+      // Paused keeps polling stopped completely
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump(const Duration(seconds: 120));
+      await tester.pumpAndSettle();
+      expect(requestedPaths, isEmpty);
+
+      // Resumed triggers immediate sync + status check and restarts 60s polling
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(requestedPaths, contains('/api/share/status'));
+      expect(requestedPaths, contains('/api/sync/pull'));
+
+      requestedPaths.clear();
+      await tester.pump(const Duration(seconds: 60));
+      await tester.pumpAndSettle();
+      expect(requestedPaths, contains('/api/share/status'));
+      expect(requestedPaths, contains('/api/sync/pull'));
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets(
+        'EventWorkspaceScreen disconnects expired session, shows snackbar, keeps local notes, and stops polling',
+        (WidgetTester tester) async {
+      await db.into(db.incidentNotes).insert(
+        IncidentNotesCompanion(
+          id: const drift.Value('local-note-keep'),
+          sku: const drift.Value('RE-V5RC-24-9999'),
+          teamNumber: const drift.Value('1234A'),
+          ruleCodesJson: drift.Value(jsonEncode(['G1'])),
+          severity: const drift.Value('minor'),
+          notes: const drift.Value('Must remain locally'),
+          refereeName: const drift.Value('Head Ref Bob'),
+          deviceId: const drift.Value('test-device-uuid'),
+          createdAt: const drift.Value(1000),
+          updatedAt: const drift.Value(1000),
+          isDeleted: const drift.Value(false),
+          version: const drift.Value(1),
+          isSynced: const drift.Value(true),
+        ),
+      );
+
+      final requestedPaths = <String>[];
+      var sessionExpired = false;
+      final mockClient = MockClient((request) async {
+        requestedPaths.add(request.url.path);
+        if (request.url.path == '/api/share/status') {
+          if (sessionExpired) {
+            return http.Response(
+              jsonEncode({
+                'error': 'Share session has expired',
+                'expired': true,
+                'ended': true,
+              }),
+              410,
+            );
+          }
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'session': {
+                'id': 'SHARE1',
+                'sku': 'RE-V5RC-24-9999',
+                'adminDeviceId': 'test-device-uuid',
+                'adminRefereeName': 'Head Ref Bob',
+                'createdAt': 1000,
+                'updatedAt': 1000,
+                'participants': [
+                  {
+                    'deviceId': 'test-device-uuid',
+                    'refereeName': 'Head Ref Bob',
+                    'role': 'admin',
+                    'joinedAt': 1000,
+                  }
+                ],
+              },
+            }),
+            200,
+          );
+        }
+        if (request.url.path == '/api/sync/pull') {
+          return http.Response(
+            jsonEncode({
+              'sku': 'RE-V5RC-24-9999',
+              'latestVersion': 1,
+              'changes': [],
+            }),
+            200,
+          );
+        }
+        return http.Response('{}', 200);
+      });
+
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(db),
+          syncSettingsHttpClientProvider.overrideWithValue(mockClient),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            home: EventWorkspaceScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Confirm initially shared
+      expect(container.read(shareControllerProvider).isShared, isTrue);
+
+      // Next poll tick returns 410 expired
+      sessionExpired = true;
+      requestedPaths.clear();
+      await tester.pump(const Duration(seconds: 60));
+      await tester.pumpAndSettle();
+
+      expect(container.read(shareControllerProvider).isShared, isFalse);
+      final event = await db.getEventBySku('RE-V5RC-24-9999');
+      expect(event?.isShared, isFalse);
+      expect(event?.shareId, isNull);
+      expect(
+        find.text(
+          'This online share session expired due to inactivity. Your local notes are still saved on this device.',
+        ),
+        findsOneWidget,
+      );
+
+      // Local note is preserved
+      final localNotes = await db.select(db.incidentNotes).get();
+      expect(localNotes.length, 1);
+      expect(localNotes.first.id, 'local-note-keep');
+
+      // Subsequent polling ticks stop hitting sync/status endpoints
+      requestedPaths.clear();
+      await tester.pump(const Duration(seconds: 120));
+      await tester.pumpAndSettle();
+      expect(requestedPaths, isEmpty);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets(
+        'EventWorkspaceScreen disconnects ended (404 ended:true) session and shows ended snackbar',
+        (WidgetTester tester) async {
+      var sessionEnded = false;
+      final mockClient = MockClient((request) async {
+        if (request.url.path == '/api/share/status') {
+          if (sessionEnded) {
+            return http.Response(
+              jsonEncode({
+                'error': 'Share session not found or has ended',
+                'ended': true,
+              }),
+              404,
+            );
+          }
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'session': {
+                'id': 'SHARE1',
+                'sku': 'RE-V5RC-24-9999',
+                'adminDeviceId': 'test-device-uuid',
+                'adminRefereeName': 'Head Ref Bob',
+                'createdAt': 1000,
+                'updatedAt': 1000,
+                'participants': [
+                  {
+                    'deviceId': 'test-device-uuid',
+                    'refereeName': 'Head Ref Bob',
+                    'role': 'admin',
+                    'joinedAt': 1000,
+                  }
+                ],
+              },
+            }),
+            200,
+          );
+        }
+        return http.Response('{}', 200);
+      });
+
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(db),
+          syncSettingsHttpClientProvider.overrideWithValue(mockClient),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            home: EventWorkspaceScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(container.read(shareControllerProvider).isShared, isTrue);
+
+      sessionEnded = true;
+      await tester.pump(const Duration(seconds: 60));
+      await tester.pumpAndSettle();
+
+      expect(container.read(shareControllerProvider).isShared, isFalse);
+      final event = await db.getEventBySku('RE-V5RC-24-9999');
+      expect(event?.isShared, isFalse);
+      expect(
+        find.text(
+          'This online share session has ended. Your local notes are still saved on this device.',
+        ),
+        findsOneWidget,
+      );
+
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
     });

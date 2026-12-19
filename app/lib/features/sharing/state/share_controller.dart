@@ -472,6 +472,23 @@ class ShareController extends Notifier<EventShareState> {
 
     state = state.copyWith(isLoading: true, errorMessage: null);
 
+    if (sku.trim().toUpperCase() == _settings.currentSku.trim().toUpperCase()) {
+      try {
+        await ref
+            .read(incidentControllerProvider.notifier)
+            .triggerSync(quiet: true)
+            .timeout(const Duration(seconds: 5));
+      } catch (_) {
+        // Best-effort sync before disconnecting; never block leaving if offline or timed out
+      }
+      if (!ref.mounted) {
+        return LeaveShareResult(
+          success: false,
+          errorMessage: lookupL10n().errorControllerDisposed,
+        );
+      }
+    }
+
     try {
       final result = await _clientForSku(sku).leaveShareSession(
         shareId: shareId,
@@ -641,9 +658,34 @@ class ShareController extends Notifier<EventShareState> {
     if (shareId == null || !state.isShared) return;
 
     try {
-      final session = await _clientForSku(sku).getShareStatus(shareId, deviceId: _settings.deviceId);
+      final statusResult = await _clientForSku(sku)
+          .getShareStatusResult(shareId, deviceId: _settings.deviceId);
       if (!ref.mounted) return;
+      if (!state.isShared || state.shareId != shareId) return;
 
+      if (statusResult.isEnded) {
+        await _db.updateEventShareState(
+          sku,
+          isShared: false,
+          shareId: null,
+          shareRole: null,
+          adminRefereeName: null,
+          adminDeviceId: null,
+        );
+        if (!ref.mounted) return;
+        if (state.sku.trim().toUpperCase() != sku.trim().toUpperCase()) return;
+
+        state = EventShareState(
+          sku: sku,
+          isShared: false,
+          errorMessage: statusResult.isExpired
+              ? lookupL10n().errorShareSessionExpired
+              : lookupL10n().errorShareSessionEnded,
+        );
+        return;
+      }
+
+      final session = statusResult.session;
       if (session != null) {
         final hasPendingLocalEdit =
             _hasUnsyncedNameChange || (_nameDebounceTimer?.isActive ?? false);
