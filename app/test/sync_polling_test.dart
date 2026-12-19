@@ -160,7 +160,17 @@ void main() {
         'EventWorkspaceScreen pauses polling on hidden/paused and resumes on resumed',
         (WidgetTester tester) async {
       addTearDown(() {
-        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        final current = tester.binding.lifecycleState;
+        if (current == AppLifecycleState.paused) {
+          tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+          tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+          tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        } else if (current == AppLifecycleState.hidden) {
+          tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+          tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        } else if (current == AppLifecycleState.inactive) {
+          tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        }
       });
 
       final requestedPaths = <String>[];
@@ -224,20 +234,24 @@ void main() {
       expect(requestedPaths, contains('/api/share/status'));
       expect(requestedPaths, contains('/api/sync/pull'));
 
-      // Hidden stops polling completely
+      // Hidden stops polling completely (valid lifecycle transition: resumed -> inactive -> hidden)
       requestedPaths.clear();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
       await tester.pump(const Duration(seconds: 120));
       await tester.pumpAndSettle();
       expect(requestedPaths, isEmpty);
 
-      // Paused keeps polling stopped completely
+      // Paused keeps polling stopped completely (hidden -> paused)
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
       await tester.pump(const Duration(seconds: 120));
       await tester.pumpAndSettle();
       expect(requestedPaths, isEmpty);
 
       // Resumed triggers immediate sync + status check and restarts 60s polling
+      // (paused -> hidden -> inactive -> resumed)
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
       expect(requestedPaths, contains('/api/share/status'));

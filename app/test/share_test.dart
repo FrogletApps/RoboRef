@@ -2522,6 +2522,7 @@ void main() {
       expect((await db.select(db.incidentNotes).get()).length, equals(1));
 
       // Re-share and verify 404 ended:true also clears share state with ended message
+      mode = 'offline';
       await db.updateEventShareState(
         'RE-VRC-24-9999',
         isShared: true,
