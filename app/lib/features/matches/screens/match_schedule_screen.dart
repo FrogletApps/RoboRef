@@ -412,6 +412,11 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
                           blueTeams: blueTeams.map((e) => e.toString()).toList(),
                         );
 
+                        final hasDate = scheduleInfo.date != null && scheduleInfo.date!.isNotEmpty;
+                        final hasTime = scheduleInfo.time != null && scheduleInfo.time!.isNotEmpty;
+                        final textScale = MediaQuery.textScalerOf(context).scale(11.0) / 11.0;
+                        final stackDateTime = textScale >= 1.5;
+
                         return Card(
                           child: InkWell(
                             borderRadius: BorderRadius.circular(12),
@@ -423,142 +428,193 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
                               child: Padding(
                                 padding: const EdgeInsets.all(12.0),
                                 child: IntrinsicHeight(
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                                  children: [
-                                    // Left side: Match number and Teams / Alliances
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            headerText,
-                                            style: TextStyle(
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 16,
-                                              color: isOldSchedule ? Theme.of(context).colorScheme.onSurfaceVariant : null,
-                                            ),
-                                          ),
-                                          if (redTeams.isNotEmpty || blueTeams.isNotEmpty) ...[
-                                            const SizedBox(height: 6),
-                                            if (blueTeams.isEmpty) ...[
-                                              // Single Alliance (e.g. VEX IQ Teamwork Challenge)
-                                              Row(
-                                                crossAxisAlignment: CrossAxisAlignment.start,
-                                                children: [
-                                                  _buildAllianceLabel(context.l10n.matchScheduleAllianceTeams, Theme.of(context).colorScheme.primary, width: 50),
-                                                  const SizedBox(width: 6),
-                                                  Expanded(
-                                                    child: Wrap(
-                                                      spacing: 6,
-                                                      runSpacing: 4,
-                                                      children: redTeams.map((team) {
-                                                        return _buildTeamPill(context, team.toString(), Theme.of(context).colorScheme.primary);
-                                                      }).toList(),
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ] else ...[
-                                              // Red Alliance
-                                              Wrap(
-                                                spacing: 6,
-                                                runSpacing: 4,
-                                                crossAxisAlignment: WrapCrossAlignment.center,
-                                                children: [
-                                                  ...redTeams.map((team) {
-                                                    return _buildTeamPill(context, team.toString(), Colors.red.shade700);
-                                                  }),
-                                                  _buildAllianceLabel(
-                                                    context.l10n.matchScheduleAllianceRed,
-                                                    Colors.red.shade700,
-                                                    textColor: isDark ? Colors.red.shade200 : Colors.red.shade800,
-                                                  ),
-                                                ],
-                                              ),
-                                              const SizedBox(height: 5),
-
-                                              // Blue Alliance
-                                              Wrap(
-                                                spacing: 6,
-                                                runSpacing: 4,
-                                                crossAxisAlignment: WrapCrossAlignment.center,
-                                                children: [
-                                                  ...blueTeams.map((team) {
-                                                    return _buildTeamPill(context, team.toString(), Colors.blue.shade700);
-                                                  }),
-                                                  _buildAllianceLabel(
-                                                    context.l10n.matchScheduleAllianceBlue,
-                                                    Colors.blue.shade700,
-                                                    textColor: isDark ? Colors.blue.shade200 : Colors.blue.shade800,
-                                                  ),
-                                                ],
-                                              ),
-                                            ],
-                                          ],
-                                        ],
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-
-                                    // Right side: Field at top right, Date and Time at bottom right
-                                    Column(
-                                      crossAxisAlignment: CrossAxisAlignment.end,
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        // Top right: Field name
-                                        if (match.field != null && match.field!.isNotEmpty)
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                            decoration: BoxDecoration(
-                                              color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                                              borderRadius: BorderRadius.circular(4),
-                                            ),
-                                            child: Text(
-                                              match.field!,
-                                              style: TextStyle(
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w600,
-                                                color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                              ),
-                                            ),
-                                          )
-                                        else
-                                          const SizedBox.shrink(),
-
-                                        // Bottom right: Date & Time
-                                        Column(
-                                          crossAxisAlignment: CrossAxisAlignment.end,
-                                          mainAxisSize: MainAxisSize.min,
+                                  child: Row(
+                                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                                    children: [
+                                      // Left side: Match number and Teams / Alliances
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
                                           children: [
-                                            if (scheduleInfo.date != null && scheduleInfo.date!.isNotEmpty)
-                                              Text(
-                                                scheduleInfo.date!,
-                                                style: TextStyle(
-                                                  fontSize: 11,
-                                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                                ),
+                                            Text(
+                                              headerText,
+                                              style: TextStyle(
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 16,
+                                                color: isOldSchedule ? Theme.of(context).colorScheme.onSurfaceVariant : null,
                                               ),
-                                            if (scheduleInfo.time != null && scheduleInfo.time!.isNotEmpty) ...[
-                                              if (scheduleInfo.date != null && scheduleInfo.date!.isNotEmpty)
-                                                const SizedBox(height: 1),
-                                              Text(
-                                                scheduleInfo.time!,
-                                                style: TextStyle(
-                                                  fontSize: 11,
-                                                  fontWeight: FontWeight.w500,
-                                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                            ),
+                                            if (redTeams.isNotEmpty || blueTeams.isNotEmpty) ...[
+                                              const SizedBox(height: 6),
+                                              if (blueTeams.isEmpty) ...[
+                                                // Single Alliance (e.g. VEX IQ Teamwork Challenge)
+                                                Row(
+                                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                                  children: [
+                                                    _buildAllianceLabel(context.l10n.matchScheduleAllianceTeams, Theme.of(context).colorScheme.primary, width: 50),
+                                                    const SizedBox(width: 6),
+                                                    Expanded(
+                                                      child: Wrap(
+                                                        spacing: 6,
+                                                        runSpacing: 4,
+                                                        children: redTeams.map((team) {
+                                                          return _buildTeamPill(context, team.toString(), Theme.of(context).colorScheme.primary);
+                                                        }).toList(),
+                                                      ),
+                                                    ),
+                                                  ],
                                                 ),
-                                              ),
+                                              ] else ...[
+                                                // Red Alliance
+                                                Wrap(
+                                                  spacing: 6,
+                                                  runSpacing: 4,
+                                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                                  children: [
+                                                    ...redTeams.map((team) {
+                                                      return _buildTeamPill(context, team.toString(), Colors.red.shade700);
+                                                    }),
+                                                    _buildAllianceLabel(
+                                                      context.l10n.matchScheduleAllianceRed,
+                                                      Colors.red.shade700,
+                                                      textColor: isDark ? Colors.red.shade200 : Colors.red.shade800,
+                                                    ),
+                                                  ],
+                                                ),
+                                                const SizedBox(height: 5),
+
+                                                // Blue Alliance
+                                                Wrap(
+                                                  spacing: 6,
+                                                  runSpacing: 4,
+                                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                                  children: [
+                                                    ...blueTeams.map((team) {
+                                                      return _buildTeamPill(context, team.toString(), Colors.blue.shade700);
+                                                    }),
+                                                    _buildAllianceLabel(
+                                                      context.l10n.matchScheduleAllianceBlue,
+                                                      Colors.blue.shade700,
+                                                      textColor: isDark ? Colors.blue.shade200 : Colors.blue.shade800,
+                                                    ),
+                                                  ],
+                                                ),
+                                              ],
                                             ],
                                           ],
                                         ),
-                                      ],
-                                    ),
-                                  ],
+                                      ),
+                                      const SizedBox(width: 8),
+
+                                      // Right side: Field at top right, chevron in middle right, Date | Time at bottom right
+                                      Column(
+                                        crossAxisAlignment: CrossAxisAlignment.end,
+                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          // Top right: Field name
+                                          if (match.field != null && match.field!.isNotEmpty)
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                              decoration: BoxDecoration(
+                                                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                                                borderRadius: BorderRadius.circular(4),
+                                              ),
+                                              child: Text(
+                                                match.field!,
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                                ),
+                                              ),
+                                            )
+                                          else
+                                            const SizedBox.shrink(),
+
+                                          // Middle right: Trailing chevron aligned with field and date/time
+                                          Padding(
+                                            padding: const EdgeInsets.symmetric(vertical: 2),
+                                            child: ExcludeSemantics(
+                                              child: Icon(
+                                                Icons.chevron_right,
+                                                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                              ),
+                                            ),
+                                          ),
+
+                                          // Bottom right: Inline Date | Time (stacks at large text scales)
+                                          if (hasDate || hasTime)
+                                            stackDateTime
+                                                ? Column(
+                                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                                    mainAxisSize: MainAxisSize.min,
+                                                    children: [
+                                                      if (hasDate)
+                                                        Text(
+                                                          scheduleInfo.date!,
+                                                          style: TextStyle(
+                                                            fontSize: 11,
+                                                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                                          ),
+                                                        ),
+                                                      if (hasTime) ...[
+                                                        if (hasDate)
+                                                          const SizedBox(height: 1),
+                                                        Text(
+                                                          scheduleInfo.time!,
+                                                          style: TextStyle(
+                                                            fontSize: 11,
+                                                            fontWeight: FontWeight.w500,
+                                                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ],
+                                                  )
+                                                : Row(
+                                                    mainAxisSize: MainAxisSize.min,
+                                                    crossAxisAlignment: CrossAxisAlignment.center,
+                                                    children: [
+                                                      if (hasDate)
+                                                        Text(
+                                                          scheduleInfo.date!,
+                                                          style: TextStyle(
+                                                            fontSize: 11,
+                                                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                                          ),
+                                                        ),
+                                                      if (hasDate && hasTime)
+                                                        Padding(
+                                                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                                                          child: ExcludeSemantics(
+                                                            child: Text(
+                                                              '|',
+                                                              style: TextStyle(
+                                                                fontSize: 11,
+                                                                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                                              ),
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      if (hasTime)
+                                                        Text(
+                                                          scheduleInfo.time!,
+                                                          style: TextStyle(
+                                                            fontSize: 11,
+                                                            fontWeight: FontWeight.w500,
+                                                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                                          ),
+                                                        ),
+                                                    ],
+                                                  )
+                                          else
+                                            const SizedBox.shrink(),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
-                            ),
                             ),
                           ),
                         );

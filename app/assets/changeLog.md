@@ -6,7 +6,7 @@
 - **Navigation History**: Added web browser forward/back and mobile native back-gesture navigation across pages and event tabs.
 - **Current Event Banner**: Added a Current Event card with VEX Events Page and Switch Event buttons at the top of the Manage tab.
 - **Settings & Manage Layout**: Moved the Appearance section below Sync & Sharing and above About RoboRef.
-- **Icon Consistency**: Updated the Notes refresh icon to match Matches and Teams, and matched the Rules chevron icon to the Teams list.
+- **Icon Consistency**: Updated the Notes refresh icon to match Matches and Teams, aligned list chevron icons across Matches, Teams, and Rules, and formatted Match card date/time inline.
 
 ## 2026.12.15+390
 
