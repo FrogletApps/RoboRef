@@ -41,4 +41,8 @@ fi
 # Step 2: Cloudflare deploy
 echo -e "\n>>> Step 2/2: Deploying RoboRef Web to Cloudflare ($ENV environment)..."
 cd "$ROOT_DIR"
+if [ ! -d "node_modules/cf" ] || [ ! -d "node_modules/wrangler" ]; then
+  echo "Installing root Node dependencies (cf, wrangler)..."
+  npm install --no-package-lock
+fi
 npx cf deploy --mode "$ENV"

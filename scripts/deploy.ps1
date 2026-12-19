@@ -39,6 +39,14 @@ if (-not $SkipBuild -and -not $SkipWebBuild) {
 Write-Host "`n>>> Step 2/2: Deploying RoboRef Web to Cloudflare ($Environment environment)..." -ForegroundColor Cyan
 Push-Location $rootDir
 try {
+    if (-not (Test-Path "node_modules\cf") -or -not (Test-Path "node_modules\wrangler")) {
+        Write-Host "Installing root Node dependencies (cf, wrangler)..." -ForegroundColor Yellow
+        npm install --no-package-lock
+        if ($LASTEXITCODE -ne 0) {
+            Write-Error "npm install failed with exit code $LASTEXITCODE"
+            exit $LASTEXITCODE
+        }
+    }
     npx cf deploy --mode $Environment
 } finally {
     Pop-Location
