@@ -32,9 +32,7 @@ class RoboRefAppBarLogo extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(6),
             border: Border.all(
-              color: isDark
-                  ? const Color(0xFF3F3F46)
-                  : Colors.white.withValues(alpha: 0.35),
+              color: isDark ? const Color(0xFF3F3F46) : const Color(0xFFD4D4D8),
             ),
           ),
           clipBehavior: Clip.antiAlias,

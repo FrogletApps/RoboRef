@@ -41,7 +41,9 @@ class FilterVisibilityToggleButton extends StatelessWidget {
       } else {
         iconWidget = Badge(
           smallSize: 8,
-          backgroundColor: const Color(0xFFFACC15),
+          backgroundColor: Theme.of(context).brightness == Brightness.dark
+              ? const Color(0xFFFACC15)
+              : const Color(0xFFB91C1C),
           child: baseIcon,
         );
       }

@@ -130,3 +130,6 @@ app.*.symbols
 
 # VS Code Workspace
 *.code-workspace
+
+# Staged local unreleased changelog preview (generated from changelog.d/)
+app/assets/generated/unreleasedChangeLog.md

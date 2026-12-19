@@ -64,10 +64,24 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
         if (joinShareParam != null && joinShareParam.trim().isNotEmpty) {
           final cleanShareId = joinShareParam.trim().toUpperCase();
-          await ref.read(shareControllerProvider.notifier).joinShare(
+          final joined = await ref.read(shareControllerProvider.notifier).joinShare(
             shareId: cleanShareId,
             sku: cleanSku,
           );
+          if (!joined && mounted) {
+            final errorMessage = ref.read(shareControllerProvider).errorMessage ??
+                context.l10n.errorCouldNotJoinShareSession;
+            ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+              SnackBar(
+                content: Text(
+                  errorMessage,
+                  style: TextStyle(color: Theme.of(context).colorScheme.onError),
+                ),
+                backgroundColor: Theme.of(context).colorScheme.error,
+                duration: const Duration(seconds: 6),
+              ),
+            );
+          }
         }
 
         if (mounted) {
@@ -93,12 +107,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       appBar: RoboRefAppBar(
         title: Text.rich(
           TextSpan(
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
               fontFamily: 'monospace',
               letterSpacing: -0.5,
-              color: Colors.white,
+              color: isDark ? Colors.white : AppTheme.lightAppBarForeground,
             ),
             children: [
               const TextSpan(text: 'RoboRef'),
@@ -107,7 +121,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 style: TextStyle(
                   color: isDark
                       ? const Color(0xFFA1A1AA)
-                      : Colors.white.withValues(alpha: 0.84),
+                      : const Color(0xFF52525B),
                 ),
               ),
             ],

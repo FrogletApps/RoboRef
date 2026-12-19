@@ -20,6 +20,26 @@ echo "========================================"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APP_DIR="$SCRIPT_DIR/../app"
 
+echo -e "\n>>> Staging unreleased changelog fragments..."
+if command -v node >/dev/null 2>&1; then
+  IS_LIVE_BUILD=false
+  for arg in "$@"; do
+    case "$arg" in
+      *APP_ENV=live*)
+        IS_LIVE_BUILD=true
+        break
+        ;;
+    esac
+  done
+  if [ "$IS_LIVE_BUILD" = true ]; then
+    node "$SCRIPT_DIR/changelog.mjs" stage --clear
+  else
+    node "$SCRIPT_DIR/changelog.mjs" stage
+  fi
+else
+  echo "    (node not found; skipping unreleased changelog staging)"
+fi
+
 echo -e "\n>>> Building Flutter Client ($TARGET)..."
 cd "$APP_DIR"
 flutter build "$TARGET" --build-name="$VERSION_NAME" --build-number="$BUILD_NUMBER" "$@"

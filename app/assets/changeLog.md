@@ -2,11 +2,16 @@
 
 ## 2026.12.19+391
 
+- **Default Common Rules**: Updated default Most Common Rule Violations for 2026–2027 V5 and IQ events, configurable per season and program.
 - **Page Headers**: Unified the home header with all other pages, removed top-left back icons, and added the clickable RoboRef logo on the left to return home.
 - **Navigation History**: Added web browser forward/back and mobile native back-gesture navigation across pages and event tabs.
 - **Current Event Banner**: Added a Current Event card with VEX Events Page and Switch Event buttons at the top of the Manage tab.
 - **Settings & Manage Layout**: Moved the Appearance section below Sync & Sharing and above About RoboRef.
 - **Icon Consistency**: Updated the Notes refresh icon to match Matches and Teams, aligned list chevron icons across Matches, Teams, and Rules, and formatted Match card date/time inline.
+- **Light Theme Header & Web Bar Colour**: Matched the light theme app header and web/PWA status and navigation bars to the screen background colour across light and dark modes.
+- **Web App Bar Colour**: Matched the web browser/PWA status and navigation bar colour to the screen background in both light and dark modes.
+- **Share Join Error Guidance**: Added suggestions to check your internet connection and update to the latest version of RoboRef when joining a share fails.
+- **Expired Share Sessions & Background Sync**: Automatically disconnect online share sessions that time out after 30 days of inactivity while keeping all local notes, show a red warning indicator and timeout message on the share menu, force a final sync before leaving or closing a share, and pause sync polling when the app is hidden or paused.
 
 ## 2026.12.15+390
 

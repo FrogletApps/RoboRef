@@ -1,8 +1,11 @@
+import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:roboref/core/theme/app_theme.dart';
 import 'package:roboref/core/theme/theme_controller.dart';
+import 'package:roboref/core/theme/web_theme_sync.dart';
 import 'package:roboref/features/settings/screens/settings_screen.dart';
 import 'package:roboref/features/settings/state/sync_settings_controller.dart';
 import 'package:roboref/main.dart';
@@ -176,6 +179,200 @@ void main() {
       expect(app.themeMode, equals(ThemeMode.dark));
 
       container.dispose();
+    });
+
+    testWidgets('RoboRefApp reacts to platform brightness changes under ThemeMode.system', (tester) async {
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+      addTearDown(() {
+        tester.platformDispatcher.clearPlatformBrightnessTestValue();
+      });
+
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const RoboRefApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final materialAppFinder = find.byType(MaterialApp);
+      MaterialApp app = tester.widget(materialAppFinder);
+      expect(app.themeMode, equals(ThemeMode.system));
+
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      app = tester.widget(materialAppFinder);
+      expect(app.themeMode, equals(ThemeMode.system));
+
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      app = tester.widget(materialAppFinder);
+      expect(app.themeMode, equals(ThemeMode.system));
+    });
+  });
+
+  group('Web Theme Background Color & Metadata', () {
+    test('AppTheme background constants and brightness helpers match expected colors', () {
+      expect(AppTheme.lightBackground, equals(const Color(0xFFF8FAF8)));
+      expect(AppTheme.darkBackground, equals(const Color(0xFF121212)));
+      expect(AppTheme.lightTheme.scaffoldBackgroundColor, equals(AppTheme.lightBackground));
+      expect(AppTheme.lightTheme.appBarTheme.backgroundColor, equals(AppTheme.lightBackground));
+      expect(
+        AppTheme.lightTheme.appBarTheme.backgroundColor,
+        equals(AppTheme.lightTheme.scaffoldBackgroundColor),
+      );
+      expect(
+        AppTheme.lightTheme.appBarTheme.foregroundColor,
+        equals(AppTheme.lightAppBarForeground),
+      );
+      expect(
+        AppTheme.lightTheme.appBarTheme.iconTheme?.color,
+        equals(AppTheme.lightAppBarForeground),
+      );
+      expect(
+        AppTheme.lightTheme.appBarTheme.titleTextStyle?.color,
+        equals(AppTheme.lightAppBarForeground),
+      );
+      expect(AppTheme.darkTheme.scaffoldBackgroundColor, equals(AppTheme.darkBackground));
+      expect(AppTheme.darkTheme.appBarTheme.backgroundColor, equals(AppTheme.darkBackground));
+      expect(
+        AppTheme.backgroundColorForBrightness(Brightness.light),
+        equals(AppTheme.lightBackground),
+      );
+      expect(
+        AppTheme.backgroundColorForBrightness(Brightness.dark),
+        equals(AppTheme.darkBackground),
+      );
+      expect(AppTheme.backgroundHexForBrightness(Brightness.light), equals('#F8FAF8'));
+      expect(AppTheme.backgroundHexForBrightness(Brightness.dark), equals('#121212'));
+    });
+
+    test('resolveEffectiveBrightness resolves all ThemeMode combinations', () {
+      expect(resolveEffectiveBrightness(ThemeMode.light, Brightness.dark), equals(Brightness.light));
+      expect(resolveEffectiveBrightness(ThemeMode.light, Brightness.light), equals(Brightness.light));
+      expect(resolveEffectiveBrightness(ThemeMode.dark, Brightness.light), equals(Brightness.dark));
+      expect(resolveEffectiveBrightness(ThemeMode.dark, Brightness.dark), equals(Brightness.dark));
+      expect(resolveEffectiveBrightness(ThemeMode.system, Brightness.light), equals(Brightness.light));
+      expect(resolveEffectiveBrightness(ThemeMode.system, Brightness.dark), equals(Brightness.dark));
+    });
+
+    test('buildWebThemeVisualConfig maps themeMode and effectiveBrightness accurately', () {
+      expect(
+        buildWebThemeVisualConfig(
+          themeMode: ThemeMode.system,
+          effectiveBrightness: Brightness.light,
+        ),
+        equals(
+          const WebThemeVisualConfig(
+            backgroundHex: '#F8FAF8',
+            colorScheme: 'light',
+            appleStatusBarStyle: 'default',
+            dataTheme: null,
+          ),
+        ),
+      );
+
+      expect(
+        buildWebThemeVisualConfig(
+          themeMode: ThemeMode.system,
+          effectiveBrightness: Brightness.dark,
+        ),
+        equals(
+          const WebThemeVisualConfig(
+            backgroundHex: '#121212',
+            colorScheme: 'dark',
+            appleStatusBarStyle: 'black',
+            dataTheme: null,
+          ),
+        ),
+      );
+
+      expect(
+        buildWebThemeVisualConfig(
+          themeMode: ThemeMode.light,
+          effectiveBrightness: Brightness.light,
+        ),
+        equals(
+          const WebThemeVisualConfig(
+            backgroundHex: '#F8FAF8',
+            colorScheme: 'light',
+            appleStatusBarStyle: 'default',
+            dataTheme: 'light',
+          ),
+        ),
+      );
+
+      expect(
+        buildWebThemeVisualConfig(
+          themeMode: ThemeMode.dark,
+          effectiveBrightness: Brightness.dark,
+        ),
+        equals(
+          const WebThemeVisualConfig(
+            backgroundHex: '#121212',
+            colorScheme: 'dark',
+            appleStatusBarStyle: 'black',
+            dataTheme: 'dark',
+          ),
+        ),
+      );
+    });
+
+    test('web/index.html configures light/dark theme-color and color-scheme without brand green', () {
+      final file = File('web/index.html');
+      final indexHtml = file.existsSync()
+          ? file.readAsStringSync()
+          : File('app/web/index.html').readAsStringSync();
+
+      final themeColorMetaTags = RegExp(
+        r'<meta[^>]*name\s*=\s*["\x27]theme-color["\x27][^>]*>',
+        caseSensitive: false,
+      ).allMatches(indexHtml).map((m) => m.group(0)!).toList();
+
+      expect(themeColorMetaTags, isNotEmpty);
+      for (final tag in themeColorMetaTags) {
+        expect(
+          tag.toLowerCase().contains('#00731f'),
+          isFalse,
+          reason: 'theme-color meta tag must not use brand green (#00731F): $tag',
+        );
+      }
+
+      expect(
+        themeColorMetaTags.any(
+          (tag) =>
+              tag.toLowerCase().contains('content="#f8faf8"') &&
+              tag.toLowerCase().contains('(prefers-color-scheme: light)'),
+        ),
+        isTrue,
+        reason: 'web/index.html must include light mode theme-color #F8FAF8',
+      );
+      expect(
+        themeColorMetaTags.any(
+          (tag) =>
+              tag.toLowerCase().contains('content="#121212"') &&
+              tag.toLowerCase().contains('(prefers-color-scheme: dark)'),
+        ),
+        isTrue,
+        reason: 'web/index.html must include dark mode theme-color #121212',
+      );
+      expect(
+        RegExp(
+          r'<meta[^>]*name\s*=\s*["\x27]color-scheme["\x27][^>]*content\s*=\s*["\x27]light dark["\x27][^>]*>',
+          caseSensitive: false,
+        ).hasMatch(indexHtml),
+        isTrue,
+        reason: 'web/index.html must declare <meta name="color-scheme" content="light dark">',
+      );
     });
   });
 }

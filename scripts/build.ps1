@@ -34,6 +34,27 @@ Write-Host " Build Number: $buildNumber" -ForegroundColor Yellow
 Write-Host " Full Version: $versionName+$buildNumber" -ForegroundColor Yellow
 Write-Host "========================================" -ForegroundColor Cyan
 
+Write-Host "`n>>> Staging unreleased changelog fragments..." -ForegroundColor Cyan
+if (Get-Command node -ErrorAction SilentlyContinue) {
+    $isLiveBuild = $false
+    if ($ExtraArgs) {
+        foreach ($arg in $ExtraArgs) {
+            if ($arg -match "APP_ENV=live") {
+                $isLiveBuild = $true
+                break
+            }
+        }
+    }
+    if ($isLiveBuild) {
+        node "$PSScriptRoot\changelog.mjs" stage --clear
+    } else {
+        node "$PSScriptRoot\changelog.mjs" stage
+    }
+    if ($LASTEXITCODE -ne 0) { throw "Failed to stage unreleased changelog fragments" }
+} else {
+    Write-Host "    (node not found; skipping unreleased changelog staging)" -ForegroundColor DarkGray
+}
+
 Write-Host "`n>>> Building Flutter Client ($Target)..." -ForegroundColor Cyan
 $appDir = Join-Path $PSScriptRoot "..\app"
 Push-Location $appDir

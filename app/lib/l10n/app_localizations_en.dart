@@ -179,6 +179,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get changelogReleaseNotesFallback => 'Release Notes';
 
   @override
+  String get changelogUnreleased => 'Unreleased';
+
+  @override
+  String get changelogUnreleasedBadge => 'Pending';
+
+  @override
   String get changelogSearchHint => 'Search release notes...';
 
   @override
@@ -1703,7 +1709,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorCouldNotJoinShareSession =>
-      'Could not join share session. Check code or connection.';
+      'Could not join share session. Check the share code and your internet connection, or try updating to the latest version of RoboRef.';
 
   @override
   String get errorFailedToRemoveParticipant => 'Failed to remove participant';
@@ -1714,6 +1720,25 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get errorRemovedFromSharedSession =>
       'You were removed from this shared event session.';
+
+  @override
+  String get errorShareSessionExpired =>
+      'This online share session expired due to inactivity. Your local notes are still saved on this device.';
+
+  @override
+  String get errorShareSessionEnded =>
+      'This online share session has ended. Your local notes are still saved on this device.';
+
+  @override
+  String get workspaceShareSessionTimedOutTooltip =>
+      'Online share session timed out';
+
+  @override
+  String get eventShareSessionTimedOutTitle => 'Sharing Session Timed Out';
+
+  @override
+  String get eventShareSessionTimedOutMessage =>
+      'This online sharing session was inactive for over 30 days and has timed out. All data is still safely stored on referees\' devices. You can join or start a new share below.';
 
   @override
   String get filtersMinimiseTooltip => 'Minimise filters';

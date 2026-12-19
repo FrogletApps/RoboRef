@@ -234,6 +234,14 @@
   "@changelogReleaseNotesFallback": {
     "description": "Fallback release card title when markdown has no headings"
   },
+  "changelogUnreleased": "Unreleased",
+  "@changelogUnreleased": {
+    "description": "Release card title for pending local/unreleased changelog fragments"
+  },
+  "changelogUnreleasedBadge": "Pending",
+  "@changelogUnreleasedBadge": {
+    "description": "Badge label shown next to the Unreleased changelog section heading"
+  },
   "changelogSearchHint": "Search release notes...",
   "@changelogSearchHint": {
     "description": "Hint text for searching the changelog"
@@ -2454,9 +2462,9 @@
   "@errorFailedToCreateShare": {
     "description": "Fallback error message when creating a share fails"
   },
-  "errorCouldNotJoinShareSession": "Could not join share session. Check code or connection.",
+  "errorCouldNotJoinShareSession": "Could not join share session. Check the share code and your internet connection, or try updating to the latest version of RoboRef.",
   "@errorCouldNotJoinShareSession": {
-    "description": "Error message when joining a share session returns null/failure"
+    "description": "Error message when joining a share session fails, suggesting checking the code, internet connection, and updating RoboRef"
   },
   "errorFailedToRemoveParticipant": "Failed to remove participant",
   "@errorFailedToRemoveParticipant": {
@@ -2469,6 +2477,26 @@
   "errorRemovedFromSharedSession": "You were removed from this shared event session.",
   "@errorRemovedFromSharedSession": {
     "description": "Message shown to a participant who was kicked/removed by the admin"
+  },
+  "errorShareSessionExpired": "This online share session expired due to inactivity. Your local notes are still saved on this device.",
+  "@errorShareSessionExpired": {
+    "description": "Message shown when an active online share session expired on the server due to inactivity"
+  },
+  "errorShareSessionEnded": "This online share session has ended. Your local notes are still saved on this device.",
+  "@errorShareSessionEnded": {
+    "description": "Message shown when an active online share session is no longer found or has ended on the server"
+  },
+  "workspaceShareSessionTimedOutTooltip": "Online share session timed out",
+  "@workspaceShareSessionTimedOutTooltip": {
+    "description": "Tooltip for the workspace share icon when the event's online share session has timed out"
+  },
+  "eventShareSessionTimedOutTitle": "Sharing Session Timed Out",
+  "@eventShareSessionTimedOutTitle": {
+    "description": "Heading of the warning card shown in the event sharing sheet after a session times out"
+  },
+  "eventShareSessionTimedOutMessage": "This online sharing session was inactive for over 30 days and has timed out. All data is still safely stored on referees' devices. You can join or start a new share below.",
+  "@eventShareSessionTimedOutMessage": {
+    "description": "Warning message shown when an online share session timed out after 30 days of inactivity"
   },
   "filtersMinimiseTooltip": "Minimise filters",
   "@filtersMinimiseTooltip": {
