@@ -27,6 +27,7 @@ import '../../../core/l10n/l10n.dart';
 import '../../../core/utils/team_utils.dart';
 import '../../../core/utils/match_utils.dart';
 import '../../../core/utils/sku_utils.dart';
+import '../../../core/widgets/roboref_app_bar.dart';
 import '../../../core/widgets/sheet_drag_handle.dart';
 
 class IncidentLoggerScreen extends StatefulWidget {
@@ -69,8 +70,7 @@ class _IncidentLoggerScreenState extends State<IncidentLoggerScreen> {
 
         return Scaffold(
           appBar: widget.showAppBar
-              ? AppBar(
-                  automaticallyImplyLeading: false,
+              ? RoboRefAppBar(
                   title: Text(
                     context.l10n.workspaceTitleNotes,
                     maxLines: 1,

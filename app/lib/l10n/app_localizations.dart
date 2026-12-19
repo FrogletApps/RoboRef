@@ -3084,6 +3084,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'For Judges'**
   String get incidentsEditHistoryFieldForJudges;
+
+  /// Tooltip and semantic label for the RoboRef logo button in page headers that returns to the home screen
+  ///
+  /// In en, this message translates to:
+  /// **'RoboRef Home'**
+  String get headerRoboRefHomeTooltip;
 }
 
 class _AppLocalizationsDelegate

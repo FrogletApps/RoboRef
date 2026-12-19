@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/utils/sku_utils.dart';
+import '../../../core/widgets/roboref_app_bar.dart';
 import '../../../core/widgets/sheet_drag_handle.dart';
 import '../../event_selection/state/event_controller.dart';
 import '../../settings/state/sync_settings_controller.dart';
@@ -205,8 +206,7 @@ class _RulesScreenState extends ConsumerState<RulesScreen> {
 
     return Scaffold(
       appBar: widget.showAppBar
-          ? AppBar(
-              automaticallyImplyLeading: false,
+          ? RoboRefAppBar(
               title: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,

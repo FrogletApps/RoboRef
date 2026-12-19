@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/routing/app_router.dart';
+import '../../../core/widgets/roboref_app_bar.dart';
 import '../../event_data/screens/event_import_sheet.dart';
 import '../../event_selection/state/event_controller.dart';
 import '../../incidents/screens/incident_logger_screen.dart';
@@ -431,8 +432,7 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
     );
 
     return Scaffold(
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
+      appBar: RoboRefAppBar(
         title: _currentIndex == 3
             ? Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

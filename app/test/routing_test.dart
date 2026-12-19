@@ -172,11 +172,20 @@ void main() {
       expect(find.byTooltip('Back'), findsNothing);
     });
 
-    testWidgets('opens /events directly WITH Back button to Home', (tester) async {
-      await tester.pumpWidget(buildRoutedApp('/events'));
+    testWidgets('opens /events directly with clickable RoboRef logo and no Back button', (tester) async {
+      final delegate = AppRouterDelegate();
+      addTearDown(delegate.dispose);
+      await tester.pumpWidget(buildRoutedApp('/events', delegate: delegate));
       await tester.pumpAndSettle();
       expect(find.byType(EventSelectionScreen), findsOneWidget);
-      expect(find.byTooltip('Back'), findsOneWidget);
+      expect(find.byTooltip('Back'), findsNothing);
+      final logoButton = find.byKey(const ValueKey('roboref_header_logo_button'));
+      expect(logoButton, findsOneWidget);
+
+      await tester.tap(logoButton);
+      await tester.pumpAndSettle();
+      expect(find.byType(HomeScreen), findsOneWidget);
+      expect(delegate.currentConfiguration.canonicalPath, '/');
     });
 
     testWidgets('opens /rules directly without Back button', (tester) async {
@@ -379,6 +388,107 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(HomeScreen), findsOneWidget);
       expect(delegate.currentConfiguration.canonicalPath, '/');
+    });
+
+    testWidgets('HomeScreen uses standard AppBar with RoboRef.app, logo, and exclusive LOCAL badge', (tester) async {
+      final delegate = AppRouterDelegate();
+      addTearDown(delegate.dispose);
+      await tester.pumpWidget(buildRoutedApp('/', delegate: delegate));
+      await tester.pumpAndSettle();
+
+      final appBar = find.byType(AppBar);
+      expect(appBar, findsOneWidget);
+      expect(
+        find.descendant(
+          of: appBar,
+          matching: find.byKey(const ValueKey('roboref_header_logo_button')),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: appBar,
+          matching: find.byWidgetPredicate(
+            (w) => w is Text && w.textSpan != null && w.textSpan!.toPlainText() == 'RoboRef.app',
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: appBar, matching: find.text('LOCAL')),
+        findsOneWidget,
+      );
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is Container && w.constraints != null && w.constraints!.minHeight == 56,
+        ),
+        findsNothing,
+      );
+
+      final routeTypes = <String, Type>{
+        '/events': EventSelectionScreen,
+        '/settings': SettingsScreen,
+        '/share': ShareScreen,
+        '/changelog': ChangeLogScreen,
+        '/privacy': PrivacyPolicyScreen,
+        '/rules': RulesScreen,
+        '/event/RE-V5RC-26-0042/teams': EventWorkspaceScreen,
+      };
+
+      for (final entry in routeTypes.entries) {
+        final path = entry.key;
+        delegate.push(path);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 600));
+        final screenAppBar = find.descendant(
+          of: find.byType(entry.value),
+          matching: find.byType(AppBar),
+        );
+        expect(screenAppBar, findsOneWidget, reason: 'Expected AppBar on $path');
+        expect(
+          find.descendant(of: screenAppBar, matching: find.text('LOCAL')),
+          findsNothing,
+          reason: 'LOCAL badge should be exclusive to the HomeScreen header (checked $path)',
+        );
+        expect(
+          find.descendant(
+            of: screenAppBar,
+            matching: find.byKey(const ValueKey('roboref_header_logo_button')),
+          ),
+          findsOneWidget,
+          reason: 'RoboRef header logo should appear on $path',
+        );
+      }
+    });
+
+    testWidgets('tapping left RoboRef header logo returns home from all non-home pages', (tester) async {
+      final routes = <String, Type>{
+        '/events': EventSelectionScreen,
+        '/settings': SettingsScreen,
+        '/share': ShareScreen,
+        '/changelog': ChangeLogScreen,
+        '/privacy': PrivacyPolicyScreen,
+        '/rules': RulesScreen,
+        '/event/RE-V5RC-26-0042/teams': EventWorkspaceScreen,
+      };
+
+      for (final entry in routes.entries) {
+        final delegate = AppRouterDelegate();
+        addTearDown(delegate.dispose);
+        await tester.pumpWidget(buildRoutedApp(entry.key, delegate: delegate));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.byType(entry.value), findsOneWidget);
+
+        await tester.tap(find.byKey(const ValueKey('roboref_header_logo_button')));
+        await tester.pumpAndSettle();
+        expect(
+          find.byType(HomeScreen),
+          findsOneWidget,
+          reason: 'Tapping header logo on ${entry.key} should navigate to HomeScreen',
+        );
+        expect(delegate.currentConfiguration.canonicalPath, '/');
+      }
     });
   });
 }

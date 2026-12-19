@@ -1894,4 +1894,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get incidentsEditHistoryFieldForJudges => 'For Judges';
+
+  @override
+  String get headerRoboRefHomeTooltip => 'RoboRef Home';
 }

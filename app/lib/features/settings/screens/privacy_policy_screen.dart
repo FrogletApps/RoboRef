@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/widgets/roboref_app_bar.dart';
 
 /// Screen displaying the RoboRef Privacy Policy offline from local assets.
 class PrivacyPolicyScreen extends StatefulWidget {
@@ -68,8 +69,7 @@ class _PrivacyPolicyScreenState extends State<PrivacyPolicyScreen> {
     final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
+      appBar: RoboRefAppBar(
         title: Text(
           context.l10n.privacyTitle,
           maxLines: 1,

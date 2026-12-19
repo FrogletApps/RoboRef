@@ -5,6 +5,7 @@ import '../../../core/l10n/l10n.dart';
 import '../../../core/routing/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/sku_utils.dart';
+import '../../../core/widgets/roboref_app_bar.dart';
 import '../../event_selection/state/event_controller.dart';
 import '../../incidents/state/incident_controller.dart';
 import '../../settings/state/sync_settings_controller.dart';
@@ -85,21 +86,54 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final recentEventsAsync = ref.watch(recentEventsStreamProvider);
     final settings = ref.watch(syncSettingsProvider);
     final env = getAppEnvironment();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final envBadge = _buildEnvironmentBadge(context, env);
 
     return Scaffold(
+      appBar: RoboRefAppBar(
+        title: Text.rich(
+          TextSpan(
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              fontFamily: 'monospace',
+              letterSpacing: -0.5,
+              color: Colors.white,
+            ),
+            children: [
+              const TextSpan(text: 'RoboRef'),
+              TextSpan(
+                text: '.app',
+                style: TextStyle(
+                  color: isDark
+                      ? const Color(0xFFA1A1AA)
+                      : Colors.white.withValues(alpha: 0.84),
+                ),
+              ),
+            ],
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        actions: envBadge != null
+            ? [
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 16.0),
+                  child: Center(child: envBadge),
+                ),
+              ]
+            : null,
+      ),
       body: SafeArea(
+        top: false,
         child: RefreshIndicator(
           onRefresh: () async {
             ref.invalidate(recentEventsStreamProvider);
           },
           child: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
+            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 16.0),
             children: [
-              // 1. RoboRef Title / Brand Bar
-              _buildTitleBar(context, env),
-              const SizedBox(height: 14),
-
-              // 2. Quick Actions Grid (Share RoboRef | Settings)
+              // 1. Quick Actions Grid (Share RoboRef | Settings)
               _buildQuickActionsGrid(context),
               const SizedBox(height: 16),
 
@@ -339,111 +373,45 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
-  /// RoboRef Title Bar matching RoboRef-Deprecated styling
-  Widget _buildTitleBar(BuildContext context, AppEnvironment env) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return Container(
-      constraints: const BoxConstraints(minHeight: 56),
-      padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF18181B) : const Color(0xFFF4F4F5),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: isDark ? const Color(0xFF27272A) : const Color(0xFFE4E4E7),
+  /// Environment badge displayed exclusively in the Home page header.
+  Widget? _buildEnvironmentBadge(BuildContext context, AppEnvironment env) {
+    if (env == AppEnvironment.local) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: const Color(0xFFDC2626), // Red-600
+          borderRadius: BorderRadius.circular(4),
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.05),
-            blurRadius: 4,
-            offset: const Offset(0, 1),
+        child: Text(
+          context.l10n.envBadgeLocal,
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+            fontSize: 11,
+            fontFamily: 'monospace',
           ),
-        ],
-      ),
-      child: Row(
-        children: [
-          // Logo box
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(
-                color: isDark ? const Color(0xFF3F3F46) : const Color(0xFFD4D4D8),
-              ),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Image.asset(
-              'assets/icons/roboref-192x192.png',
-              fit: BoxFit.cover,
-              excludeFromSemantics: true,
-            ),
+        ),
+      );
+    }
+    if (env == AppEnvironment.test) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFACC15), // Yellow-400
+          borderRadius: BorderRadius.circular(4),
+        ),
+        child: Text(
+          context.l10n.envBadgeTest,
+          style: const TextStyle(
+            color: Colors.black,
+            fontWeight: FontWeight.bold,
+            fontSize: 11,
+            fontFamily: 'monospace',
           ),
-          const SizedBox(width: 10),
-
-          // Title
-          Expanded(
-            child: Text.rich(
-              TextSpan(
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  fontFamily: 'monospace',
-                  letterSpacing: -0.5,
-                  color: isDark ? const Color(0xFFF4F4F5) : const Color(0xFF18181B),
-                ),
-                children: [
-                  const TextSpan(text: 'RoboRef'),
-                  TextSpan(
-                    text: '.app',
-                    style: TextStyle(
-                      color: isDark ? const Color(0xFFA1A1AA) : const Color(0xFF71717A),
-                    ),
-                  ),
-                ],
-              ),
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-
-          // Environment Badge
-          if (env == AppEnvironment.local)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: const Color(0xFFDC2626), // Red-600
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Text(
-                context.l10n.envBadgeLocal,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 11,
-                  fontFamily: 'monospace',
-                ),
-              ),
-            )
-          else if (env == AppEnvironment.test)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFACC15), // Yellow-400
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Text(
-                context.l10n.envBadgeTest,
-                style: const TextStyle(
-                  color: Colors.black,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 11,
-                  fontFamily: 'monospace',
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
+        ),
+      );
+    }
+    return null;
   }
 
   /// 2-Column Quick Actions Grid: Share | Settings

@@ -7,6 +7,7 @@ import '../../../core/state/filter_visibility_controller.dart';
 import '../../../core/utils/event_regions.dart';
 import '../../../core/utils/sku_utils.dart';
 import '../../../core/widgets/collapsible_filter_controls.dart';
+import '../../../core/widgets/roboref_app_bar.dart';
 import '../models/event_model.dart';
 import '../services/event_cache_service.dart';
 import '../state/event_controller.dart';
@@ -502,7 +503,7 @@ class _EventSelectionScreenState extends ConsumerState<EventSelectionScreen> {
         : 0.0;
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: RoboRefAppBar(
         title: Text(
           context.l10n.eventSelectionTitle,
           maxLines: 1,

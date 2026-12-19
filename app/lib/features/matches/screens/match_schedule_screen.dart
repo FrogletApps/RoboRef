@@ -15,6 +15,7 @@ import '../../../core/l10n/l10n.dart';
 import '../../../core/utils/team_utils.dart';
 import '../../../core/utils/match_utils.dart';
 import '../../../core/utils/sku_utils.dart';
+import '../../../core/widgets/roboref_app_bar.dart';
 import '../../../core/widgets/sheet_drag_handle.dart';
 
 /// Builds a concise screen-reader summary for a match card.
@@ -189,8 +190,7 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
 
         return Scaffold(
           appBar: widget.showAppBar
-              ? AppBar(
-                  automaticallyImplyLeading: false,
+              ? RoboRefAppBar(
                   title: Text(
                     context.l10n.workspaceTitleMatchSchedule,
                     maxLines: 1,

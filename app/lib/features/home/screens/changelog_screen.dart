@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/widgets/roboref_app_bar.dart';
 
 /// Data model representing a release section in the changelog.
 class ChangeLogRelease {
@@ -127,8 +128,7 @@ class _ChangeLogScreenState extends State<ChangeLogScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
+      appBar: RoboRefAppBar(
         title: Text(
           context.l10n.changelogTitle,
           maxLines: 1,

@@ -2768,5 +2768,9 @@
   "incidentsEditHistoryFieldForJudges": "For Judges",
   "@incidentsEditHistoryFieldForJudges": {
     "description": "Field label for For Judges flag changes in Edit History"
+  },
+  "headerRoboRefHomeTooltip": "RoboRef Home",
+  "@headerRoboRefHomeTooltip": {
+    "description": "Tooltip and semantic label for the RoboRef logo button in page headers that returns to the home screen"
   }
 }

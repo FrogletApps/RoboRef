@@ -2,7 +2,7 @@
 
 ## 2026.12.19+391
 
-- **Page Headers**: Left-aligned page titles, removed event names from workspace headers, and removed top-left back icons outside Pick An Event.
+- **Page Headers**: Unified the home header with all other pages, removed top-left back icons, and added the clickable RoboRef logo on the left to return home.
 - **Navigation History**: Added web browser forward/back and mobile native back-gesture navigation across pages and event tabs.
 - **Current Event Banner**: Added a Current Event card with a Switch Event button at the top of the Manage tab.
 

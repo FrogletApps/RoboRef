@@ -9,6 +9,7 @@ import '../../../core/routing/app_router.dart';
 import '../../../core/theme/theme_controller.dart';
 import '../../../core/utils/debug_info_formatter.dart';
 import '../../../core/utils/sku_utils.dart';
+import '../../../core/widgets/roboref_app_bar.dart';
 import '../state/sync_settings_controller.dart';
 import '../../incidents/state/incident_controller.dart';
 import '../../incidents/state/referee_name_provider.dart';
@@ -223,8 +224,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
         return Scaffold(
           appBar: widget.showAppBar
-              ? AppBar(
-                  automaticallyImplyLeading: false,
+              ? RoboRefAppBar(
                   title: Text(
                     context.l10n.settingsTitle,
                     maxLines: 1,
