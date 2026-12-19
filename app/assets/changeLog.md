@@ -1,6 +1,6 @@
 # Change Log
 
-## 2026.12.19+391
+## 2026.12.19+418
 
 - **Default Common Rules**: Updated default Most Common Rule Violations for 2026–2027 V5 and IQ events, configurable per season and program.
 - **Page Headers**: Unified the home header with all other pages, removed top-left back icons, and added the clickable RoboRef logo on the left to return home.
