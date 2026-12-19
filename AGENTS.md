@@ -20,7 +20,7 @@ Welcome! This file (`AGENTS.md`) contains primary guidelines and context for AI 
 When assisting with code modifications or feature implementations, AI agents **MUST** follow these core guidelines:
 
 ### A. User-Facing Changes & Change Log
-- **Changelog Requirement**: Whenever making a change that affects the end user (UI modifications, new features, bug fixes impacting user interaction, UX improvements), you **MUST** add an entry to `app/assets/changeLog.md` under a heading with the current version/date and actual build number (e.g. `## 2026.8.31+80`). This should be as brief as possible.
+- **Changelog Requirement**: Whenever making a change that affects the end user (UI modifications, new features, bug fixes impacting user interaction, UX improvements), you **MUST** add a fragment file in `changelog.d/` named `YYYY.M.D-<4chars>.md` (current unpadded CalVer date matching the versioning system plus a hyphen and 4 random lowercase alphanumeric characters, e.g. `changelog.d/2026.12.19-a7k3.md`) — or create it with `npm run changelog:new -- "- **Topic**: Brief summary."` — containing `- **Topic**: Brief summary.` bullet line(s). **Never edit `app/assets/changeLog.md` directly** during feature or bugfix work. Do not include `## ` version headings in fragments. Validate with `npm run changelog:check`. Pending fragments are compiled into `app/assets/changeLog.md` via `npm run changelog:release` (or automatically on merge to `main`).
 
 ### B. Clean Slate & Zero Legacy Code Reuse
 - Do not reuse or copy code from the legacy referee.fyi implementation. All models, widgets, and sync protocols must be written clean from scratch.
@@ -64,6 +64,13 @@ flutter test                                     # Runs aggregated test/all_test
 flutter test test/suites/<name>_suite.dart       # Run a single test suite individually
 flutter test test/screen_reader_semantics_test.dart
 flutter analyze
+
+# Changelog Fragments (at repo root)
+npm run changelog:new      # Create a new YYYY.M.D-<4chars>.md fragment in changelog.d/
+npm run changelog:check    # Validate pending fragment filenames and contents in changelog.d/
+npm run changelog:preview  # Preview compiled release notes without modifying files
+npm run changelog:release  # Compile fragments into app/assets/changeLog.md and remove them
+npm run test:changelog     # Run changelog script unit tests
 
 # Web Worker (/privacy & Static Assets, at repo root)
 npm run test:worker     # Run lightweight /privacy worker tests
