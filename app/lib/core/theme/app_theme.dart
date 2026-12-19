@@ -18,6 +18,9 @@ class AppTheme {
   /// Light theme screen background color (#F8FAF8)
   static const Color lightBackground = Color(0xFFF8FAF8);
 
+  /// Light theme AppBar foreground color (Zinc-900)
+  static const Color lightAppBarForeground = Color(0xFF18181B);
+
   /// Dark theme screen background color (#121212)
   static const Color darkBackground = Color(0xFF121212);
 
@@ -48,9 +51,11 @@ class AppTheme {
     appBarTheme: const AppBarTheme(
       centerTitle: false,
       elevation: 0,
-      backgroundColor: brandGreen,
-      foregroundColor: Colors.white,
-      iconTheme: IconThemeData(color: Colors.white),
+      scrolledUnderElevation: 0,
+      surfaceTintColor: Colors.transparent,
+      backgroundColor: lightBackground,
+      foregroundColor: lightAppBarForeground,
+      iconTheme: IconThemeData(color: lightAppBarForeground),
       systemOverlayStyle: kIsWeb
           ? SystemUiOverlayStyle(
               statusBarColor: lightBackground,
@@ -59,7 +64,7 @@ class AppTheme {
             )
           : null,
       titleTextStyle: TextStyle(
-        color: Colors.white,
+        color: lightAppBarForeground,
         fontSize: 18,
         fontWeight: FontWeight.bold,
       ),

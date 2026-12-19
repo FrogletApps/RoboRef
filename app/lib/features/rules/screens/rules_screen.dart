@@ -219,7 +219,13 @@ class _RulesScreenState extends ConsumerState<RulesScreen> {
                   ),
                   Text(
                     ruleset.version,
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.normal, color: Colors.white70),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.normal,
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? Colors.white70
+                          : const Color(0xFF52525B),
+                    ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),

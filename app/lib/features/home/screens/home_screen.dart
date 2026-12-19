@@ -93,12 +93,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       appBar: RoboRefAppBar(
         title: Text.rich(
           TextSpan(
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
               fontFamily: 'monospace',
               letterSpacing: -0.5,
-              color: Colors.white,
+              color: isDark ? Colors.white : AppTheme.lightAppBarForeground,
             ),
             children: [
               const TextSpan(text: 'RoboRef'),
@@ -107,7 +107,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 style: TextStyle(
                   color: isDark
                       ? const Color(0xFFA1A1AA)
-                      : Colors.white.withValues(alpha: 0.84),
+                      : const Color(0xFF52525B),
                 ),
               ),
             ],

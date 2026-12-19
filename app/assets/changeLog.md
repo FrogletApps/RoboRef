@@ -6,7 +6,7 @@
 - **Navigation History**: Added web browser forward/back and mobile native back-gesture navigation across pages and event tabs.
 - **Current Event Banner**: Added a Current Event card with VEX Events Page and Switch Event buttons at the top of the Manage tab.
 - **Settings & Manage Layout**: Moved the Appearance section below Sync & Sharing and above About RoboRef.
-- **Web App Bar Colour**: Matched the web browser/PWA status and navigation bar colour to the screen background in both light and dark modes.
+- **Light Theme Header & Web Bar Colour**: Matched the light theme app header and web/PWA status and navigation bars to the screen background colour across light and dark modes.
 
 ## 2026.12.15+390
 

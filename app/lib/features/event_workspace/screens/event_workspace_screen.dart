@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/routing/app_router.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/roboref_app_bar.dart';
 import '../../event_data/screens/event_import_sheet.dart';
 import '../../event_selection/state/event_controller.dart';
@@ -239,10 +240,13 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
           list.add(
             IconButton(
               icon: isReloadingMatches
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 20,
                       height: 20,
-                      child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                      child: CircularProgressIndicator(
+                        color: Theme.of(context).appBarTheme.foregroundColor,
+                        strokeWidth: 2,
+                      ),
                     )
                   : const Icon(Icons.refresh),
               tooltip: context.l10n.workspaceRefreshMatchesTooltip,
@@ -295,10 +299,13 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
           list.add(
             IconButton(
               icon: isReloadingTeams
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 20,
                       height: 20,
-                      child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                      child: CircularProgressIndicator(
+                        color: Theme.of(context).appBarTheme.foregroundColor,
+                        strokeWidth: 2,
+                      ),
                     )
                   : const Icon(Icons.refresh),
               tooltip: context.l10n.workspaceRefreshTeamsTooltip,
@@ -351,10 +358,13 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
           list.add(
             IconButton(
               icon: settings.isSyncing
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 20,
                       height: 20,
-                      child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                      child: CircularProgressIndicator(
+                        color: Theme.of(context).appBarTheme.foregroundColor,
+                        strokeWidth: 2,
+                      ),
                     )
                   : const Icon(Icons.sync),
               tooltip: context.l10n.workspaceSyncNotesTooltip,
@@ -385,22 +395,26 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
       final role = (event?.shareRole != null ? ShareRole.fromString(event!.shareRole) : null) ?? shareState.role;
       final participantCount = shareState.participants.length;
 
+      final isDark = Theme.of(context).brightness == Brightness.dark;
+      final shareBadgeColor = isDark ? Colors.green : AppTheme.brandGreen;
       Widget shareIcon = Icon(
         isEventShared ? Icons.share : Icons.share_outlined,
-        color: isEventShared ? Colors.lightGreenAccent : null,
+        color: isEventShared
+            ? (isDark ? Colors.lightGreenAccent : AppTheme.brandGreen)
+            : null,
       );
 
       if (isEventShared) {
         if (participantCount > 0) {
           shareIcon = Badge.count(
             count: participantCount,
-            backgroundColor: Colors.green,
+            backgroundColor: shareBadgeColor,
             child: shareIcon,
           );
         } else {
           shareIcon = Badge(
             smallSize: 8,
-            backgroundColor: Colors.green,
+            backgroundColor: shareBadgeColor,
             child: shareIcon,
           );
         }
@@ -446,10 +460,12 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
                   ),
                   Text(
                     ruleset.version,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.normal,
-                      color: Colors.white70,
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? Colors.white70
+                          : const Color(0xFF52525B),
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,

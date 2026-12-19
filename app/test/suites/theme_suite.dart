@@ -225,6 +225,23 @@ void main() {
       expect(AppTheme.lightBackground, equals(const Color(0xFFF8FAF8)));
       expect(AppTheme.darkBackground, equals(const Color(0xFF121212)));
       expect(AppTheme.lightTheme.scaffoldBackgroundColor, equals(AppTheme.lightBackground));
+      expect(AppTheme.lightTheme.appBarTheme.backgroundColor, equals(AppTheme.lightBackground));
+      expect(
+        AppTheme.lightTheme.appBarTheme.backgroundColor,
+        equals(AppTheme.lightTheme.scaffoldBackgroundColor),
+      );
+      expect(
+        AppTheme.lightTheme.appBarTheme.foregroundColor,
+        equals(AppTheme.lightAppBarForeground),
+      );
+      expect(
+        AppTheme.lightTheme.appBarTheme.iconTheme?.color,
+        equals(AppTheme.lightAppBarForeground),
+      );
+      expect(
+        AppTheme.lightTheme.appBarTheme.titleTextStyle?.color,
+        equals(AppTheme.lightAppBarForeground),
+      );
       expect(AppTheme.darkTheme.scaffoldBackgroundColor, equals(AppTheme.darkBackground));
       expect(AppTheme.darkTheme.appBarTheme.backgroundColor, equals(AppTheme.darkBackground));
       expect(
