@@ -1724,6 +1724,17 @@ class AppLocalizationsEn extends AppLocalizations {
       'This online share session has ended. Your local notes are still saved on this device.';
 
   @override
+  String get workspaceShareSessionTimedOutTooltip =>
+      'Online share session timed out';
+
+  @override
+  String get eventShareSessionTimedOutTitle => 'Sharing Session Timed Out';
+
+  @override
+  String get eventShareSessionTimedOutMessage =>
+      'This online sharing session was inactive for over 30 days and has timed out. All data is still safely stored on referees\' devices. You can join or start a new share below.';
+
+  @override
   String get filtersMinimiseTooltip => 'Minimise filters';
 
   @override

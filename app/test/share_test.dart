@@ -2513,15 +2513,23 @@ void main() {
       mode = 'expired410';
       await container.read(shareControllerProvider.notifier).refreshShareStatus('RE-VRC-24-9999');
       expect(container.read(shareControllerProvider).isShared, isFalse);
-      expect(
-        container.read(shareControllerProvider).errorMessage,
-        contains('expired due to inactivity'),
-      );
+      expect(container.read(shareControllerProvider).isSessionTimedOut, isTrue);
+      expect(container.read(shareControllerProvider).errorMessage, isNull);
       expect((await db.getEventBySku('RE-VRC-24-9999'))?.isShared, isFalse);
       expect((await db.getEventBySku('RE-VRC-24-9999'))?.shareId, isNull);
       expect((await db.select(db.incidentNotes).get()).length, equals(1));
 
-      // Re-share and verify 404 ended:true also clears share state with ended message
+      // Reloading local share state (e.g. opening EventShareSheet) preserves the timeout flag
+      await container.read(shareControllerProvider.notifier).loadEventShareState('RE-VRC-24-9999');
+      expect(container.read(shareControllerProvider).isSessionTimedOut, isTrue);
+
+      // Dismissing clears the persisted flag
+      await container.read(shareControllerProvider.notifier).dismissSessionTimedOutNotice('RE-VRC-24-9999');
+      expect(container.read(shareControllerProvider).isSessionTimedOut, isFalse);
+      await container.read(shareControllerProvider.notifier).loadEventShareState('RE-VRC-24-9999');
+      expect(container.read(shareControllerProvider).isSessionTimedOut, isFalse);
+
+      // Re-share and verify 404 ended:true also sets isSessionTimedOut
       mode = 'offline';
       await db.updateEventShareState(
         'RE-VRC-24-9999',
@@ -2537,10 +2545,8 @@ void main() {
       mode = 'ended404';
       await container.read(shareControllerProvider.notifier).refreshShareStatus('RE-VRC-24-9999');
       expect(container.read(shareControllerProvider).isShared, isFalse);
-      expect(
-        container.read(shareControllerProvider).errorMessage,
-        contains('has ended'),
-      );
+      expect(container.read(shareControllerProvider).isSessionTimedOut, isTrue);
+      expect(container.read(shareControllerProvider).errorMessage, isNull);
       expect((await db.getEventBySku('RE-VRC-24-9999'))?.isShared, isFalse);
       expect((await db.select(db.incidentNotes).get()).length, equals(1));
     });

@@ -368,15 +368,46 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(container.read(shareControllerProvider).isShared, isFalse);
+      expect(container.read(shareControllerProvider).isSessionTimedOut, isTrue);
       final event = await db.getEventBySku('RE-V5RC-24-9999');
       expect(event?.isShared, isFalse);
       expect(event?.shareId, isNull);
       expect(
         find.text(
-          'This online share session expired due to inactivity. Your local notes are still saved on this device.',
+          'This online sharing session was inactive for over 30 days and has timed out. All data is still safely stored on referees\' devices. You can join or start a new share below.',
         ),
         findsOneWidget,
       );
+
+      // Share icon replaces count badge with red warning badge
+      expect(find.byKey(const ValueKey('workspace_share_expired_badge')), findsOneWidget);
+      expect(find.byTooltip('Online share session timed out'), findsOneWidget);
+      expect(find.text('1'), findsNothing);
+
+      // Tapping share icon opens sheet with timeout warning card and normal local-only join UI
+      await tester.tap(find.byTooltip('Online share session timed out'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('event_share_session_timed_out_card')), findsOneWidget);
+      expect(find.text('Sharing Session Timed Out'), findsOneWidget);
+      expect(find.text('Join an existing share'), findsOneWidget);
+      expect(find.text('Share Event Online'), findsOneWidget);
+      expect(find.text('Connected Referees'), findsNothing);
+
+      // Dismissing the timeout notice clears the card and restores normal share tooltip
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const ValueKey('event_share_session_timed_out_card')),
+          matching: find.byIcon(Icons.close),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('event_share_session_timed_out_card')), findsNothing);
+      expect(find.byKey(const ValueKey('workspace_share_expired_badge')), findsNothing);
+      expect(find.byTooltip('Share Event Online'), findsOneWidget);
+
+      // Close modal sheet
+      Navigator.of(tester.element(find.text('Join an existing share'))).pop();
+      await tester.pumpAndSettle();
 
       // Local note is preserved
       final localNotes = await db.select(db.incidentNotes).get();
@@ -459,11 +490,14 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(container.read(shareControllerProvider).isShared, isFalse);
+      expect(container.read(shareControllerProvider).isSessionTimedOut, isTrue);
       final event = await db.getEventBySku('RE-V5RC-24-9999');
       expect(event?.isShared, isFalse);
+      expect(find.byKey(const ValueKey('workspace_share_expired_badge')), findsOneWidget);
+      expect(find.byTooltip('Online share session timed out'), findsOneWidget);
       expect(
         find.text(
-          'This online share session has ended. Your local notes are still saved on this device.',
+          'This online sharing session was inactive for over 30 days and has timed out. All data is still safely stored on referees\' devices. You can join or start a new share below.',
         ),
         findsOneWidget,
       );

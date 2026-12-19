@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../settings/state/sync_settings_controller.dart';
 import '../../incidents/state/incident_controller.dart';
 import '../../../core/l10n/l10n.dart';
@@ -20,6 +21,7 @@ class EventShareState {
   final bool isConflict;
   final String? conflictMessage;
   final List<ActiveShareSummary> existingShares;
+  final bool isSessionTimedOut;
 
   const EventShareState({
     required this.sku,
@@ -34,6 +36,7 @@ class EventShareState {
     this.isConflict = false,
     this.conflictMessage,
     this.existingShares = const [],
+    this.isSessionTimedOut = false,
   });
 
   EventShareState copyWith({
@@ -49,6 +52,7 @@ class EventShareState {
     bool? isConflict,
     String? conflictMessage,
     List<ActiveShareSummary>? existingShares,
+    bool? isSessionTimedOut,
   }) {
     return EventShareState(
       sku: sku ?? this.sku,
@@ -63,6 +67,7 @@ class EventShareState {
       isConflict: isConflict ?? this.isConflict,
       conflictMessage: conflictMessage ?? this.conflictMessage,
       existingShares: existingShares ?? this.existingShares,
+      isSessionTimedOut: isSessionTimedOut ?? this.isSessionTimedOut,
     );
   }
 }
@@ -70,6 +75,45 @@ class EventShareState {
 class ShareController extends Notifier<EventShareState> {
   AppDatabase get _db => ref.read(databaseProvider);
   SyncSettingsState get _settings => ref.read(syncSettingsProvider);
+
+  SharedPreferences? get _prefs {
+    try {
+      return ref.read(sharedPreferencesProvider);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static String _sessionTimedOutPrefKey(String sku) =>
+      'share_session_expired_${sku.trim().toUpperCase()}';
+
+  bool _readSessionTimedOut(String sku) {
+    final cleanSku = sku.trim().toUpperCase();
+    if (cleanSku.isEmpty) return false;
+    return _prefs?.getBool(_sessionTimedOutPrefKey(cleanSku)) ?? false;
+  }
+
+  Future<void> _setSessionTimedOut(String sku, bool value) async {
+    final cleanSku = sku.trim().toUpperCase();
+    if (cleanSku.isEmpty) return;
+    final prefs = _prefs;
+    if (prefs == null) return;
+    final key = _sessionTimedOutPrefKey(cleanSku);
+    if (value) {
+      await prefs.setBool(key, true);
+    } else {
+      await prefs.remove(key);
+    }
+  }
+
+  /// Clear the persisted session-timed-out notice for an event SKU.
+  Future<void> dismissSessionTimedOutNotice(String sku) async {
+    await _setSessionTimedOut(sku, false);
+    if (!ref.mounted) return;
+    if (state.sku.trim().toUpperCase() == sku.trim().toUpperCase()) {
+      state = state.copyWith(isSessionTimedOut: false);
+    }
+  }
 
   ShareClient get _client => _clientForSku(state.sku);
 
@@ -307,6 +351,7 @@ class ShareController extends Notifier<EventShareState> {
           adminRefereeName: event.adminRefereeName,
           adminDeviceId: event.adminDeviceId,
           isLoading: false,
+          isSessionTimedOut: false,
         );
         // Refresh live status from server
         refreshShareStatus(sku);
@@ -315,6 +360,7 @@ class ShareController extends Notifier<EventShareState> {
           sku: sku,
           isShared: false,
           isLoading: false,
+          isSessionTimedOut: _readSessionTimedOut(sku),
         );
       }
     } catch (e) {
@@ -355,6 +401,7 @@ class ShareController extends Notifier<EventShareState> {
           adminDeviceId: session.adminDeviceId,
         );
         await _persistSessionRefereeNames(session);
+        await _setSessionTimedOut(sku, false);
         if (!ref.mounted) return result;
 
         state = EventShareState(
@@ -367,6 +414,7 @@ class ShareController extends Notifier<EventShareState> {
           participants: session.participants,
           isLoading: false,
           isConflict: false,
+          isSessionTimedOut: false,
         );
 
         // Trigger initial push to sync server
@@ -428,6 +476,7 @@ class ShareController extends Notifier<EventShareState> {
           adminDeviceId: session.adminDeviceId,
         );
         await _persistSessionRefereeNames(session);
+        await _setSessionTimedOut(sku, false);
         if (!ref.mounted) return false;
 
         state = EventShareState(
@@ -440,6 +489,7 @@ class ShareController extends Notifier<EventShareState> {
           participants: session.participants,
           isLoading: false,
           isConflict: false,
+          isSessionTimedOut: false,
         );
 
         // Sync notes from server
@@ -505,12 +555,14 @@ class ShareController extends Notifier<EventShareState> {
           adminRefereeName: null,
           adminDeviceId: null,
         );
+        await _setSessionTimedOut(sku, false);
         if (!ref.mounted) return result;
 
         state = EventShareState(
           sku: sku,
           isShared: false,
           isLoading: false,
+          isSessionTimedOut: false,
         );
       } else {
         state = state.copyWith(
@@ -672,15 +724,14 @@ class ShareController extends Notifier<EventShareState> {
           adminRefereeName: null,
           adminDeviceId: null,
         );
+        await _setSessionTimedOut(sku, true);
         if (!ref.mounted) return;
         if (state.sku.trim().toUpperCase() != sku.trim().toUpperCase()) return;
 
         state = EventShareState(
           sku: sku,
           isShared: false,
-          errorMessage: statusResult.isExpired
-              ? lookupL10n().errorShareSessionExpired
-              : lookupL10n().errorShareSessionEnded,
+          isSessionTimedOut: true,
         );
         return;
       }
@@ -721,10 +772,16 @@ class ShareController extends Notifier<EventShareState> {
             if (!ref.mounted) return;
           }
 
+          if (_readSessionTimedOut(sku)) {
+            await _setSessionTimedOut(sku, false);
+            if (!ref.mounted) return;
+          }
+
           state = state.copyWith(
             participants: session.participants,
             adminRefereeName: session.adminRefereeName,
             adminDeviceId: session.adminDeviceId,
+            isSessionTimedOut: false,
           );
 
           final localParticipant = session.participants

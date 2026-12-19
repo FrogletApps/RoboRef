@@ -2478,6 +2478,18 @@
   "@errorShareSessionEnded": {
     "description": "Message shown when an active online share session is no longer found or has ended on the server"
   },
+  "workspaceShareSessionTimedOutTooltip": "Online share session timed out",
+  "@workspaceShareSessionTimedOutTooltip": {
+    "description": "Tooltip for the workspace share icon when the event's online share session has timed out"
+  },
+  "eventShareSessionTimedOutTitle": "Sharing Session Timed Out",
+  "@eventShareSessionTimedOutTitle": {
+    "description": "Heading of the warning card shown in the event sharing sheet after a session times out"
+  },
+  "eventShareSessionTimedOutMessage": "This online sharing session was inactive for over 30 days and has timed out. All data is still safely stored on referees' devices. You can join or start a new share below.",
+  "@eventShareSessionTimedOutMessage": {
+    "description": "Warning message shown when an online share session timed out after 30 days of inactivity"
+  },
   "filtersMinimiseTooltip": "Minimise filters",
   "@filtersMinimiseTooltip": {
     "description": "Tooltip for button that minimises the search and filter controls"

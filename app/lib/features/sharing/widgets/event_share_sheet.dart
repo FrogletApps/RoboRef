@@ -270,6 +270,78 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
                         const SizedBox(height: 16),
                       ],
 
+                      // Timed-out session warning card above normal Local-Only view
+                      if (!shareState.isShared &&
+                          shareState.isSessionTimedOut &&
+                          !(shareState.isConflict && shareState.existingShares.isNotEmpty)) ...[
+                        Semantics(
+                          container: true,
+                          liveRegion: true,
+                          child: Container(
+                            key: const ValueKey('event_share_session_timed_out_card'),
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: Colors.red.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: Colors.red.withValues(alpha: 0.45),
+                              ),
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                ExcludeSemantics(
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(top: 2),
+                                    child: Icon(
+                                      Icons.error_outline,
+                                      color: isDark ? Colors.red.shade300 : Colors.red.shade800,
+                                      size: 22,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        context.l10n.eventShareSessionTimedOutTitle,
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 14,
+                                          color: isDark ? Colors.red.shade300 : Colors.red.shade800,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        context.l10n.eventShareSessionTimedOutMessage,
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          color: isDark ? Colors.red.shade200 : Colors.red.shade900,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                IconButton(
+                                  icon: Icon(
+                                    Icons.close,
+                                    size: 18,
+                                    color: isDark ? Colors.red.shade300 : Colors.red.shade800,
+                                  ),
+                                  tooltip: context.l10n.commonClose,
+                                  onPressed: () => ref
+                                      .read(shareControllerProvider.notifier)
+                                      .dismissSessionTimedOutNotice(widget.sku),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                      ],
+
                       // 1. If Local Only:
                       if (!shareState.isShared &&
                           !(shareState.isConflict && shareState.existingShares.isNotEmpty)) ...[
