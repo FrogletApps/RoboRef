@@ -430,6 +430,128 @@ void main() {
       expect(htmlRes.success, isFalse);
       expect(htmlRes.errorMessage, contains('502'));
     });
+
+    test('getShareStatusResult parses active expiresAt, ended/expired responses, and ignores transient errors', () async {
+      final expiresAtMs = 1790000000000;
+      final mockClient = MockClient((request) async {
+        final shareId = request.url.queryParameters['shareId'];
+        switch (shareId) {
+          case 'ACTIVE':
+            return http.Response(
+              jsonEncode({
+                'success': true,
+                'session': {
+                  'id': 'ACTIVE',
+                  'sku': 'RE-V5RC-26-1234',
+                  'adminDeviceId': 'dev-1',
+                  'adminRefereeName': 'Alice',
+                  'createdAt': 1000,
+                  'updatedAt': 2000,
+                  'expiresAt': expiresAtMs,
+                  'participants': [],
+                },
+              }),
+              200,
+            );
+          case 'ENDED404':
+            return http.Response(
+              jsonEncode({
+                'error': 'Share session not found or has ended',
+                'ended': true,
+              }),
+              404,
+            );
+          case 'EXP410':
+            return http.Response(
+              jsonEncode({
+                'error': 'Share session has expired',
+                'expired': true,
+              }),
+              410,
+            );
+          case 'EXP404':
+            return http.Response(
+              jsonEncode({
+                'error': 'Session expired',
+                'expired': true,
+              }),
+              404,
+            );
+          case 'EMPTY404':
+            return http.Response('{}', 404);
+          case 'HTML404':
+            return http.Response('<html><body>Not Found</body></html>', 404);
+          case 'ERR500':
+            return http.Response(jsonEncode({'error': 'INTERNAL_SERVER_ERROR'}), 500);
+          case 'THROW':
+            throw Exception('Network unreachable');
+          default:
+            return http.Response('{}', 500);
+        }
+      });
+
+      final client = ShareClient(baseUrl: 'https://test.roboref.app', httpClient: mockClient);
+
+      final active = await client.getShareStatusResult('ACTIVE');
+      expect(active.isActive, isTrue);
+      expect(active.isEnded, isFalse);
+      expect(active.isExpired, isFalse);
+      expect(active.session?.expiresAt, equals(expiresAtMs));
+
+      final ended404 = await client.getShareStatusResult('ENDED404');
+      expect(ended404.isActive, isFalse);
+      expect(ended404.isEnded, isTrue);
+      expect(ended404.isExpired, isFalse);
+
+      final exp410 = await client.getShareStatusResult('EXP410');
+      expect(exp410.isActive, isFalse);
+      expect(exp410.isEnded, isTrue);
+      expect(exp410.isExpired, isTrue);
+
+      final exp404 = await client.getShareStatusResult('EXP404');
+      expect(exp404.isActive, isFalse);
+      expect(exp404.isEnded, isTrue);
+      expect(exp404.isExpired, isTrue);
+
+      for (final id in ['EMPTY404', 'HTML404', 'ERR500', 'THROW']) {
+        final res = await client.getShareStatusResult(id);
+        expect(res.isActive, isFalse, reason: 'Failed for $id');
+        expect(res.isEnded, isFalse, reason: 'Failed for $id');
+        expect(res.isExpired, isFalse, reason: 'Failed for $id');
+        expect(res.session, isNull, reason: 'Failed for $id');
+      }
+    });
+
+    test('leaveShareSession treats 410 and ended 404 as clean deleted success', () async {
+      final mockClient = MockClient((request) async {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        if (body['shareId'] == 'EXP410') {
+          return http.Response(jsonEncode({'error': 'Session expired', 'expired': true}), 410);
+        }
+        if (body['shareId'] == 'ENDED404') {
+          return http.Response(
+            jsonEncode({'error': 'Share session not found or has ended', 'ended': true}),
+            404,
+          );
+        }
+        return http.Response('{}', 404);
+      });
+
+      final client = ShareClient(baseUrl: 'https://test.roboref.app', httpClient: mockClient);
+
+      final res410 = await client.leaveShareSession(shareId: 'EXP410', deviceId: 'dev-1');
+      expect(res410.success, isTrue);
+      expect(res410.deleted, isTrue);
+      expect(res410.remainingCount, equals(0));
+
+      final resEnded404 = await client.leaveShareSession(shareId: 'ENDED404', deviceId: 'dev-1');
+      expect(resEnded404.success, isTrue);
+      expect(resEnded404.deleted, isTrue);
+      expect(resEnded404.remainingCount, equals(0));
+
+      final resEmpty404 = await client.leaveShareSession(shareId: 'EMPTY404', deviceId: 'dev-1');
+      expect(resEmpty404.success, isFalse);
+    });
   });
 
   group('EventShareSheet Widget Tests', () {
@@ -2457,6 +2579,304 @@ void main() {
       } finally {
         semanticsHandle.dispose();
       }
+    });
+  });
+
+  group('ShareController Expiration & Pre-Disconnect Sync Tests', () {
+    late AppDatabase db;
+    late SharedPreferences prefs;
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({
+        'current_sku': 'RE-VRC-24-9999',
+        'referee_name': 'Test Head Ref',
+        'device_id': 'device-test-123',
+        'server_url': 'https://test.roboref.app',
+      });
+      prefs = await SharedPreferences.getInstance();
+      db = AppDatabase.forTesting(NativeDatabase.memory());
+
+      await db.upsertEvent(
+        EventsCompanion.insert(
+          sku: 'RE-VRC-24-9999',
+          name: '2024 VEX National Championship',
+          program: 'VRC',
+          season: '2024-2025',
+          startDate: '2024-11-10',
+          endDate: '2024-11-12',
+          isShared: const Value(true),
+          shareId: const Value('EXP123'),
+          shareRole: const Value('admin'),
+          adminRefereeName: const Value('Test Head Ref'),
+          adminDeviceId: const Value('device-test-123'),
+          updatedAt: DateTime.now().millisecondsSinceEpoch,
+        ),
+      );
+
+      await db.into(db.incidentNotes).insert(
+        IncidentNotesCompanion(
+          id: const Value('dirty-note-1'),
+          sku: const Value('RE-VRC-24-9999'),
+          teamNumber: const Value('1111A'),
+          ruleCodesJson: Value(jsonEncode(['G1'])),
+          severity: const Value('minor'),
+          notes: const Value('Local dirty note'),
+          refereeName: const Value('Test Head Ref'),
+          deviceId: const Value('device-test-123'),
+          createdAt: const Value(1000),
+          updatedAt: const Value(1000),
+          isDeleted: const Value(false),
+          version: const Value(0),
+          isSynced: const Value(false),
+        ),
+      );
+    });
+
+    tearDown(() async {
+      await db.close();
+    });
+
+    test('refreshShareStatus clears share state on expired/ended while preserving notes and ignores transient errors', () async {
+      var mode = 'offline';
+      final mockClient = MockClient((request) async {
+        if (request.url.path == '/api/share/status') {
+          switch (mode) {
+            case 'offline':
+              throw Exception('Offline');
+            case 'err500':
+              return http.Response(jsonEncode({'error': 'SERVER_ERROR'}), 500);
+            case 'empty404':
+              return http.Response('{}', 404);
+            case 'ended404':
+              return http.Response(
+                jsonEncode({'error': 'Share session not found or has ended', 'ended': true}),
+                404,
+              );
+            case 'expired410':
+              return http.Response(
+                jsonEncode({'error': 'Share session has expired', 'expired': true}),
+                410,
+              );
+          }
+        }
+        return http.Response('{}', 200);
+      });
+
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(db),
+          syncSettingsHttpClientProvider.overrideWithValue(mockClient),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await container.read(shareControllerProvider.notifier).loadEventShareState('RE-VRC-24-9999');
+      await Future<void>.delayed(Duration.zero);
+
+      for (final transientMode in ['offline', 'err500', 'empty404']) {
+        mode = transientMode;
+        await container.read(shareControllerProvider.notifier).refreshShareStatus('RE-VRC-24-9999');
+        expect(container.read(shareControllerProvider).isShared, isTrue, reason: 'mode=$transientMode');
+        expect((await db.getEventBySku('RE-VRC-24-9999'))?.isShared, isTrue, reason: 'mode=$transientMode');
+      }
+
+      mode = 'expired410';
+      await container.read(shareControllerProvider.notifier).refreshShareStatus('RE-VRC-24-9999');
+      expect(container.read(shareControllerProvider).isShared, isFalse);
+      expect(container.read(shareControllerProvider).isSessionTimedOut, isTrue);
+      expect(container.read(shareControllerProvider).errorMessage, isNull);
+      expect((await db.getEventBySku('RE-VRC-24-9999'))?.isShared, isFalse);
+      expect((await db.getEventBySku('RE-VRC-24-9999'))?.shareId, isNull);
+      expect((await db.select(db.incidentNotes).get()).length, equals(1));
+
+      // Reloading local share state (e.g. opening EventShareSheet) preserves the timeout flag
+      await container.read(shareControllerProvider.notifier).loadEventShareState('RE-VRC-24-9999');
+      expect(container.read(shareControllerProvider).isSessionTimedOut, isTrue);
+
+      // Dismissing clears the persisted flag
+      await container.read(shareControllerProvider.notifier).dismissSessionTimedOutNotice('RE-VRC-24-9999');
+      expect(container.read(shareControllerProvider).isSessionTimedOut, isFalse);
+      await container.read(shareControllerProvider.notifier).loadEventShareState('RE-VRC-24-9999');
+      expect(container.read(shareControllerProvider).isSessionTimedOut, isFalse);
+
+      // Re-share and verify 404 ended:true also sets isSessionTimedOut
+      mode = 'offline';
+      await db.updateEventShareState(
+        'RE-VRC-24-9999',
+        isShared: true,
+        shareId: 'END456',
+        shareRole: 'member',
+        adminRefereeName: 'Alice',
+        adminDeviceId: 'admin-1',
+      );
+      await container.read(shareControllerProvider.notifier).loadEventShareState('RE-VRC-24-9999');
+      await Future<void>.delayed(Duration.zero);
+
+      mode = 'ended404';
+      await container.read(shareControllerProvider.notifier).refreshShareStatus('RE-VRC-24-9999');
+      expect(container.read(shareControllerProvider).isShared, isFalse);
+      expect(container.read(shareControllerProvider).isSessionTimedOut, isTrue);
+      expect(container.read(shareControllerProvider).errorMessage, isNull);
+      expect((await db.getEventBySku('RE-VRC-24-9999'))?.isShared, isFalse);
+      expect((await db.select(db.incidentNotes).get()).length, equals(1));
+    });
+
+    test('leaveShare forces push and pull sync before calling leave', () async {
+      final callOrder = <String>[];
+      final mockClient = MockClient((request) async {
+        callOrder.add('${request.method} ${request.url.path}');
+        if (request.url.path == '/api/share/status') {
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'session': {
+                'id': 'EXP123',
+                'sku': 'RE-VRC-24-9999',
+                'adminDeviceId': 'device-test-123',
+                'adminRefereeName': 'Test Head Ref',
+                'createdAt': 1000,
+                'updatedAt': 1000,
+                'participants': [
+                  {
+                    'deviceId': 'device-test-123',
+                    'refereeName': 'Test Head Ref',
+                    'role': 'admin',
+                    'joinedAt': 1000,
+                  }
+                ],
+              },
+            }),
+            200,
+          );
+        }
+        if (request.url.path == '/api/sync/push') {
+          return http.Response(
+            jsonEncode({'success': true, 'latestVersion': 2, 'appliedCount': 1}),
+            200,
+          );
+        }
+        if (request.url.path == '/api/sync/pull') {
+          return http.Response(
+            jsonEncode({
+              'sku': 'RE-VRC-24-9999',
+              'latestVersion': 3,
+              'changes': [
+                {
+                  'id': 'remote-note-1',
+                  'sku': 'RE-VRC-24-9999',
+                  'teamNumber': '2222B',
+                  'ruleCodes': ['G2'],
+                  'severity': 'general',
+                  'notes': 'Pulled before disconnect',
+                  'refereeName': 'Peer Ref',
+                  'deviceId': 'peer-device-1',
+                  'createdAt': 2000,
+                  'updatedAt': 2000,
+                  'isDeleted': false,
+                  'version': 3,
+                }
+              ],
+            }),
+            200,
+          );
+        }
+        if (request.url.path == '/api/share/leave') {
+          return http.Response(
+            jsonEncode({'success': true, 'deleted': true, 'remainingCount': 0}),
+            200,
+          );
+        }
+        return http.Response('{}', 200);
+      });
+
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(db),
+          syncSettingsHttpClientProvider.overrideWithValue(mockClient),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await container.read(shareControllerProvider.notifier).loadEventShareState('RE-VRC-24-9999');
+      await Future<void>.delayed(Duration.zero);
+      callOrder.clear();
+
+      final result = await container.read(shareControllerProvider.notifier).leaveShare('RE-VRC-24-9999');
+      expect(result.success, isTrue);
+
+      final pushIndex = callOrder.indexOf('POST /api/sync/push');
+      final pullIndex = callOrder.indexOf('GET /api/sync/pull');
+      final leaveIndex = callOrder.indexOf('POST /api/share/leave');
+      expect(pushIndex, isNot(-1));
+      expect(pullIndex, isNot(-1));
+      expect(leaveIndex, isNot(-1));
+      expect(pushIndex, lessThan(leaveIndex));
+      expect(pullIndex, lessThan(leaveIndex));
+
+      final notes = await db.select(db.incidentNotes).get();
+      expect(notes.any((n) => n.id == 'dirty-note-1' && n.isSynced), isTrue);
+      expect(notes.any((n) => n.id == 'remote-note-1'), isTrue);
+    });
+
+    test('leaveShare still disconnects cleanly if pre-disconnect sync fails', () async {
+      var leaveCalled = false;
+      final mockClient = MockClient((request) async {
+        if (request.url.path == '/api/share/status') {
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'session': {
+                'id': 'EXP123',
+                'sku': 'RE-VRC-24-9999',
+                'adminDeviceId': 'device-test-123',
+                'adminRefereeName': 'Test Head Ref',
+                'createdAt': 1000,
+                'updatedAt': 1000,
+                'participants': [
+                  {
+                    'deviceId': 'device-test-123',
+                    'refereeName': 'Test Head Ref',
+                    'role': 'admin',
+                    'joinedAt': 1000,
+                  }
+                ],
+              },
+            }),
+            200,
+          );
+        }
+        if (request.url.path.startsWith('/api/sync/')) {
+          throw Exception('Sync unavailable');
+        }
+        if (request.url.path == '/api/share/leave') {
+          leaveCalled = true;
+          return http.Response(
+            jsonEncode({'success': true, 'deleted': true, 'remainingCount': 0}),
+            200,
+          );
+        }
+        return http.Response('{}', 200);
+      });
+
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(db),
+          syncSettingsHttpClientProvider.overrideWithValue(mockClient),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await container.read(shareControllerProvider.notifier).loadEventShareState('RE-VRC-24-9999');
+      await Future<void>.delayed(Duration.zero);
+
+      final result = await container.read(shareControllerProvider.notifier).leaveShare('RE-VRC-24-9999');
+      expect(result.success, isTrue);
+      expect(leaveCalled, isTrue);
+      expect(container.read(shareControllerProvider).isShared, isFalse);
+      expect((await db.select(db.incidentNotes).get()).length, equals(1));
     });
   });
 }

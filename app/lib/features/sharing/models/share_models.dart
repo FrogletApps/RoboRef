@@ -55,6 +55,7 @@ class ShareSessionModel {
   final String adminRefereeName;
   final int createdAt;
   final int updatedAt;
+  final int? expiresAt;
   final List<ShareParticipantModel> participants;
 
   ShareSessionModel({
@@ -64,6 +65,7 @@ class ShareSessionModel {
     required this.adminRefereeName,
     required this.createdAt,
     required this.updatedAt,
+    this.expiresAt,
     required this.participants,
   });
 
@@ -83,6 +85,7 @@ class ShareSessionModel {
       adminRefereeName: json['adminRefereeName']?.toString() ?? 'Head Referee',
       createdAt: (json['createdAt'] is num) ? (json['createdAt'] as num).toInt() : 0,
       updatedAt: (json['updatedAt'] is num) ? (json['updatedAt'] as num).toInt() : 0,
+      expiresAt: (json['expiresAt'] is num) ? (json['expiresAt'] as num).toInt() : null,
       participants: participantsList,
     );
   }
