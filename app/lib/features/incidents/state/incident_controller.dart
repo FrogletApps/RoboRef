@@ -285,7 +285,8 @@ class IncidentController extends Notifier<AsyncValue<void>> {
     final client = SyncClient(
       baseUrl: settings.serverUrl,
       deviceId: settings.deviceId,
-      httpClient: ref.read(syncClientHttpClientProvider),
+      httpClient: ref.read(syncClientHttpClientProvider) ??
+          ref.read(syncSettingsHttpClientProvider),
     );
 
     final result = await client.downloadPhoto(
@@ -359,7 +360,8 @@ class IncidentController extends Notifier<AsyncValue<void>> {
     final client = SyncClient(
       baseUrl: settings.serverUrl,
       deviceId: settings.deviceId,
-      httpClient: ref.read(syncClientHttpClientProvider),
+      httpClient: ref.read(syncClientHttpClientProvider) ??
+          ref.read(syncSettingsHttpClientProvider),
     );
 
     try {
