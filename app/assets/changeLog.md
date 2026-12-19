@@ -2,6 +2,7 @@
 
 ## 2026.12.19+391
 
+- **Default Common Rules**: Updated default Most Common Rule Violations for 2026–2027 V5 and IQ events, configurable per season and program.
 - **Page Headers**: Unified the home header with all other pages, removed top-left back icons, and added the clickable RoboRef logo on the left to return home.
 - **Navigation History**: Added web browser forward/back and mobile native back-gesture navigation across pages and event tabs.
 - **Current Event Banner**: Added a Current Event card with VEX Events Page and Switch Event buttons at the top of the Manage tab.
