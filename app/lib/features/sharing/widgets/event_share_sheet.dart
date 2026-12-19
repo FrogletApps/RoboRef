@@ -232,6 +232,7 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
                           container: true,
                           liveRegion: true,
                           child: Container(
+                            key: const ValueKey('event_share_error_banner'),
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
                               color: Colors.red.withValues(alpha: 0.1),
@@ -239,12 +240,16 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
                               border: Border.all(color: Colors.red.withValues(alpha: 0.4)),
                             ),
                             child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 ExcludeSemantics(
-                                  child: Icon(
-                                    Icons.error_outline,
-                                    color: isDark ? Colors.red.shade300 : Colors.red.shade800,
-                                    size: 20,
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(top: 1),
+                                    child: Icon(
+                                      Icons.error_outline,
+                                      color: isDark ? Colors.red.shade300 : Colors.red.shade800,
+                                      size: 20,
+                                    ),
                                   ),
                                 ),
                                 const SizedBox(width: 8),

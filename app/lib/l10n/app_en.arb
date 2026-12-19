@@ -2454,9 +2454,9 @@
   "@errorFailedToCreateShare": {
     "description": "Fallback error message when creating a share fails"
   },
-  "errorCouldNotJoinShareSession": "Could not join share session. Check code or connection.",
+  "errorCouldNotJoinShareSession": "Could not join share session. Check the share code and your internet connection, or try updating to the latest version of RoboRef.",
   "@errorCouldNotJoinShareSession": {
-    "description": "Error message when joining a share session returns null/failure"
+    "description": "Error message when joining a share session fails, suggesting checking the code, internet connection, and updating RoboRef"
   },
   "errorFailedToRemoveParticipant": "Failed to remove participant",
   "@errorFailedToRemoveParticipant": {

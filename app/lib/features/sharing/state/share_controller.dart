@@ -506,7 +506,7 @@ class ShareController extends Notifier<EventShareState> {
       if (ref.mounted) {
         state = state.copyWith(
           isLoading: false,
-          errorMessage: e.toString(),
+          errorMessage: lookupL10n().errorCouldNotJoinShareSession,
         );
       }
       return false;

@@ -79,6 +79,10 @@ void main() {
         l10n.eventShareConflictEnterCodePromptMultiple,
         'Enter the share code from one of the hosts to join:',
       );
+      expect(
+        l10n.errorCouldNotJoinShareSession,
+        'Could not join share session. Check the share code and your internet connection, or try updating to the latest version of RoboRef.',
+      );
     });
 
     testWidgets('context.l10n resolves in bare MaterialApp (fallback) and with delegates', (tester) async {

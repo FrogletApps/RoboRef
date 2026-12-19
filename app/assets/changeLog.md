@@ -6,6 +6,7 @@
 - **Navigation History**: Added web browser forward/back and mobile native back-gesture navigation across pages and event tabs.
 - **Current Event Banner**: Added a Current Event card with VEX Events Page and Switch Event buttons at the top of the Manage tab.
 - **Settings & Manage Layout**: Moved the Appearance section below Sync & Sharing and above About RoboRef.
+- **Share Join Error Guidance**: Added suggestions to check your internet connection and update to the latest version of RoboRef when joining a share fails.
 - **Expired Share Sessions & Background Sync**: Automatically disconnect online share sessions that time out after 30 days of inactivity while keeping all local notes, show a red warning indicator and timeout message on the share menu, force a final sync before leaving or closing a share, and pause sync polling when the app is hidden or paused.
 
 ## 2026.12.15+390
