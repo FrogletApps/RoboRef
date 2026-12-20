@@ -1,5 +1,9 @@
 # Change Log
 
+## 2026.12.20+421
+
+- **Web App Theme Fix**: Set default to dark mode for platforms that don't support colour switching to prevent flashing
+
 ## 2026.12.19+418
 
 - **Default Common Rules**: Updated default Most Common Rule Violations for 2026–2027 V5 and IQ events, configurable per season and program.
