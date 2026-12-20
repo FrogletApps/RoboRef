@@ -8,16 +8,23 @@ import { fileURLToPath } from 'node:url';
 
 import {
   FRAGMENT_FILENAME_REGEX,
+  UNRELEASED_HEADING,
   checkFragments,
   createFragment,
   formatDatePrefix,
   generateFragmentFilename,
   insertReleaseIntoChangelog,
+  isIosTarget,
+  isUnreleasedHeading,
   listFragments,
+  parseBuildEnvironment,
   parseStageArgs,
   releaseChangelog,
   shouldStageForBuild,
+  shouldStampUnreleasedForBuild,
   stageUnreleasedChangelog,
+  stampUnreleasedChangelog,
+  stampUnreleasedInChangelog,
   validateFragmentContent,
   validateFragmentFilename,
 } from './changelog.mjs';
@@ -260,6 +267,165 @@ describe('insertReleaseIntoChangelog', () => {
       ].join('\n')
     );
   });
+
+  it('appends to an existing Unreleased heading case-insensitively and normalizes casing', () => {
+    const existing = [
+      '# Change Log',
+      '',
+      '## unreleased',
+      '',
+      '- **First**: Already queued.',
+      '',
+      '## 2026.12.15+390',
+      '',
+      '- **Old**: Previous item.',
+      '',
+    ].join('\n');
+
+    const updated = insertReleaseIntoChangelog(existing, UNRELEASED_HEADING, [
+      '- **Second**: Newly added.',
+    ]);
+
+    assert.equal(
+      updated,
+      [
+        '# Change Log',
+        '',
+        '## Unreleased',
+        '',
+        '- **First**: Already queued.',
+        '- **Second**: Newly added.',
+        '',
+        '## 2026.12.15+390',
+        '',
+        '- **Old**: Previous item.',
+        '',
+      ].join('\n')
+    );
+  });
+});
+
+describe('stampUnreleasedInChangelog and stampUnreleasedChangelog', () => {
+  it('replaces top ## Unreleased heading while preserving CRLF line endings', () => {
+    const existing = [
+      '# Change Log',
+      '',
+      '## Unreleased',
+      '',
+      '- **New**: Pending entry.',
+      '',
+      '## 2026.12.15+390',
+      '',
+      '- **Old**: Previous entry.',
+      '',
+    ].join('\r\n');
+
+    const stamped = stampUnreleasedInChangelog(existing, '2026.12.20+450');
+    assert.equal(stamped.changed, true);
+    assert.equal(
+      stamped.content,
+      [
+        '# Change Log',
+        '',
+        '## 2026.12.20+450',
+        '',
+        '- **New**: Pending entry.',
+        '',
+        '## 2026.12.15+390',
+        '',
+        '- **Old**: Previous entry.',
+        '',
+      ].join('\r\n')
+    );
+  });
+
+  it('replaces top ## Unreleased heading while preserving LF line endings', () => {
+    const existing = '# Change Log\n\n## unreleased\n\n- **New**: Entry.\n\n## 2026.12.15+390\n\n- **Old**: Entry.\n';
+    const stamped = stampUnreleasedInChangelog(existing, '2026.12.20+450');
+    assert.equal(stamped.changed, true);
+    assert.equal(
+      stamped.content,
+      '# Change Log\n\n## 2026.12.20+450\n\n- **New**: Entry.\n\n## 2026.12.15+390\n\n- **Old**: Entry.\n'
+    );
+  });
+
+  it('is a no-op when top heading is not Unreleased', () => {
+    const existing = '# Change Log\n\n## 2026.12.20+448\n\n- **Shipped**: Entry.\n';
+    const stamped = stampUnreleasedInChangelog(existing, '2026.12.20+450');
+    assert.equal(stamped.changed, false);
+    assert.equal(stamped.content, existing);
+  });
+
+  it('merges Unreleased bullets into following section when version already matches', () => {
+    const existing = [
+      '# Change Log',
+      '',
+      '## Unreleased',
+      '',
+      '- **New**: Added after earlier build.',
+      '',
+      '## 2026.12.20+450',
+      '',
+      '- **Earlier**: Already stamped.',
+      '',
+      '## 2026.12.15+390',
+      '',
+      '- **Old**: Previous release.',
+      '',
+    ].join('\n');
+
+    const stamped = stampUnreleasedInChangelog(existing, '2026.12.20+450');
+    assert.equal(stamped.changed, true);
+    assert.equal(
+      stamped.content,
+      [
+        '# Change Log',
+        '',
+        '## 2026.12.20+450',
+        '',
+        '- **New**: Added after earlier build.',
+        '- **Earlier**: Already stamped.',
+        '',
+        '## 2026.12.15+390',
+        '',
+        '- **Old**: Previous release.',
+        '',
+      ].join('\n')
+    );
+  });
+
+  it('stampUnreleasedChangelog respects dryRun and updates file when dryRun is false', () => {
+    const root = makeTempDir();
+    const changelogPath = path.join(root, 'changeLog.md');
+    const original = '# Change Log\n\n## Unreleased\n\n- **Pending**: Item.\n';
+    fs.writeFileSync(changelogPath, original);
+
+    const dry = stampUnreleasedChangelog({
+      changelogPath,
+      version: '2026.12.20+450',
+      dryRun: true,
+    });
+    assert.equal(dry.changed, true);
+    assert.equal(dry.version, '2026.12.20+450');
+    assert.equal(fs.readFileSync(changelogPath, 'utf8'), original);
+
+    const live = stampUnreleasedChangelog({
+      changelogPath,
+      version: '2026.12.20+450',
+    });
+    assert.equal(live.changed, true);
+    assert.equal(
+      fs.readFileSync(changelogPath, 'utf8'),
+      '# Change Log\n\n## 2026.12.20+450\n\n- **Pending**: Item.\n'
+    );
+
+    const second = stampUnreleasedChangelog({
+      changelogPath,
+      version: '2026.12.20+451',
+    });
+    assert.equal(second.changed, false);
+    assert.equal(second.version, null);
+  });
 });
 
 describe('releaseChangelog and checkFragments', () => {
@@ -352,6 +518,79 @@ describe('releaseChangelog and checkFragments', () => {
     assert.equal(result.fragmentCount, 0);
     assert.equal(result.version, null);
     assert.equal(fs.existsSync(changelogPath), false);
+  });
+
+  it('defaults to ## Unreleased and appends to existing Unreleased section', () => {
+    const root = makeTempDir();
+    const fragmentsDir = path.join(root, 'changelog.d');
+    const changelogPath = path.join(root, 'changeLog.md');
+    fs.mkdirSync(fragmentsDir);
+
+    fs.writeFileSync(changelogPath, '# Change Log\n\n## 2026.12.15+390\n\n- **Old**: Entry.\n');
+    fs.writeFileSync(path.join(fragmentsDir, '2026.12.19-a1b2.md'), '- **One**: First unreleased.\n');
+
+    const first = releaseChangelog({ fragmentsDir, changelogPath });
+    assert.equal(first.changed, true);
+    assert.equal(first.version, 'Unreleased');
+    assert.equal(
+      fs.readFileSync(changelogPath, 'utf8'),
+      '# Change Log\n\n## Unreleased\n\n- **One**: First unreleased.\n\n## 2026.12.15+390\n\n- **Old**: Entry.\n'
+    );
+
+    fs.writeFileSync(path.join(fragmentsDir, '2026.12.20-c3d4.md'), '- **Two**: Second unreleased.\n');
+    const second = releaseChangelog({ fragmentsDir, changelogPath });
+    assert.equal(second.changed, true);
+    assert.equal(second.version, 'Unreleased');
+    assert.equal(
+      fs.readFileSync(changelogPath, 'utf8'),
+      '# Change Log\n\n## Unreleased\n\n- **One**: First unreleased.\n- **Two**: Second unreleased.\n\n## 2026.12.15+390\n\n- **Old**: Entry.\n'
+    );
+  });
+
+  it('promotes existing ## Unreleased section when explicit version is passed with or without fragments', () => {
+    const root = makeTempDir();
+    const fragmentsDir = path.join(root, 'changelog.d');
+    const changelogPath = path.join(root, 'changeLog.md');
+    fs.mkdirSync(fragmentsDir);
+
+    fs.writeFileSync(
+      changelogPath,
+      '# Change Log\n\n## Unreleased\n\n- **Queued**: From earlier merge.\n\n## 2026.12.15+390\n\n- **Old**: Entry.\n'
+    );
+
+    // Without fragments: stamps existing Unreleased heading
+    const stampOnly = releaseChangelog({
+      fragmentsDir,
+      changelogPath,
+      version: '2026.12.20+450',
+    });
+    assert.equal(stampOnly.changed, true);
+    assert.equal(stampOnly.fragmentCount, 0);
+    assert.equal(stampOnly.stampedUnreleased, true);
+    assert.equal(
+      fs.readFileSync(changelogPath, 'utf8'),
+      '# Change Log\n\n## 2026.12.20+450\n\n- **Queued**: From earlier merge.\n\n## 2026.12.15+390\n\n- **Old**: Entry.\n'
+    );
+
+    // Reset to Unreleased and combine with a new fragment under explicit version
+    fs.writeFileSync(
+      changelogPath,
+      '# Change Log\n\n## Unreleased\n\n- **Queued**: From earlier merge.\n\n## 2026.12.15+390\n\n- **Old**: Entry.\n'
+    );
+    fs.writeFileSync(path.join(fragmentsDir, '2026.12.20-a1b2.md'), '- **Fresh**: New fragment.\n');
+
+    const combined = releaseChangelog({
+      fragmentsDir,
+      changelogPath,
+      version: '2026.12.20+451',
+    });
+    assert.equal(combined.changed, true);
+    assert.equal(combined.fragmentCount, 1);
+    assert.equal(combined.version, '2026.12.20+451');
+    assert.equal(
+      fs.readFileSync(changelogPath, 'utf8'),
+      '# Change Log\n\n## 2026.12.20+451\n\n- **Queued**: From earlier merge.\n- **Fresh**: New fragment.\n\n## 2026.12.15+390\n\n- **Old**: Entry.\n'
+    );
   });
 
   it('checkFragments reports errors for invalid filenames and contents and blocks release', () => {
@@ -490,9 +729,57 @@ describe('stageUnreleasedChangelog', () => {
   });
 });
 
-describe('shouldStageForBuild and stage --target CLI', () => {
-  it('clears staged fragments for default and --release builds across store and web targets', () => {
-    for (const target of ['ipa', 'ios', 'appbundle', 'aab', 'web', 'apk']) {
+describe('shouldStageForBuild, shouldStampUnreleasedForBuild, iOS skip, and CLI', () => {
+  it('identifies iOS targets and skips staging/stamping on iOS', () => {
+    assert.equal(isIosTarget('ipa'), true);
+    assert.equal(isIosTarget('ios'), true);
+    assert.equal(isIosTarget('IPA'), true);
+    assert.equal(isIosTarget('iOS'), true);
+    assert.equal(isIosTarget('web'), false);
+    assert.equal(isIosTarget('appbundle'), false);
+    assert.equal(isIosTarget('aab'), false);
+    assert.equal(isIosTarget('apk'), false);
+
+    assert.equal(shouldStageForBuild({ target: 'ipa', args: ['--debug'] }), false);
+    assert.equal(shouldStageForBuild({ target: 'ios', args: ['--dart-define=APP_ENV=test'] }), false);
+    assert.equal(shouldStampUnreleasedForBuild({ target: 'ipa', args: [] }), false);
+    assert.equal(shouldStampUnreleasedForBuild({ target: 'ios', args: ['--dart-define=APP_ENV=live'] }), false);
+  });
+
+  it('stamps ## Unreleased only for live/production web and Android AAB targets', () => {
+    for (const target of ['web', 'appbundle', 'aab']) {
+      assert.equal(shouldStampUnreleasedForBuild({ target, args: [] }), true, target);
+      assert.equal(shouldStampUnreleasedForBuild({ target, args: ['--release'] }), true, `${target} --release`);
+      for (const env of ['live', 'prod', 'production', 'LIVE']) {
+        assert.equal(
+          shouldStampUnreleasedForBuild({ target, args: ['--debug', `--dart-define=APP_ENV=${env}`] }),
+          true,
+          `${target} APP_ENV=${env}`
+        );
+      }
+      for (const env of ['local', 'dev', 'development', 'test', 'staging']) {
+        assert.equal(
+          shouldStampUnreleasedForBuild({ target, args: [`--dart-define=APP_ENV=${env}`] }),
+          false,
+          `${target} APP_ENV=${env}`
+        );
+      }
+      assert.equal(shouldStampUnreleasedForBuild({ target, args: ['--debug'] }), false, `${target} --debug`);
+      assert.equal(shouldStampUnreleasedForBuild({ target, args: ['--profile'] }), false, `${target} --profile`);
+    }
+
+    for (const target of ['apk', 'windows', 'macos', 'linux', 'ipa', 'ios']) {
+      assert.equal(shouldStampUnreleasedForBuild({ target, args: [] }), false, target);
+      assert.equal(
+        shouldStampUnreleasedForBuild({ target, args: ['--dart-define=APP_ENV=live'] }),
+        false,
+        `${target} live`
+      );
+    }
+  });
+
+  it('clears staged fragments for default and --release builds across non-iOS store and web targets', () => {
+    for (const target of ['appbundle', 'aab', 'web', 'apk']) {
       assert.equal(shouldStageForBuild({ target, args: [] }), false, target);
       assert.equal(shouldStageForBuild({ target, args: ['--release'] }), false, `${target} --release`);
     }
@@ -502,7 +789,7 @@ describe('shouldStageForBuild and stage --target CLI', () => {
     for (const env of ['live', 'prod', 'production', 'LIVE', ' Production ']) {
       assert.equal(
         shouldStageForBuild({
-          target: 'ipa',
+          target: 'web',
           args: ['--debug', `--dart-define=APP_ENV=${env}`],
         }),
         false
@@ -514,10 +801,11 @@ describe('shouldStageForBuild and stage --target CLI', () => {
         }),
         false
       );
+      assert.equal(parseBuildEnvironment([`--dart-define=APP_ENV=${env}`]).isProduction, true);
     }
   });
 
-  it('stages fragments for explicit local/dev/test/staging APP_ENV and --debug/--profile modes', () => {
+  it('stages fragments for explicit local/dev/test/staging APP_ENV and --debug/--profile modes on non-iOS targets', () => {
     for (const env of ['local', 'dev', 'development', 'test', 'staging', 'TEST']) {
       assert.equal(
         shouldStageForBuild({
@@ -537,7 +825,7 @@ describe('shouldStageForBuild and stage --target CLI', () => {
       );
     }
 
-    assert.equal(shouldStageForBuild({ target: 'ipa', args: ['--debug'] }), true);
+    assert.equal(shouldStageForBuild({ target: 'web', args: ['--debug'] }), true);
     assert.equal(shouldStageForBuild({ target: 'apk', args: ['--profile'] }), true);
   });
 
@@ -572,63 +860,116 @@ describe('shouldStageForBuild and stage --target CLI', () => {
     );
   });
 
-  it('parseStageArgs parses --target, --clear, and forwarded build args after --', () => {
+  it('isUnreleasedHeading matches Unreleased case-insensitively', () => {
+    assert.equal(isUnreleasedHeading('Unreleased'), true);
+    assert.equal(isUnreleasedHeading(' unreleased '), true);
+    assert.equal(isUnreleasedHeading('2026.12.20+450'), false);
+    assert.equal(isUnreleasedHeading(null), false);
+  });
+
+  it('parseStageArgs parses --target, --version, --clear, and forwarded build args after --', () => {
     const parsed = parseStageArgs([
       '--target',
       'web',
+      '--version',
+      '2026.12.20+450',
       '--',
       '--dart-define=APP_ENV=test',
       '--obfuscate',
     ]);
     assert.equal(parsed.target, 'web');
+    assert.equal(parsed.version, '2026.12.20+450');
     assert.equal(parsed.clear, false);
     assert.deepEqual(parsed.buildArgs, ['--dart-define=APP_ENV=test', '--obfuscate']);
 
-    const parsedEq = parseStageArgs(['--target=ipa', '--clear']);
-    assert.equal(parsedEq.target, 'ipa');
+    const parsedEq = parseStageArgs(['--target=appbundle', '--version=2026.12.20+451', '--clear']);
+    assert.equal(parsedEq.target, 'appbundle');
+    assert.equal(parsedEq.version, '2026.12.20+451');
     assert.equal(parsedEq.clear, true);
     assert.deepEqual(parsedEq.buildArgs, []);
 
     assert.throws(() => parseStageArgs(['--target']), /Missing value for --target/);
     assert.throws(() => parseStageArgs(['--target', '--']), /Missing value for --target/);
     assert.throws(() => parseStageArgs(['--target=']), /Missing value for --target/);
+    assert.throws(() => parseStageArgs(['--version']), /Missing value for --version/);
+    assert.throws(() => parseStageArgs(['--version', '--']), /Missing value for --version/);
+    assert.throws(() => parseStageArgs(['--version=']), /Missing value for --version/);
     assert.throws(() => parseStageArgs(['--unknown']), /Unknown option/);
   });
 
-  it('CLI stage --target clears release targets and stages test targets', () => {
+  it('CLI stage handles iOS no-op, live web/AAB stamping, apk clear-only, and stamp --dry-run', () => {
     const scriptDir = path.dirname(fileURLToPath(import.meta.url));
     const scriptPath = path.join(scriptDir, 'changelog.mjs');
     const repoRoot = path.resolve(scriptDir, '..');
+    const changelogPath = path.join(repoRoot, 'app', 'assets', 'changeLog.md');
     const unreleasedPath = path.join(repoRoot, 'app', 'assets', 'generated', 'unreleasedChangeLog.md');
-    const hadExisting = fs.existsSync(unreleasedPath);
-    const existingContent = hadExisting ? fs.readFileSync(unreleasedPath) : null;
+    const hadExistingUnreleased = fs.existsSync(unreleasedPath);
+    const existingUnreleasedContent = hadExistingUnreleased ? fs.readFileSync(unreleasedPath) : null;
+    const existingChangelogContent = fs.readFileSync(changelogPath);
 
-    const runStage = (...args) =>
-      execFileSync(process.execPath, [scriptPath, 'stage', ...args], {
+    const sampleUnreleasedChangelog =
+      '# Change Log\n\n## Unreleased\n\n- **Queued**: Waiting for release.\n\n## 2026.12.15+390\n\n- **Old**: Entry.\n';
+
+    const runCli = (...args) =>
+      execFileSync(process.execPath, [scriptPath, ...args], {
         cwd: repoRoot,
         encoding: 'utf8',
       });
 
     try {
+      // 1. iOS targets are complete no-ops (do not clear staged file or stamp ## Unreleased)
+      for (const iosTarget of ['ipa', 'ios']) {
+        fs.writeFileSync(changelogPath, sampleUnreleasedChangelog, 'utf8');
+        fs.mkdirSync(path.dirname(unreleasedPath), { recursive: true });
+        fs.writeFileSync(unreleasedPath, '- **Stale**: Untouched on iOS.\n', 'utf8');
+
+        const out = runCli('stage', '--target', iosTarget, '--version', '2026.12.20+450');
+        assert.match(out, /Skipping changelog step for iOS target/);
+        assert.equal(fs.existsSync(unreleasedPath), true);
+        assert.equal(fs.readFileSync(changelogPath, 'utf8'), sampleUnreleasedChangelog);
+      }
+
+      // 2. Test web leaves ## Unreleased intact
+      fs.writeFileSync(changelogPath, sampleUnreleasedChangelog, 'utf8');
+      runCli('stage', '--target', 'web', '--version', '2026.12.20+450', '--', '--dart-define=APP_ENV=test');
+      assert.equal(fs.readFileSync(changelogPath, 'utf8'), sampleUnreleasedChangelog);
+
+      // 3. APK clears staged file without stamping ## Unreleased
+      fs.writeFileSync(changelogPath, sampleUnreleasedChangelog, 'utf8');
+      fs.mkdirSync(path.dirname(unreleasedPath), { recursive: true });
+      fs.writeFileSync(unreleasedPath, '- **Stale**: Should be cleared.\n', 'utf8');
+      runCli('stage', '--target', 'apk', '--version', '2026.12.20+450');
+      assert.equal(fs.existsSync(unreleasedPath), false);
+      assert.equal(fs.readFileSync(changelogPath, 'utf8'), sampleUnreleasedChangelog);
+
+      // 4. Live web and appbundle stamp ## Unreleased and clear staged file
       for (const targetArgs of [
-        ['--target', 'ipa'],
-        ['--target', 'appbundle'],
-        ['--target', 'web'],
-        ['--target', 'web', '--', '--dart-define=APP_ENV=live'],
+        ['--target', 'web', '--version', '2026.12.20+450'],
+        ['--target', 'web', '--version', '2026.12.20+450', '--', '--dart-define=APP_ENV=live'],
+        ['--target', 'appbundle', '--version', '2026.12.20+450'],
       ]) {
+        fs.writeFileSync(changelogPath, sampleUnreleasedChangelog, 'utf8');
         fs.mkdirSync(path.dirname(unreleasedPath), { recursive: true });
         fs.writeFileSync(unreleasedPath, '- **Stale**: Should be cleared.\n', 'utf8');
-        runStage(...targetArgs);
+
+        runCli('stage', ...targetArgs);
+        assert.equal(fs.existsSync(unreleasedPath), false, `Expected ${targetArgs.join(' ')} to clear staged file`);
         assert.equal(
-          fs.existsSync(unreleasedPath),
-          false,
-          `Expected ${targetArgs.join(' ')} to clear staged unreleased file`
+          fs.readFileSync(changelogPath, 'utf8'),
+          sampleUnreleasedChangelog.replace('## Unreleased', '## 2026.12.20+450'),
+          `Expected ${targetArgs.join(' ')} to stamp ## Unreleased`
         );
       }
 
+      // 5. stamp --dry-run previews replacement without modifying file
+      fs.writeFileSync(changelogPath, sampleUnreleasedChangelog, 'utf8');
+      const dryOut = runCli('stamp', '--version', '2026.12.20+455', '--dry-run');
+      assert.match(dryOut, /\[dry-run\] Would replace ## Unreleased with ## 2026\.12\.20\+455/);
+      assert.equal(fs.readFileSync(changelogPath, 'utf8'), sampleUnreleasedChangelog);
+
       const pendingFiles = listFragments(path.join(repoRoot, 'changelog.d'));
       if (pendingFiles.length > 0) {
-        runStage('--target', 'web', '--', '--dart-define=APP_ENV=test');
+        runCli('stage', '--target', 'web', '--', '--dart-define=APP_ENV=test');
         assert.equal(
           fs.existsSync(unreleasedPath),
           true,
@@ -636,9 +977,10 @@ describe('shouldStageForBuild and stage --target CLI', () => {
         );
       }
     } finally {
-      if (hadExisting && existingContent !== null) {
+      fs.writeFileSync(changelogPath, existingChangelogContent);
+      if (hadExistingUnreleased && existingUnreleasedContent !== null) {
         fs.mkdirSync(path.dirname(unreleasedPath), { recursive: true });
-        fs.writeFileSync(unreleasedPath, existingContent);
+        fs.writeFileSync(unreleasedPath, existingUnreleasedContent);
       } else if (fs.existsSync(unreleasedPath)) {
         fs.unlinkSync(unreleasedPath);
       }

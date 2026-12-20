@@ -20,6 +20,88 @@ const RANDOM_ID_ALPHABET = '0123456789abcdefghijklmnopqrstuvwxyz';
 export const FRAGMENT_FILENAME_REGEX =
   /^\d{4}\.(?:[1-9]|1[0-2])\.(?:[1-9]|[12]\d|3[01])-[a-z0-9]{4}\.md$/;
 
+export const UNRELEASED_HEADING = 'Unreleased';
+
+/**
+ * Returns `true` when `heading` matches the Unreleased section heading (case-insensitive).
+ */
+export function isUnreleasedHeading(heading) {
+  return typeof heading === 'string' && heading.trim().toLowerCase() === 'unreleased';
+}
+
+/**
+ * Returns `true` for native iOS build targets where the in-app Change Log is not present.
+ */
+export function isIosTarget(target = '') {
+  const normalized = String(target).trim().toLowerCase();
+  return normalized === 'ios' || normalized === 'ipa';
+}
+
+/**
+ * Parses Flutter build arguments to resolve `APP_ENV`, build mode, and whether the build
+ * is targeting production (mirroring `resolveAppEnvironment` in `app/lib/core/utils/sku_utils.dart`).
+ * Uses last-one-wins ordering for repeated `APP_ENV` and mode flags.
+ */
+export function parseBuildEnvironment(args = []) {
+  let appEnv = null;
+  let buildMode = 'release';
+
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (typeof arg !== 'string') continue;
+
+    if (arg.startsWith('--dart-define=')) {
+      const def = arg.slice('--dart-define='.length);
+      if (def.startsWith('APP_ENV=')) {
+        appEnv = def.slice('APP_ENV='.length).trim().toLowerCase();
+      }
+      continue;
+    }
+
+    if (arg === '--dart-define') {
+      const next = args[i + 1];
+      if (typeof next === 'string') {
+        if (next.startsWith('APP_ENV=')) {
+          appEnv = next.slice('APP_ENV='.length).trim().toLowerCase();
+        }
+        i += 1;
+      }
+      continue;
+    }
+
+    if (arg === '--debug' || arg === '--profile' || arg === '--release') {
+      buildMode = arg.slice(2);
+    }
+  }
+
+  let isProduction = true;
+
+  // 1. Explicit APP_ENV takes precedence.
+  if (appEnv !== null && appEnv !== '') {
+    if (appEnv === 'live' || appEnv === 'prod' || appEnv === 'production') {
+      isProduction = true;
+      return { appEnv, buildMode, isProduction };
+    }
+    if (
+      appEnv === 'local' ||
+      appEnv === 'dev' ||
+      appEnv === 'development' ||
+      appEnv === 'test' ||
+      appEnv === 'staging'
+    ) {
+      isProduction = false;
+      return { appEnv, buildMode, isProduction };
+    }
+  }
+
+  // 2. Debug and profile builds are non-production.
+  if (buildMode === 'debug' || buildMode === 'profile') {
+    isProduction = false;
+  }
+
+  return { appEnv, buildMode, isProduction };
+}
+
 /**
  * Lists valid candidate fragment filenames in deterministic code-point order.
  * Excludes non-`.md` files, dotfiles, and `README.md` (case-insensitive).
@@ -233,28 +315,36 @@ export function insertReleaseIntoChangelog(existingMarkdown, version, bulletLine
     }
   } else {
     const existingTopVersion = lines[firstReleaseIdx].trim().replace(/^##\s+/, '').trim();
+    const isMatchingTop =
+      existingTopVersion === version ||
+      (isUnreleasedHeading(version) && isUnreleasedHeading(existingTopVersion));
 
-    if (existingTopVersion === version) {
+    if (isMatchingTop) {
+      const normalizedLines = [...lines];
+      if (isUnreleasedHeading(version)) {
+        normalizedLines[firstReleaseIdx] = `## ${UNRELEASED_HEADING}`;
+      }
+
       let nextReleaseIdx = -1;
-      for (let i = firstReleaseIdx + 1; i < lines.length; i += 1) {
-        if (/^##\s+/.test(lines[i].trim())) {
+      for (let i = firstReleaseIdx + 1; i < normalizedLines.length; i += 1) {
+        if (/^##\s+/.test(normalizedLines[i].trim())) {
           nextReleaseIdx = i;
           break;
         }
       }
 
       if (nextReleaseIdx === -1) {
-        const trimmedEnd = [...lines];
+        const trimmedEnd = [...normalizedLines];
         while (trimmedEnd.length > firstReleaseIdx + 1 && trimmedEnd[trimmedEnd.length - 1].trim() === '') {
           trimmedEnd.pop();
         }
         resultLines = [...trimmedEnd, ...bulletLines];
       } else {
-        const beforeNext = lines.slice(0, nextReleaseIdx);
+        const beforeNext = normalizedLines.slice(0, nextReleaseIdx);
         while (beforeNext.length > firstReleaseIdx + 1 && beforeNext[beforeNext.length - 1].trim() === '') {
           beforeNext.pop();
         }
-        const fromNext = lines.slice(nextReleaseIdx);
+        const fromNext = normalizedLines.slice(nextReleaseIdx);
         resultLines = [...beforeNext, ...bulletLines, '', ...fromNext];
       }
     } else {
@@ -307,69 +397,135 @@ export function checkFragments({ fragmentsDir = DEFAULT_FRAGMENTS_DIR } = {}) {
 }
 
 /**
+ * Replaces a top-level `## Unreleased` heading with `## <version>` while preserving
+ * line endings. If the following heading already matches `<version>`, merges the
+ * unreleased bullets into that section instead of creating a duplicate heading.
+ */
+export function stampUnreleasedInChangelog(existingMarkdown, version) {
+  const eol = existingMarkdown.includes('\r\n') ? '\r\n' : '\n';
+  const normalized = existingMarkdown.replace(/\r\n/g, '\n');
+  const lines = normalized.length === 0 ? [] : normalized.split('\n');
+
+  while (lines.length > 0 && lines[lines.length - 1] === '') {
+    lines.pop();
+  }
+
+  const firstReleaseIdx = lines.findIndex((line) => /^##\s+/.test(line.trim()));
+  if (firstReleaseIdx === -1) {
+    return { changed: false, content: existingMarkdown };
+  }
+
+  const topHeading = lines[firstReleaseIdx].trim().replace(/^##\s+/, '').trim();
+  if (!isUnreleasedHeading(topHeading)) {
+    return { changed: false, content: existingMarkdown };
+  }
+
+  let nextReleaseIdx = -1;
+  for (let i = firstReleaseIdx + 1; i < lines.length; i += 1) {
+    if (/^##\s+/.test(lines[i].trim())) {
+      nextReleaseIdx = i;
+      break;
+    }
+  }
+
+  let resultLines;
+  if (nextReleaseIdx !== -1) {
+    const nextHeading = lines[nextReleaseIdx].trim().replace(/^##\s+/, '').trim();
+    if (nextHeading === version) {
+      const unreleasedBody = lines.slice(firstReleaseIdx + 1, nextReleaseIdx);
+      while (unreleasedBody.length > 0 && unreleasedBody[0].trim() === '') {
+        unreleasedBody.shift();
+      }
+      while (unreleasedBody.length > 0 && unreleasedBody[unreleasedBody.length - 1].trim() === '') {
+        unreleasedBody.pop();
+      }
+
+      const existingBody = lines.slice(nextReleaseIdx + 1);
+      while (existingBody.length > 0 && existingBody[0].trim() === '') {
+        existingBody.shift();
+      }
+
+      const before = lines.slice(0, firstReleaseIdx);
+      resultLines = [
+        ...before,
+        `## ${version}`,
+        '',
+        ...unreleasedBody,
+        ...existingBody,
+      ];
+      return { changed: true, content: `${resultLines.join(eol)}${eol}` };
+    }
+  }
+
+  resultLines = [...lines];
+  resultLines[firstReleaseIdx] = `## ${version}`;
+  return { changed: true, content: `${resultLines.join(eol)}${eol}` };
+}
+
+/**
+ * Stamps a top-level `## Unreleased` heading in `changelogPath` with `version`
+ * (defaults to `YYYY.M.D+<git_commit_count>`).
+ */
+export function stampUnreleasedChangelog({
+  changelogPath = DEFAULT_CHANGELOG_PATH,
+  version,
+  dryRun = false,
+  cwd = REPO_ROOT,
+} = {}) {
+  if (!fs.existsSync(changelogPath)) {
+    return { changed: false, version: null, content: null };
+  }
+
+  const targetVersion = version || computeDefaultVersion({ cwd });
+  const existingMarkdown = fs.readFileSync(changelogPath, 'utf8');
+  const stamped = stampUnreleasedInChangelog(existingMarkdown, targetVersion);
+  if (!stamped.changed) {
+    return { changed: false, version: null, content: existingMarkdown };
+  }
+
+  if (!dryRun) {
+    fs.writeFileSync(changelogPath, stamped.content, 'utf8');
+  }
+
+  return {
+    changed: true,
+    version: targetVersion,
+    content: stamped.content,
+  };
+}
+
+/**
  * Determines whether unreleased changelog fragments should be staged for a Flutter build,
  * mirroring `resolveAppEnvironment` in `app/lib/core/utils/sku_utils.dart`.
  *
- * Defaults to clearing (returning `false`) for release/store builds (`ipa`, `ios`, `appbundle`,
- * `aab`, `web`, `apk`, etc.) unless an explicit non-production `APP_ENV` or `--debug`/`--profile`
- * mode flag is passed.
+ * Returns `false` for iOS targets (no in-app changelog) and defaults to clearing for
+ * release/store builds (`appbundle`, `aab`, `web`, `apk`, etc.) unless an explicit
+ * non-production `APP_ENV` or `--debug`/`--profile` mode flag is passed.
  */
 export function shouldStageForBuild({ target = '', args = [] } = {}) {
-  let appEnv = null;
-  let buildMode = 'release';
-
-  for (let i = 0; i < args.length; i += 1) {
-    const arg = args[i];
-    if (typeof arg !== 'string') continue;
-
-    if (arg.startsWith('--dart-define=')) {
-      const def = arg.slice('--dart-define='.length);
-      if (def.startsWith('APP_ENV=')) {
-        appEnv = def.slice('APP_ENV='.length).trim().toLowerCase();
-      }
-      continue;
-    }
-
-    if (arg === '--dart-define') {
-      const next = args[i + 1];
-      if (typeof next === 'string') {
-        if (next.startsWith('APP_ENV=')) {
-          appEnv = next.slice('APP_ENV='.length).trim().toLowerCase();
-        }
-        i += 1;
-      }
-      continue;
-    }
-
-    if (arg === '--debug' || arg === '--profile' || arg === '--release') {
-      buildMode = arg.slice(2);
-    }
+  if (isIosTarget(target)) {
+    return false;
   }
+  return !parseBuildEnvironment(args).isProduction;
+}
 
-  // 1. Explicit APP_ENV takes precedence.
-  if (appEnv !== null && appEnv !== '') {
-    if (appEnv === 'live' || appEnv === 'prod' || appEnv === 'production') {
-      return false;
-    }
-    if (
-      appEnv === 'local' ||
-      appEnv === 'dev' ||
-      appEnv === 'development' ||
-      appEnv === 'test' ||
-      appEnv === 'staging'
-    ) {
-      return true;
-    }
+/**
+ * Determines whether a Flutter build should replace a top-level `## Unreleased` heading
+ * in `app/assets/changeLog.md` with the build date and build number.
+ *
+ * Returns `true` only for live/production Web (`web`) and Android AAB (`appbundle`/`aab`) builds.
+ */
+export function shouldStampUnreleasedForBuild({ target = '', args = [] } = {}) {
+  const normalizedTarget = String(target).trim().toLowerCase();
+  if (isIosTarget(normalizedTarget)) {
+    return false;
   }
-
-  // 2. Debug and profile builds stage unreleased previews.
-  if (buildMode === 'debug' || buildMode === 'profile') {
-    return true;
-  }
-
-  // 3. Default/release builds (including ipa, ios, appbundle, aab, web, apk) clear staged entries.
-  void target;
-  return false;
+  return (
+    (normalizedTarget === 'web' ||
+      normalizedTarget === 'appbundle' ||
+      normalizedTarget === 'aab') &&
+    parseBuildEnvironment(args).isProduction
+  );
 }
 
 /**
@@ -444,6 +600,19 @@ export function releaseChangelog({
 } = {}) {
   const files = listFragments(fragmentsDir);
   if (files.length === 0) {
+    if (version && !isUnreleasedHeading(version)) {
+      const stamped = stampUnreleasedChangelog({ changelogPath, version, dryRun, cwd });
+      if (stamped.changed) {
+        return {
+          changed: true,
+          fragmentCount: 0,
+          version,
+          files: [],
+          content: stamped.content,
+          stampedUnreleased: true,
+        };
+      }
+    }
     return {
       changed: false,
       fragmentCount: 0,
@@ -461,9 +630,13 @@ export function releaseChangelog({
   }
 
   const bulletLines = check.entries.flatMap((entry) => entry.lines);
-  const targetVersion = version || computeDefaultVersion({ cwd });
+  const targetVersion = version || UNRELEASED_HEADING;
   const existingMarkdown = fs.existsSync(changelogPath) ? fs.readFileSync(changelogPath, 'utf8') : '';
-  const updatedContent = insertReleaseIntoChangelog(existingMarkdown, targetVersion, bulletLines);
+  const baseMarkdown =
+    version && !isUnreleasedHeading(version)
+      ? stampUnreleasedInChangelog(existingMarkdown, version).content
+      : existingMarkdown;
+  const updatedContent = insertReleaseIntoChangelog(baseMarkdown, targetVersion, bulletLines);
 
   if (!dryRun) {
     fs.mkdirSync(path.dirname(changelogPath), { recursive: true });
@@ -498,22 +671,24 @@ function printHelp() {
       'Usage:',
       '  node scripts/changelog.mjs new [entry...]',
       '  node scripts/changelog.mjs check',
-      '  node scripts/changelog.mjs stage [--clear] [--target <target> [-- <build-args...>]]',
+      '  node scripts/changelog.mjs stage [--clear] [--target <target>] [--version <ver>] [-- <build-args...>]',
+      '  node scripts/changelog.mjs stamp [--version <ver>] [--dry-run]',
       '  node scripts/changelog.mjs release [--version <ver>] [--dry-run] [--keep]',
       '  node scripts/changelog.mjs --help',
       '',
       'Commands:',
       '  new      Create a new fragment named YYYY.M.D-<4chars>.md in changelog.d/.',
       '  check    Validate all pending fragment filenames and contents in changelog.d/.',
-      '  stage    Write pending fragments to app/assets/generated/unreleasedChangeLog.md for dev builds.',
-      '  release  Compile fragments into app/assets/changeLog.md.',
+      '  stage    Update unreleased preview or stamp ## Unreleased for live web/AAB builds (skips iOS).',
+      '  stamp    Replace a top ## Unreleased heading in app/assets/changeLog.md with YYYY.M.D+<build>.',
+      '  release  Compile fragments into app/assets/changeLog.md (defaults to ## Unreleased).',
       '',
       'Options:',
       '  --clear                Remove the staged unreleased changelog file (stage command).',
-      '  --target <target>      Evaluate Flutter build target/args to decide stage vs. clear (stage command).',
+      '  --target <target>      Evaluate Flutter build target/args (stage command; skips ios/ipa).',
       '  -- <build-args...>     Flutter build arguments forwarded when using --target.',
-      '  --version <ver>        Override the release heading (default: YYYY.M.D+<git_commit_count>).',
-      '  --dry-run              Print the resulting release notes without modifying files.',
+      '  --version <ver>        Override the version heading (default: Unreleased for release, YYYY.M.D+<git_commit_count> for stamp).',
+      '  --dry-run              Print the resulting changelog without modifying files.',
       '  --keep                 Keep fragment files after updating changeLog.md.',
     ].join('\n')
   );
@@ -522,6 +697,7 @@ function printHelp() {
 export function parseStageArgs(args) {
   let clear = false;
   let target;
+  let version;
   const buildArgs = [];
 
   for (let i = 0; i < args.length; i += 1) {
@@ -543,14 +719,56 @@ export function parseStageArgs(args) {
       if (!target) {
         throw new Error('Missing value for --target.');
       }
+    } else if (arg === '--version') {
+      const next = args[i + 1];
+      if (!next || next === '--') {
+        throw new Error('Missing value for --version.');
+      }
+      version = next.trim();
+      i += 1;
+    } else if (arg.startsWith('--version=')) {
+      version = arg.slice('--version='.length).trim();
+      if (!version) {
+        throw new Error('Missing value for --version.');
+      }
     } else if (arg === '--help' || arg === '-h') {
-      return { help: true, clear: false, target: undefined, buildArgs: [] };
+      return { help: true, clear: false, target: undefined, version: undefined, buildArgs: [] };
     } else {
       throw new Error(`Unknown option: ${arg}`);
     }
   }
 
-  return { clear, target, buildArgs, help: false };
+  return { clear, target, version, buildArgs, help: false };
+}
+
+function parseStampArgs(args) {
+  let version;
+  let dryRun = false;
+
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (arg === '--dry-run') {
+      dryRun = true;
+    } else if (arg === '--version') {
+      const next = args[i + 1];
+      if (!next) {
+        throw new Error('Missing value for --version.');
+      }
+      version = next.trim();
+      i += 1;
+    } else if (arg.startsWith('--version=')) {
+      version = arg.slice('--version='.length).trim();
+      if (!version) {
+        throw new Error('Missing value for --version.');
+      }
+    } else if (arg === '--help' || arg === '-h') {
+      return { help: true, version: undefined, dryRun: false };
+    } else {
+      throw new Error(`Unknown option: ${arg}`);
+    }
+  }
+
+  return { version, dryRun, help: false };
 }
 
 function parseReleaseArgs(args) {
@@ -626,6 +844,30 @@ function runCli(argv) {
       return 0;
     }
 
+    if (options.target !== undefined && isIosTarget(options.target)) {
+      console.log(`Skipping changelog step for iOS target (${options.target}).`);
+      return 0;
+    }
+
+    if (
+      options.target !== undefined &&
+      shouldStampUnreleasedForBuild({ target: options.target, args: options.buildArgs })
+    ) {
+      const clearResult = stageUnreleasedChangelog({ clear: true });
+      const stampResult = stampUnreleasedChangelog({ version: options.version });
+      if (stampResult.changed) {
+        console.log(
+          `Stamped ## ${UNRELEASED_HEADING} in app/assets/changeLog.md as ## ${stampResult.version}.`
+        );
+      } else {
+        console.log(`No ## ${UNRELEASED_HEADING} section to stamp in app/assets/changeLog.md.`);
+      }
+      if (clearResult.removed) {
+        console.log('Cleared staged unreleased changelog.');
+      }
+      return 0;
+    }
+
     const shouldClear =
       options.clear ||
       (options.target !== undefined &&
@@ -653,6 +895,38 @@ function runCli(argv) {
     return 0;
   }
 
+  if (command === 'stamp') {
+    const options = parseStampArgs(rest);
+    if (options.help) {
+      printHelp();
+      return 0;
+    }
+
+    const result = stampUnreleasedChangelog({
+      version: options.version,
+      dryRun: options.dryRun,
+    });
+
+    if (!result.changed) {
+      console.log(`No ## ${UNRELEASED_HEADING} section to stamp in app/assets/changeLog.md.`);
+      return 0;
+    }
+
+    if (options.dryRun) {
+      console.log(
+        `[dry-run] Would replace ## ${UNRELEASED_HEADING} with ## ${result.version} in app/assets/changeLog.md.`
+      );
+      console.log('\n--- Preview ---');
+      console.log(result.content);
+      return 0;
+    }
+
+    console.log(
+      `Stamped ## ${UNRELEASED_HEADING} in app/assets/changeLog.md as ## ${result.version}.`
+    );
+    return 0;
+  }
+
   if (command === 'release') {
     const options = parseReleaseArgs(rest);
     if (options.help) {
@@ -668,6 +942,22 @@ function runCli(argv) {
 
     if (!result.changed) {
       console.log('No pending changelog fragments.');
+      return 0;
+    }
+
+    if (result.fragmentCount === 0 && result.stampedUnreleased) {
+      if (options.dryRun) {
+        console.log(
+          `[dry-run] Would replace ## ${UNRELEASED_HEADING} with ## ${result.version} in app/assets/changeLog.md.`
+        );
+        console.log('\n--- Preview ---');
+        console.log(result.content);
+        return 0;
+      }
+
+      console.log(
+        `Stamped ## ${UNRELEASED_HEADING} in app/assets/changeLog.md as ## ${result.version}.`
+      );
       return 0;
     }
 

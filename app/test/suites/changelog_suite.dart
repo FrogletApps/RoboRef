@@ -368,5 +368,128 @@ void main() {
       expect(find.text('Pending'), findsOneWidget);
       expect(find.textContaining('Draft Change', findRichText: true), findsWidgets);
     });
+
+    test('parseChangeLogReleases marks ## Unreleased sections as unreleased', () {
+      const sample = '''
+# Change Log
+
+## unreleased
+
+- **Queued Change**: Waiting for live build.
+
+## 2026.12.20+450
+
+- **Stamped Release**: Live now.
+''';
+
+      final releases = parseChangeLogReleases(sample);
+      expect(releases.length, 2);
+      expect(releases[0].title, 'Unreleased');
+      expect(releases[0].isUnreleased, isTrue);
+      expect(releases[0].itemCount, 1);
+      expect(releases[0].markdownContent, contains('Queued Change'));
+      expect(releases[1].title, '2026.12.20+450');
+      expect(releases[1].isUnreleased, isFalse);
+    });
+
+    test('loadChangeLogReleases shows, merges, and filters ## Unreleased from changeLog.md by environment', () async {
+      const changelogWithUnreleased = '''
+# Change Log
+
+## Unreleased
+
+- **Merged Item**: From changeLog.md.
+
+## 2026.12.20+450
+
+- **Shipped Item**: Already live.
+''';
+      const stagedFragment = '- **Local Draft**: From staged asset.\n';
+
+      final bundleWithBoth = _FakeAssetBundle({
+        'assets/changeLog.md': changelogWithUnreleased,
+        kDefaultUnreleasedChangeLogAssetPath: stagedFragment,
+      });
+
+      final localReleases = await loadChangeLogReleases(
+        bundle: bundleWithBoth,
+        environment: AppEnvironment.local,
+      );
+      expect(localReleases.length, 2);
+      expect(localReleases.first.title, 'Unreleased');
+      expect(localReleases.first.isUnreleased, isTrue);
+      expect(localReleases.first.itemCount, 2);
+      expect(localReleases.first.markdownContent, contains('Merged Item'));
+      expect(localReleases.first.markdownContent, contains('Local Draft'));
+      expect(localReleases[1].title, '2026.12.20+450');
+      expect(localReleases[1].isUnreleased, isFalse);
+
+      final testReleases = await loadChangeLogReleases(
+        bundle: _FakeAssetBundle({
+          'assets/changeLog.md': changelogWithUnreleased,
+        }),
+        environment: AppEnvironment.test,
+      );
+      expect(testReleases.length, 2);
+      expect(testReleases.first.isUnreleased, isTrue);
+      expect(testReleases.first.markdownContent, contains('Merged Item'));
+
+      final prodReleases = await loadChangeLogReleases(
+        bundle: bundleWithBoth,
+        environment: AppEnvironment.production,
+      );
+      expect(prodReleases.length, 1);
+      expect(prodReleases.first.title, '2026.12.20+450');
+      expect(prodReleases.first.isUnreleased, isFalse);
+      expect(prodReleases.first.markdownContent, contains('Shipped Item'));
+    });
+
+    testWidgets('renders ## Unreleased from changeLog.md in test and hides it in production', (tester) async {
+      final bundle = _FakeAssetBundle({
+        'assets/changeLog.md': '''
+# Change Log
+
+## Unreleased
+
+- **Queued Entry**: From changeLog.md.
+
+## 2026.12.20+450
+
+- **Shipped Entry**: Already live.
+''',
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ChangeLogScreen(
+            key: const ValueKey('test-inline-unreleased'),
+            assetBundle: bundle,
+            environment: AppEnvironment.test,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Unreleased'), findsOneWidget);
+      expect(find.text('Pending'), findsOneWidget);
+      expect(find.textContaining('Queued Entry', findRichText: true), findsWidgets);
+      expect(find.text('2026.12.20+450'), findsOneWidget);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ChangeLogScreen(
+            key: const ValueKey('prod-inline-unreleased'),
+            assetBundle: bundle,
+            environment: AppEnvironment.production,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Unreleased'), findsNothing);
+      expect(find.text('Pending'), findsNothing);
+      expect(find.textContaining('Queued Entry', findRichText: true), findsNothing);
+      expect(find.text('2026.12.20+450'), findsOneWidget);
+    });
   });
 }
