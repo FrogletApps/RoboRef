@@ -24,7 +24,7 @@ class ChangeLogRelease {
 }
 
 /// Parses raw markdown text from `assets/changeLog.md` into structured [ChangeLogRelease] sections.
-List<ChangeLogRelease> parseChangeLogReleases(String markdown) {
+List<ChangeLogRelease> parseChangeLogReleases(String markdown, {Locale? locale}) {
   final lines = markdown.split('\n');
   final releases = <ChangeLogRelease>[];
 
@@ -38,12 +38,14 @@ List<ChangeLogRelease> parseChangeLogReleases(String markdown) {
       final itemCount = currentLines
           .where((l) => l.trim().startsWith('- ') || l.trim().startsWith('* ') || RegExp(r'^\s*\d+\.').hasMatch(l))
           .length;
+      final isUnreleased = title.trim().toLowerCase() == 'unreleased';
 
       releases.add(
         ChangeLogRelease(
-          title: title,
+          title: isUnreleased ? lookupL10n(locale).changelogUnreleased : title,
           markdownContent: content,
           itemCount: itemCount > 0 ? itemCount : 1,
+          isUnreleased: isUnreleased,
         ),
       );
       currentLines.clear();
@@ -73,7 +75,7 @@ List<ChangeLogRelease> parseChangeLogReleases(String markdown) {
   if (releases.isEmpty && markdown.trim().isNotEmpty) {
     releases.add(
       ChangeLogRelease(
-        title: lookupL10n().changelogReleaseNotesFallback,
+        title: lookupL10n(locale).changelogReleaseNotesFallback,
         markdownContent: markdown.trim(),
         itemCount: 1,
       ),
@@ -156,11 +158,12 @@ Future<List<ChangeLogRelease>> loadChangeLogReleases({
     locale: locale,
     bundle: bundle,
   );
-  final releases = parseChangeLogReleases(rawMarkdown);
+  final releases = parseChangeLogReleases(rawMarkdown, locale: locale);
   final effectiveEnvironment = environment ?? getAppEnvironment();
 
-  if (effectiveEnvironment != AppEnvironment.production &&
-      (overridePath == null || unreleasedOverridePath != null)) {
+  if (effectiveEnvironment == AppEnvironment.production) {
+    releases.removeWhere((r) => r.isUnreleased);
+  } else if (overridePath == null || unreleasedOverridePath != null) {
     final unreleasedRaw = await loadUnreleasedChangeLogMarkdown(
       overridePath: unreleasedOverridePath,
       bundle: bundle,
@@ -171,7 +174,17 @@ Future<List<ChangeLogRelease>> loadChangeLogReleases({
         title: lookupL10n(locale).changelogUnreleased,
       );
       if (unreleased != null) {
-        releases.insert(0, unreleased);
+        if (releases.isNotEmpty && releases.first.isUnreleased) {
+          final existing = releases.first;
+          releases[0] = ChangeLogRelease(
+            title: existing.title,
+            markdownContent: '${existing.markdownContent}\n${unreleased.markdownContent}',
+            itemCount: existing.itemCount + unreleased.itemCount,
+            isUnreleased: true,
+          );
+        } else {
+          releases.insert(0, unreleased);
+        }
       }
     }
   }
