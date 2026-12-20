@@ -18,6 +18,7 @@ import 'suites/event_suite.dart' as event_suite;
 import 'suites/experimental_features_suite.dart' as experimental_features_suite;
 import 'suites/incident_controller_suite.dart' as incident_controller_suite;
 import 'suites/incident_logger_tooltip_suite.dart' as incident_logger_tooltip_suite;
+import 'suites/ios_info_plist_suite.dart' as ios_info_plist_suite;
 import 'suites/l10n_suite.dart' as l10n_suite;
 import 'suites/match_incident_suite.dart' as match_incident_suite;
 import 'suites/match_round_filter_suite.dart' as match_round_filter_suite;
@@ -67,6 +68,7 @@ void main() {
   group('experimental_features_suite', experimental_features_suite.main);
   group('incident_controller_suite', incident_controller_suite.main);
   group('incident_logger_tooltip_suite', incident_logger_tooltip_suite.main);
+  group('ios_info_plist_suite', ios_info_plist_suite.main);
   group('l10n_suite', l10n_suite.main);
   group('match_incident_suite', match_incident_suite.main);
   group('match_round_filter_suite', match_round_filter_suite.main);
