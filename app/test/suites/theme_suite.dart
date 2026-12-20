@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -372,6 +374,156 @@ void main() {
         ).hasMatch(indexHtml),
         isTrue,
         reason: 'web/index.html must declare <meta name="color-scheme" content="light dark">',
+      );
+    });
+  });
+
+  group('iOS Launch Screen Assets & Storyboard', () {
+    File resolveIosFile(String relativePath) {
+      final direct = File('ios/$relativePath');
+      return direct.existsSync() ? direct : File('app/ios/$relativePath');
+    }
+
+    int parseSrgbComponent(dynamic raw) {
+      final str = raw.toString().trim();
+      if (str.startsWith('0x') || str.startsWith('0X')) {
+        return int.parse(str.substring(2), radix: 16);
+      }
+      final value = double.parse(str);
+      return (value <= 1.0 ? value * 255 : value).round();
+    }
+
+    test('LaunchImage.imageset maps 1x/2x/3x to opaque properly sized RGB PNGs', () {
+      const imagesetBase = 'Runner/Assets.xcassets/LaunchImage.imageset';
+      final contentsFile = resolveIosFile('$imagesetBase/Contents.json');
+      expect(contentsFile.existsSync(), isTrue);
+
+      final contents = jsonDecode(contentsFile.readAsStringSync()) as Map<String, dynamic>;
+      final images = (contents['images'] as List).cast<Map<String, dynamic>>();
+
+      const expected = <String, ({String filename, int size})>{
+        '1x': (filename: 'LaunchImage.png', size: 120),
+        '2x': (filename: 'LaunchImage@2x.png', size: 240),
+        '3x': (filename: 'LaunchImage@3x.png', size: 360),
+      };
+      const pngSignature = <int>[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+
+      for (final entry in expected.entries) {
+        final match = images.firstWhere(
+          (img) => img['scale'] == entry.key && img['idiom'] == 'universal',
+          orElse: () => fail('Missing universal ${entry.key} entry in LaunchImage Contents.json'),
+        );
+        expect(match['filename'], equals(entry.value.filename));
+
+        final pngFile = resolveIosFile('$imagesetBase/${entry.value.filename}');
+        expect(pngFile.existsSync(), isTrue, reason: 'Missing ${pngFile.path}');
+
+        final bytes = pngFile.readAsBytesSync();
+        expect(bytes.length, greaterThan(33), reason: '${entry.value.filename} is too small');
+        expect(
+          bytes.sublist(0, 8),
+          equals(pngSignature),
+          reason: '${entry.value.filename} must have valid PNG magic signature',
+        );
+
+        final data = ByteData.sublistView(Uint8List.fromList(bytes));
+        final width = data.getUint32(16, Endian.big);
+        final height = data.getUint32(20, Endian.big);
+        final bitDepth = bytes[24];
+        final colorType = bytes[25];
+
+        expect(width, equals(entry.value.size), reason: '${entry.value.filename} width');
+        expect(height, equals(entry.value.size), reason: '${entry.value.filename} height');
+        expect(bitDepth, equals(8), reason: '${entry.value.filename} bit depth');
+        expect(
+          colorType,
+          equals(2),
+          reason: '${entry.value.filename} must be opaque RGB (color type 2, no alpha)',
+        );
+      }
+    });
+
+    test('LaunchBackground.colorset defines Light and Dark sRGB colors matching AppTheme', () {
+      final contentsFile = resolveIosFile(
+        'Runner/Assets.xcassets/LaunchBackground.colorset/Contents.json',
+      );
+      expect(contentsFile.existsSync(), isTrue);
+
+      final contents = jsonDecode(contentsFile.readAsStringSync()) as Map<String, dynamic>;
+      final colors = (contents['colors'] as List).cast<Map<String, dynamic>>();
+
+      Map<String, dynamic> findEntry({required bool dark}) {
+        return colors.firstWhere(
+          (entry) {
+            if (entry['idiom'] != 'universal') return false;
+            final appearances = (entry['appearances'] as List?)?.cast<Map<String, dynamic>>();
+            if (!dark) {
+              return appearances == null || appearances.isEmpty;
+            }
+            return appearances != null &&
+                appearances.any((a) => a['appearance'] == 'luminosity' && a['value'] == 'dark');
+          },
+          orElse: () => fail(
+            'Missing universal ${dark ? 'dark' : 'light (any appearance)'} entry in LaunchBackground.colorset',
+          ),
+        );
+      }
+
+      void expectMatchesAppThemeColor(Map<String, dynamic> entry, Color expected, String label) {
+        final color = entry['color'] as Map<String, dynamic>;
+        expect(color['color-space'], equals('srgb'), reason: '$label color-space');
+        final components = color['components'] as Map<String, dynamic>;
+        final r = parseSrgbComponent(components['red']);
+        final g = parseSrgbComponent(components['green']);
+        final b = parseSrgbComponent(components['blue']);
+        final alpha = double.parse(components['alpha'].toString());
+
+        expect(r, equals((expected.r * 255).round()), reason: '$label red component');
+        expect(g, equals((expected.g * 255).round()), reason: '$label green component');
+        expect(b, equals((expected.b * 255).round()), reason: '$label blue component');
+        expect(alpha, closeTo(1.0, 0.001), reason: '$label alpha component');
+      }
+
+      expectMatchesAppThemeColor(findEntry(dark: false), AppTheme.lightBackground, 'light');
+      expectMatchesAppThemeColor(findEntry(dark: true), AppTheme.darkBackground, 'dark');
+    });
+
+    test('LaunchScreen.storyboard uses LaunchBackground named color and opaque LaunchImage', () {
+      final storyboardFile = resolveIosFile('Runner/Base.lproj/LaunchScreen.storyboard');
+      expect(storyboardFile.existsSync(), isTrue);
+
+      final xml = storyboardFile.readAsStringSync();
+      expect(
+        xml.contains('<color key="backgroundColor" name="LaunchBackground"/>'),
+        isTrue,
+        reason: 'LaunchScreen.storyboard must set backgroundColor to named color LaunchBackground',
+      );
+      expect(
+        xml.contains('<namedColor name="LaunchBackground">'),
+        isTrue,
+        reason: 'LaunchScreen.storyboard must declare namedColor LaunchBackground in resources',
+      );
+      expect(
+        xml.contains('<image name="LaunchImage" width="120" height="120"/>'),
+        isTrue,
+        reason: 'LaunchScreen.storyboard must declare LaunchImage at 120x120',
+      );
+      expect(
+        xml.contains('<capability name="Named colors"'),
+        isTrue,
+        reason: 'LaunchScreen.storyboard must declare the Named colors capability',
+      );
+      expect(
+        RegExp(r'<imageView[^>]*opaque="YES"[^>]*image="LaunchImage"').hasMatch(xml),
+        isTrue,
+        reason: 'LaunchScreen.storyboard must render LaunchImage with opaque="YES"',
+      );
+      expect(
+        RegExp(
+          r'<color[^>]*key="backgroundColor"[^>]*red="1"[^>]*green="1"[^>]*blue="1"',
+        ).hasMatch(xml),
+        isFalse,
+        reason: 'LaunchScreen.storyboard must not use hardcoded white backgroundColor',
       );
     });
   });
