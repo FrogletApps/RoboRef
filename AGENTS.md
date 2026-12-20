@@ -21,6 +21,7 @@ When assisting with code modifications or feature implementations, AI agents **M
 
 ### A. User-Facing Changes & Change Log
 - **Changelog Requirement**: Whenever making a change that affects the end user (UI modifications, new features, bug fixes impacting user interaction, UX improvements), you **MUST** add a fragment file in `changelog.d/` named `YYYY.M.D-<4chars>.md` (current unpadded CalVer date matching the versioning system plus a hyphen and 4 random lowercase alphanumeric characters, e.g. `changelog.d/2026.12.19-a7k3.md`) — or create it with `npm run changelog:new -- "- **Topic**: Brief summary."` — containing `- **Topic**: Brief summary.` bullet line(s). **Never edit `app/assets/changeLog.md` directly** during feature or bugfix work. Do not include `## ` version headings in fragments. Validate with `npm run changelog:check`. Pending fragments are compiled into `app/assets/changeLog.md` via `npm run changelog:release` (or automatically on merge to `main`).
+- **Simple, Non-Technical Wording**: Keep changelog entries as short, simple, and non-technical as possible—written for referees, not developers. Describe only the user-visible change or fix in plain language and omit implementation details (e.g., `- Fixed bug: Sometimes icons wouldn't load correctly` instead of mentioning caching headers, content hashing, or internal components).
 
 ### B. Clean Slate & Zero Legacy Code Reuse
 - Do not reuse or copy code from the legacy referee.fyi implementation. All models, widgets, and sync protocols must be written clean from scratch.
