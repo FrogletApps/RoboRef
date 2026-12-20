@@ -1,5 +1,9 @@
 # Change Log
 
+## 2026.12.20+445
+
+- **Change Log**: Prevent staged unreleased changelog entries from appearing in production iOS, Android AAB, and live Web releases.
+
 ## 2026.12.20+441
 
 - **Localization**: Restrict UI localization to translated English locales to prevent mixed-language system widgets and unintended RTL layouts on non-English devices while preserving regional date and number formatting.
