@@ -1390,6 +1390,14 @@
   "@incidentsPhotoProcessingError": {
     "description": "Error message when compressing or reading a photo fails"
   },
+  "incidentsCameraPermissionDeniedError": "Camera access is disabled. You can enable it for RoboRef in your device Settings to take photos.",
+  "@incidentsCameraPermissionDeniedError": {
+    "description": "Inline error message shown when camera permission is denied or restricted when taking an incident photo"
+  },
+  "incidentsPhotoLibraryPermissionDeniedError": "Photo library access is disabled. You can enable it for RoboRef in your device Settings to attach photos.",
+  "@incidentsPhotoLibraryPermissionDeniedError": {
+    "description": "Inline error message shown when photo library permission is denied or restricted when choosing incident photos"
+  },
   "incidentsPhotoRemoveTooltip": "Remove photo",
   "@incidentsPhotoRemoveTooltip": {
     "description": "Tooltip for removing an attached photo thumbnail"

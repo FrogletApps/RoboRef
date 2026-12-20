@@ -65,6 +65,39 @@ class PhotoPickerService {
   }
 }
 
+const _genericPermissionDeniedCodes = <String>{
+  'permission_denied',
+  'access_denied',
+  'access_restricted',
+  'permission_restricted',
+  'not_authorized',
+  'unauthorized',
+};
+
+bool isCameraPermissionDeniedCode(String code) {
+  final normalized = code.trim().toLowerCase();
+  if (_genericPermissionDeniedCodes.contains(normalized)) return true;
+  if (normalized.contains('photo') || normalized.contains('gallery')) {
+    return false;
+  }
+  return normalized.contains('access_denied') ||
+      normalized.contains('access_restricted') ||
+      normalized.contains('permission_denied') ||
+      normalized.contains('permission_restricted');
+}
+
+bool isPhotoLibraryPermissionDeniedCode(String code) {
+  final normalized = code.trim().toLowerCase();
+  if (_genericPermissionDeniedCodes.contains(normalized)) return true;
+  if (normalized.contains('camera')) {
+    return false;
+  }
+  return normalized.contains('access_denied') ||
+      normalized.contains('access_restricted') ||
+      normalized.contains('permission_denied') ||
+      normalized.contains('permission_restricted');
+}
+
 final photoPickerServiceProvider = Provider<PhotoPickerService>((ref) {
   return PhotoPickerService();
 });
