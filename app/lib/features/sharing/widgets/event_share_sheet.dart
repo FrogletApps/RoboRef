@@ -773,7 +773,12 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
       sku: widget.sku,
       serverUrl: settings.serverUrl,
     );
-    final participantCount = shareState.participants.length;
+    final participants = shareState.effectiveParticipants(
+      localDeviceId: settings.deviceId,
+      localRefereeName: settings.refereeName,
+      fallbackHostName: context.l10n.commonHeadReferee,
+    );
+    final participantCount = participants.length;
     final resolution = ref.watch(refereeNameResolutionProvider);
 
     // Build disambiguated display names for the share session participants while
@@ -792,7 +797,7 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
     if (sessionAdminId.isNotEmpty && sessionAdminName.isNotEmpty) {
       shareBaseNames[sessionAdminId] = sessionAdminName;
     }
-    for (final p in shareState.participants) {
+    for (final p in participants) {
       final pId = p.deviceId.trim();
       final pName = p.refereeName.trim();
       if (pId.isNotEmpty && pName.isNotEmpty) {
@@ -986,10 +991,10 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
           child: ListView.separated(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            itemCount: shareState.participants.length,
+            itemCount: participants.length,
             separatorBuilder: (_, __) => const Divider(height: 1),
             itemBuilder: (context, idx) {
-              final participant = shareState.participants[idx];
+              final participant = participants[idx];
               final isMe = participant.deviceId == settings.deviceId;
               final isItemAdmin = participant.role == ShareRole.admin;
               final canRename = isMe || isAdmin;
