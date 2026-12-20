@@ -36,6 +36,13 @@ if [ "$SKIP_BUILD" = false ] && [ "$SKIP_WEB" = false ]; then
   "$SCRIPT_DIR/build.sh" web --dart-define=APP_ENV="$ENV"
 else
   echo ">>> Step 1/2: Skipping web build (using existing app/build/web)..."
+  if [ "$ENV" = "live" ]; then
+    STALE_UNRELEASED="$ROOT_DIR/app/build/web/assets/assets/generated/unreleasedChangeLog.md"
+    if [ -f "$STALE_UNRELEASED" ]; then
+      rm -f "$STALE_UNRELEASED"
+      echo "    Removed stale unreleased changelog asset from app/build/web."
+    fi
+  fi
 fi
 
 # Step 2: Cloudflare deploy

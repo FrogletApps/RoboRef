@@ -340,4 +340,52 @@ describe("RoboRef Web Worker (/privacy & Static Assets)", () => {
     assert.strictEqual(testRes.headers.get("X-Robots-Tag"), "noindex, nofollow");
     assert.strictEqual(await testRes.text(), manifestJson);
   });
+
+  it("blocks /assets/assets/generated/unreleasedChangeLog.md on live without calling ASSETS", async () => {
+    const worker = createWebWorker();
+    let assetsCalled = false;
+    const mockAssets = {
+      fetch: async () => {
+        assetsCalled = true;
+        return new Response("- **Draft**: Leaked.\n", { status: 200 });
+      },
+    };
+
+    for (const env of [{ ENVIRONMENT: "live", ASSETS: mockAssets }, { ASSETS: mockAssets }]) {
+      for (const method of ["GET", "HEAD"] as const) {
+        const res = await worker.fetch(
+          new Request("https://roboref.app/assets/assets/generated/unreleasedChangeLog.md", {
+            method,
+          }),
+          env
+        );
+        assert.strictEqual(res.status, 404);
+        assert.strictEqual(assetsCalled, false);
+        assert.strictEqual(await res.text(), method === "HEAD" ? "" : "Not Found");
+      }
+    }
+  });
+
+  it("delegates /assets/assets/generated/unreleasedChangeLog.md to ASSETS on test environment", async () => {
+    const worker = createWebWorker();
+    const content = "- **Draft**: Visible on test.\n";
+    let assetsCalled = false;
+
+    const res = await worker.fetch(
+      new Request("https://test.roboref.app/assets/assets/generated/unreleasedChangeLog.md"),
+      {
+        ENVIRONMENT: "test",
+        ASSETS: {
+          fetch: async () => {
+            assetsCalled = true;
+            return new Response(content, { status: 200 });
+          },
+        },
+      }
+    );
+
+    assert.strictEqual(assetsCalled, true);
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(await res.text(), content);
+  });
 });

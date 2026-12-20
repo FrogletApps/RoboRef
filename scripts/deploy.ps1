@@ -33,6 +33,13 @@ if (-not $SkipBuild -and -not $SkipWebBuild) {
     }
 } else {
     Write-Host ">>> Step 1/2: Skipping web build (using existing app/build/web)..." -ForegroundColor Yellow
+    if ($Environment -eq "live") {
+        $staleUnreleased = Join-Path $rootDir "app\build\web\assets\assets\generated\unreleasedChangeLog.md"
+        if (Test-Path $staleUnreleased) {
+            Remove-Item -Path $staleUnreleased -Force
+            Write-Host "    Removed stale unreleased changelog asset from app/build/web." -ForegroundColor Yellow
+        }
+    }
 }
 
 # Step 2: Cloudflare deployment (Web Assets)
