@@ -1,5 +1,9 @@
 # Change Log
 
+## 2026.12.20+451
+
+- **Incident Photos**: Show a clear inline message when Camera or Photo Library access is disabled in device Settings instead of a generic photo processing error.
+
 ## 2026.12.20+448
 
 - **Event Sharing**: Show the host in the Connected Referees list and display a share count of 1 when the host is the only referee in a shared session.
