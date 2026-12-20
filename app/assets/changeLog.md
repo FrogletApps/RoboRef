@@ -1,5 +1,9 @@
 # Change Log
 
+## 2026.12.20+433
+
+- **iOS Change Log**: Hid the in-app Change Log option on iOS builds for compliance with App Store regulations.
+
 ## 2026.12.20+426
 
 - Fixed bug: Sometimes icons wouldn't load correctly
