@@ -1,5 +1,9 @@
 # Change Log
 
+## Unreleased
+
+- **Shared Event Links**: Scanning a shared event QR code or opening a RoboRef link now opens directly in the installed Android or iOS app, or falls back to the web app if not installed.
+
 ## 2026.12.20+457
 
 - **iOS Local Network Privacy**: Added iOS Local Network permission description explaining venue LAN sync access (e.g., roboref.local).
