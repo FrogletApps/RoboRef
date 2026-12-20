@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Optional version heading override (e.g. 2026.12.19+395)'
+        description: 'Optional version heading override to stamp (default: compile fragments into ## Unreleased)'
         required: false
         type: string
 

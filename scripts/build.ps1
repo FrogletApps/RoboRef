@@ -34,19 +34,57 @@ Write-Host " Build Number: $buildNumber" -ForegroundColor Yellow
 Write-Host " Full Version: $versionName+$buildNumber" -ForegroundColor Yellow
 Write-Host "========================================" -ForegroundColor Cyan
 
-Write-Host "`n>>> Updating unreleased changelog preview..." -ForegroundColor Cyan
-$unreleasedAssetPath = Join-Path $PSScriptRoot "..\app\assets\generated\unreleasedChangeLog.md"
-if (Get-Command node -ErrorAction SilentlyContinue) {
-    if ($ExtraArgs) {
-        node "$PSScriptRoot\changelog.mjs" stage --target $Target "--" @ExtraArgs
+$isIosTarget = $Target -ieq "ipa" -or $Target -ieq "ios"
+if (-not $isIosTarget) {
+    Write-Host "`n>>> Updating changelog..." -ForegroundColor Cyan
+    $unreleasedAssetPath = Join-Path $PSScriptRoot "..\app\assets\generated\unreleasedChangeLog.md"
+    $changelogPath = Join-Path $PSScriptRoot "..\app\assets\changeLog.md"
+    $fullVersion = "$versionName+$buildNumber"
+    if (Get-Command node -ErrorAction SilentlyContinue) {
+        if ($ExtraArgs) {
+            node "$PSScriptRoot\changelog.mjs" stage --target $Target --version $fullVersion "--" @ExtraArgs
+        } else {
+            node "$PSScriptRoot\changelog.mjs" stage --target $Target --version $fullVersion
+        }
+        if ($LASTEXITCODE -ne 0) { throw "Failed to update changelog" }
     } else {
-        node "$PSScriptRoot\changelog.mjs" stage --target $Target
-    }
-    if ($LASTEXITCODE -ne 0) { throw "Failed to update unreleased changelog preview" }
-} else {
-    Write-Host "    (node not found; clearing any stale unreleased changelog preview)" -ForegroundColor DarkGray
-    if (Test-Path $unreleasedAssetPath) {
-        Remove-Item -Path $unreleasedAssetPath -Force
+        Write-Host "    (node not found; clearing any stale unreleased changelog preview)" -ForegroundColor DarkGray
+        if (Test-Path $unreleasedAssetPath) {
+            Remove-Item -Path $unreleasedAssetPath -Force
+        }
+        $isStampTarget = $Target -ieq "web" -or $Target -ieq "appbundle" -or $Target -ieq "aab"
+        if ($isStampTarget -and (Test-Path $changelogPath)) {
+            $hasNonProdArg = $false
+            if ($ExtraArgs) {
+                $appEnv = $null
+                $buildMode = "release"
+                for ($i = 0; $i -lt $ExtraArgs.Count; $i++) {
+                    $arg = $ExtraArgs[$i]
+                    if ($arg -like "--dart-define=APP_ENV=*") {
+                        $appEnv = $arg.Substring("--dart-define=APP_ENV=".Length).Trim().ToLower()
+                    } elseif ($arg -eq "--dart-define" -and ($i + 1) -lt $ExtraArgs.Count) {
+                        $next = $ExtraArgs[$i + 1]
+                        if ($next -like "APP_ENV=*") {
+                            $appEnv = $next.Substring("APP_ENV=".Length).Trim().ToLower()
+                        }
+                        $i++
+                    } elseif ($arg -eq "--debug" -or $arg -eq "--profile" -or $arg -eq "--release") {
+                        $buildMode = $arg.Substring(2)
+                    }
+                }
+                if ($appEnv -in @("local", "dev", "development", "test", "staging")) {
+                    $hasNonProdArg = $true
+                } elseif ($appEnv -notin @("live", "prod", "production") -and $buildMode -in @("debug", "profile")) {
+                    $hasNonProdArg = $true
+                }
+            }
+            if (-not $hasNonProdArg) {
+                $changelogContent = Get-Content -Path $changelogPath -Raw
+                if ($changelogContent -match "(?mi)^##\s+Unreleased\s*$") {
+                    throw "Node.js is required to replace the '## Unreleased' header in app/assets/changeLog.md with '$fullVersion' for $Target builds."
+                }
+            }
+        }
     }
 }
 

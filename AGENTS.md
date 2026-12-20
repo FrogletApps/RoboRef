@@ -20,7 +20,7 @@ Welcome! This file (`AGENTS.md`) contains primary guidelines and context for AI 
 When assisting with code modifications or feature implementations, AI agents **MUST** follow these core guidelines:
 
 ### A. User-Facing Changes & Change Log
-- **Changelog Requirement**: Whenever making a change that affects the end user (UI modifications, new features, bug fixes impacting user interaction, UX improvements), you **MUST** add a fragment file in `changelog.d/` named `YYYY.M.D-<4chars>.md` (current unpadded CalVer date matching the versioning system plus a hyphen and 4 random lowercase alphanumeric characters, e.g. `changelog.d/2026.12.19-a7k3.md`) — or create it with `npm run changelog:new -- "- **Topic**: Brief summary."` — containing `- **Topic**: Brief summary.` bullet line(s). **Never edit `app/assets/changeLog.md` directly** during feature or bugfix work. Do not include `## ` version headings in fragments. Validate with `npm run changelog:check`. Pending fragments are compiled into `app/assets/changeLog.md` via `npm run changelog:release` (or automatically on merge to `main`).
+- **Changelog Requirement**: Whenever making a change that affects the end user (UI modifications, new features, bug fixes impacting user interaction, UX improvements), you **MUST** add a fragment file in `changelog.d/` named `YYYY.M.D-<4chars>.md` (current unpadded CalVer date matching the versioning system plus a hyphen and 4 random lowercase alphanumeric characters, e.g. `changelog.d/2026.12.19-a7k3.md`) — or create it with `npm run changelog:new -- "- **Topic**: Brief summary."` — containing `- **Topic**: Brief summary.` bullet line(s). **Never edit `app/assets/changeLog.md` directly** during feature or bugfix work. Do not include `## ` version headings in fragments. Validate with `npm run changelog:check`. Pending fragments are compiled into an `## Unreleased` section at the top of `app/assets/changeLog.md` via `npm run changelog:release` (or automatically on merge to `main`), and live Web and Android AAB builds automatically replace `## Unreleased` with `## YYYY.M.D+<buildNumber>` (iOS builds skip changelog checks since the in-app Change Log is not present on iOS).
 - **Simple, Non-Technical Wording**: Keep changelog entries as short, simple, and non-technical as possible—written for referees, not developers. Describe only the user-visible change or fix in plain language and omit implementation details (e.g., `- Fixed bug: Sometimes icons wouldn't load correctly` instead of mentioning caching headers, content hashing, or internal components).
 
 ### B. Clean Slate & Zero Legacy Code Reuse
@@ -69,9 +69,10 @@ flutter analyze
 # Changelog Fragments (at repo root)
 npm run changelog:new      # Create a new YYYY.M.D-<4chars>.md fragment in changelog.d/
 npm run changelog:check    # Validate pending fragment filenames and contents in changelog.d/
-npm run changelog:stage    # Stage pending fragments into gitignored Unreleased preview asset (auto-run by build scripts)
+npm run changelog:stage    # Stage pending fragments into gitignored Unreleased preview asset or stamp ## Unreleased on live web/AAB builds (auto-run by build scripts; skipped on iOS)
+npm run changelog:stamp    # Replace a top ## Unreleased heading in app/assets/changeLog.md with YYYY.M.D+<build>
 npm run changelog:preview  # Preview compiled release notes without modifying files
-npm run changelog:release  # Compile fragments into app/assets/changeLog.md and remove them
+npm run changelog:release  # Compile fragments into ## Unreleased in app/assets/changeLog.md and remove them
 npm run test:changelog     # Run changelog script unit tests
 
 # Web Worker (/privacy & Static Assets, at repo root)

@@ -15,6 +15,7 @@
     "changelog:new": "node scripts/changelog.mjs new",
     "changelog:check": "node scripts/changelog.mjs check",
     "changelog:stage": "node scripts/changelog.mjs stage",
+    "changelog:stamp": "node scripts/changelog.mjs stamp",
     "changelog:preview": "node scripts/changelog.mjs release --dry-run",
     "changelog:release": "node scripts/changelog.mjs release",
     "test:changelog": "node --test scripts/changelog.test.mjs",
