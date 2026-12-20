@@ -34,25 +34,20 @@ Write-Host " Build Number: $buildNumber" -ForegroundColor Yellow
 Write-Host " Full Version: $versionName+$buildNumber" -ForegroundColor Yellow
 Write-Host "========================================" -ForegroundColor Cyan
 
-Write-Host "`n>>> Staging unreleased changelog fragments..." -ForegroundColor Cyan
+Write-Host "`n>>> Updating unreleased changelog preview..." -ForegroundColor Cyan
+$unreleasedAssetPath = Join-Path $PSScriptRoot "..\app\assets\generated\unreleasedChangeLog.md"
 if (Get-Command node -ErrorAction SilentlyContinue) {
-    $isLiveBuild = $false
     if ($ExtraArgs) {
-        foreach ($arg in $ExtraArgs) {
-            if ($arg -match "APP_ENV=live") {
-                $isLiveBuild = $true
-                break
-            }
-        }
-    }
-    if ($isLiveBuild) {
-        node "$PSScriptRoot\changelog.mjs" stage --clear
+        node "$PSScriptRoot\changelog.mjs" stage --target $Target "--" @ExtraArgs
     } else {
-        node "$PSScriptRoot\changelog.mjs" stage
+        node "$PSScriptRoot\changelog.mjs" stage --target $Target
     }
-    if ($LASTEXITCODE -ne 0) { throw "Failed to stage unreleased changelog fragments" }
+    if ($LASTEXITCODE -ne 0) { throw "Failed to update unreleased changelog preview" }
 } else {
-    Write-Host "    (node not found; skipping unreleased changelog staging)" -ForegroundColor DarkGray
+    Write-Host "    (node not found; clearing any stale unreleased changelog preview)" -ForegroundColor DarkGray
+    if (Test-Path $unreleasedAssetPath) {
+        Remove-Item -Path $unreleasedAssetPath -Force
+    }
 }
 
 Write-Host "`n>>> Building Flutter Client ($Target)..." -ForegroundColor Cyan
@@ -62,7 +57,25 @@ try {
     if (-not $env:GRADLE_OPTS -or $env:GRADLE_OPTS -notmatch "--enable-native-access") {
         $env:GRADLE_OPTS = "$($env:GRADLE_OPTS) --enable-native-access=ALL-UNNAMED".Trim()
     }
-    flutter build $Target --build-name=$versionName --build-number=$buildNumber @ExtraArgs
+    $flutterArgs = @("build", $Target, "--build-name=$versionName", "--build-number=$buildNumber")
+    if ($Target -eq "web") {
+        $hasContentHashFlag = $false
+        if ($ExtraArgs) {
+            foreach ($arg in $ExtraArgs) {
+                if ($arg -eq "--web-content-hash" -or $arg -eq "--no-web-content-hash") {
+                    $hasContentHashFlag = $true
+                    break
+                }
+            }
+        }
+        if (-not $hasContentHashFlag) {
+            $flutterArgs += "--web-content-hash"
+        }
+    }
+    if ($ExtraArgs) {
+        $flutterArgs += $ExtraArgs
+    }
+    flutter @flutterArgs
     if ($LASTEXITCODE -ne 0) { throw "Flutter build failed for target '$Target'" }
     Write-Host ">>> Flutter client ($Target) build completed successfully." -ForegroundColor Green
 } finally {

@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,6 +25,7 @@ class SettingsScreen extends ConsumerStatefulWidget {
   final bool? isEventManagePage;
   final String? eventSku;
   final String? overrideVersion;
+  final bool? overrideIsWeb;
 
   const SettingsScreen({
     super.key,
@@ -31,6 +33,7 @@ class SettingsScreen extends ConsumerStatefulWidget {
     this.isEventManagePage,
     this.eventSku,
     this.overrideVersion,
+    this.overrideIsWeb,
   });
 
   @override
@@ -208,7 +211,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ? formatEventDateRange(
                 event.startDate,
                 event.endDate,
-                Localizations.maybeLocaleOf(context)?.toString(),
+                getUserLocale(context),
               )
             : '';
         final locationSummary = event != null
@@ -907,30 +910,34 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 env,
               ),
               const SizedBox(height: 10),
-              Card(
-                margin: EdgeInsets.zero,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  side: BorderSide(
-                    color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.35),
+              if (AppRouter.isChangelogAvailable(
+                isWeb: widget.overrideIsWeb ?? kIsWeb,
+              )) ...[
+                Card(
+                  margin: EdgeInsets.zero,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    side: BorderSide(
+                      color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: ListTile(
+                    leading: Icon(
+                      Icons.history_rounded,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    title: Text(
+                      context.l10n.changelogTitle,
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                    ),
+                    trailing: const Icon(Icons.chevron_right, size: 20),
+                    onTap: () {
+                      AppRouter.push(context, AppRoutes.changelog);
+                    },
                   ),
                 ),
-                child: ListTile(
-                  leading: Icon(
-                    Icons.history_rounded,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                  title: Text(
-                    context.l10n.changelogTitle,
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                  ),
-                  trailing: const Icon(Icons.chevron_right, size: 20),
-                  onTap: () {
-                    AppRouter.push(context, AppRoutes.changelog);
-                  },
-                ),
-              ),
-              const SizedBox(height: 10),
+                const SizedBox(height: 10),
+              ],
               Card(
                 margin: EdgeInsets.zero,
                 shape: RoundedRectangleBorder(

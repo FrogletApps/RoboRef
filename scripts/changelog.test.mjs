@@ -1,8 +1,10 @@
 import { afterEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import {
   FRAGMENT_FILENAME_REGEX,
@@ -12,7 +14,9 @@ import {
   generateFragmentFilename,
   insertReleaseIntoChangelog,
   listFragments,
+  parseStageArgs,
   releaseChangelog,
+  shouldStageForBuild,
   stageUnreleasedChangelog,
   validateFragmentContent,
   validateFragmentFilename,
@@ -483,5 +487,161 @@ describe('stageUnreleasedChangelog', () => {
       version: '2026.12.19+395',
     });
     assert.equal(fs.existsSync(unreleasedPath), false);
+  });
+});
+
+describe('shouldStageForBuild and stage --target CLI', () => {
+  it('clears staged fragments for default and --release builds across store and web targets', () => {
+    for (const target of ['ipa', 'ios', 'appbundle', 'aab', 'web', 'apk']) {
+      assert.equal(shouldStageForBuild({ target, args: [] }), false, target);
+      assert.equal(shouldStageForBuild({ target, args: ['--release'] }), false, `${target} --release`);
+    }
+  });
+
+  it('clears staged fragments for explicit production APP_ENV even with --debug or --profile', () => {
+    for (const env of ['live', 'prod', 'production', 'LIVE', ' Production ']) {
+      assert.equal(
+        shouldStageForBuild({
+          target: 'ipa',
+          args: ['--debug', `--dart-define=APP_ENV=${env}`],
+        }),
+        false
+      );
+      assert.equal(
+        shouldStageForBuild({
+          target: 'appbundle',
+          args: ['--profile', '--dart-define', `APP_ENV=${env}`],
+        }),
+        false
+      );
+    }
+  });
+
+  it('stages fragments for explicit local/dev/test/staging APP_ENV and --debug/--profile modes', () => {
+    for (const env of ['local', 'dev', 'development', 'test', 'staging', 'TEST']) {
+      assert.equal(
+        shouldStageForBuild({
+          target: 'web',
+          args: [`--dart-define=APP_ENV=${env}`],
+        }),
+        true,
+        `APP_ENV=${env}`
+      );
+      assert.equal(
+        shouldStageForBuild({
+          target: 'appbundle',
+          args: ['--dart-define', `APP_ENV=${env}`],
+        }),
+        true,
+        `separate APP_ENV=${env}`
+      );
+    }
+
+    assert.equal(shouldStageForBuild({ target: 'ipa', args: ['--debug'] }), true);
+    assert.equal(shouldStageForBuild({ target: 'apk', args: ['--profile'] }), true);
+  });
+
+  it('respects last-one-wins ordering for repeated APP_ENV and mode flags', () => {
+    assert.equal(
+      shouldStageForBuild({
+        target: 'web',
+        args: ['--dart-define=APP_ENV=test', '--dart-define=APP_ENV=live'],
+      }),
+      false
+    );
+    assert.equal(
+      shouldStageForBuild({
+        target: 'web',
+        args: ['--dart-define=APP_ENV=live', '--dart-define=APP_ENV=test'],
+      }),
+      true
+    );
+    assert.equal(
+      shouldStageForBuild({
+        target: 'apk',
+        args: ['--debug', '--release'],
+      }),
+      false
+    );
+    assert.equal(
+      shouldStageForBuild({
+        target: 'apk',
+        args: ['--release', '--profile'],
+      }),
+      true
+    );
+  });
+
+  it('parseStageArgs parses --target, --clear, and forwarded build args after --', () => {
+    const parsed = parseStageArgs([
+      '--target',
+      'web',
+      '--',
+      '--dart-define=APP_ENV=test',
+      '--obfuscate',
+    ]);
+    assert.equal(parsed.target, 'web');
+    assert.equal(parsed.clear, false);
+    assert.deepEqual(parsed.buildArgs, ['--dart-define=APP_ENV=test', '--obfuscate']);
+
+    const parsedEq = parseStageArgs(['--target=ipa', '--clear']);
+    assert.equal(parsedEq.target, 'ipa');
+    assert.equal(parsedEq.clear, true);
+    assert.deepEqual(parsedEq.buildArgs, []);
+
+    assert.throws(() => parseStageArgs(['--target']), /Missing value for --target/);
+    assert.throws(() => parseStageArgs(['--target', '--']), /Missing value for --target/);
+    assert.throws(() => parseStageArgs(['--target=']), /Missing value for --target/);
+    assert.throws(() => parseStageArgs(['--unknown']), /Unknown option/);
+  });
+
+  it('CLI stage --target clears release targets and stages test targets', () => {
+    const scriptDir = path.dirname(fileURLToPath(import.meta.url));
+    const scriptPath = path.join(scriptDir, 'changelog.mjs');
+    const repoRoot = path.resolve(scriptDir, '..');
+    const unreleasedPath = path.join(repoRoot, 'app', 'assets', 'generated', 'unreleasedChangeLog.md');
+    const hadExisting = fs.existsSync(unreleasedPath);
+    const existingContent = hadExisting ? fs.readFileSync(unreleasedPath) : null;
+
+    const runStage = (...args) =>
+      execFileSync(process.execPath, [scriptPath, 'stage', ...args], {
+        cwd: repoRoot,
+        encoding: 'utf8',
+      });
+
+    try {
+      for (const targetArgs of [
+        ['--target', 'ipa'],
+        ['--target', 'appbundle'],
+        ['--target', 'web'],
+        ['--target', 'web', '--', '--dart-define=APP_ENV=live'],
+      ]) {
+        fs.mkdirSync(path.dirname(unreleasedPath), { recursive: true });
+        fs.writeFileSync(unreleasedPath, '- **Stale**: Should be cleared.\n', 'utf8');
+        runStage(...targetArgs);
+        assert.equal(
+          fs.existsSync(unreleasedPath),
+          false,
+          `Expected ${targetArgs.join(' ')} to clear staged unreleased file`
+        );
+      }
+
+      const pendingFiles = listFragments(path.join(repoRoot, 'changelog.d'));
+      if (pendingFiles.length > 0) {
+        runStage('--target', 'web', '--', '--dart-define=APP_ENV=test');
+        assert.equal(
+          fs.existsSync(unreleasedPath),
+          true,
+          'Expected APP_ENV=test to stage pending fragments'
+        );
+      }
+    } finally {
+      if (hadExisting && existingContent !== null) {
+        fs.mkdirSync(path.dirname(unreleasedPath), { recursive: true });
+        fs.writeFileSync(unreleasedPath, existingContent);
+      } else if (fs.existsSync(unreleasedPath)) {
+        fs.unlinkSync(unreleasedPath);
+      }
+    }
   });
 });

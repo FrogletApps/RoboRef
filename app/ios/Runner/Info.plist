@@ -51,5 +51,7 @@
 	<string>RoboRef accesses your photo library only when you choose to attach an existing photo to an incident note.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>RoboRef accesses your local network only when you choose to connect to a tournament venue's local sync server (such as roboref.local).</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 </dict>
 </plist>

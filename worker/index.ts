@@ -13,6 +13,48 @@ function isNonLiveRequest(url: URL, env: Env): boolean {
   );
 }
 
+function isHtmlResponse(res: Response): boolean {
+  const contentType = (res.headers.get("Content-Type") || "").toLowerCase();
+  return contentType.includes("text/html");
+}
+
+async function fetchPrivacyMarkdown(
+  requestUrl: string,
+  assets: { fetch: typeof fetch }
+): Promise<string | null> {
+  const assetUrl = new URL("/assets/assets/privacy.md", requestUrl);
+  const res = await assets.fetch(new Request(assetUrl));
+  if (res.ok && !isHtmlResponse(res)) {
+    return await res.text();
+  }
+  await res.body?.cancel();
+
+  const manifestUrl = new URL("/precache_manifest.json", requestUrl);
+  const manifestRes = await assets.fetch(new Request(manifestUrl));
+  if (!manifestRes.ok || isHtmlResponse(manifestRes)) {
+    await manifestRes.body?.cancel();
+    return null;
+  }
+
+  const manifest = (await manifestRes.json()) as { entries?: Array<{ url?: string }> };
+  const privacyEntry = manifest?.entries?.find(
+    (entry) =>
+      typeof entry?.url === "string" &&
+      /^assets\/assets\/privacy(?:\.[0-9a-f]+)?\.md$/i.test(entry.url)
+  );
+  if (!privacyEntry?.url) {
+    return null;
+  }
+
+  const hashedUrl = new URL("/" + privacyEntry.url.replace(/^\/+/, ""), requestUrl);
+  const hashedRes = await assets.fetch(new Request(hashedUrl));
+  if (hashedRes.ok && !isHtmlResponse(hashedRes)) {
+    return await hashedRes.text();
+  }
+  await hashedRes.body?.cancel();
+  return null;
+}
+
 export function createWebWorker() {
   let cachedPrivacyMarkdown: string | null = null;
 
@@ -27,10 +69,9 @@ export function createWebWorker() {
 
         if (!markdown && env?.ASSETS) {
           try {
-            const assetUrl = new URL("/assets/assets/privacy.md", request.url);
-            const res = await env.ASSETS.fetch(new Request(assetUrl));
-            if (res.ok) {
-              markdown = await res.text();
+            const loaded = await fetchPrivacyMarkdown(request.url, env.ASSETS);
+            if (loaded !== null) {
+              markdown = loaded;
               cachedPrivacyMarkdown = markdown;
             }
           } catch (err) {
@@ -141,6 +182,18 @@ export function createWebWorker() {
         }
 
         return makeWellKnownNotFound();
+      }
+
+      if (/^\/assets\/assets\/generated\/unreleasedChangeLog(?:\.[0-9a-f]+)?\.md$/i.test(url.pathname)) {
+        if (!nonLive) {
+          return new Response(request.method === "HEAD" ? null : "Not Found", {
+            status: 404,
+            headers: {
+              "Content-Type": "text/plain; charset=utf-8",
+              "Cache-Control": "public, max-age=0, must-revalidate",
+            },
+          });
+        }
       }
 
       if (env?.ASSETS) {

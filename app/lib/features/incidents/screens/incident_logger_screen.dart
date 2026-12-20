@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -819,6 +820,14 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
           _photoError = null;
         });
       }
+    } on PlatformException catch (e) {
+      if (mounted) {
+        setState(() {
+          _photoError = isCameraPermissionDeniedCode(e.code)
+              ? context.l10n.incidentsCameraPermissionDeniedError
+              : context.l10n.incidentsPhotoProcessingError;
+        });
+      }
     } catch (_) {
       if (mounted) {
         setState(() => _photoError = context.l10n.incidentsPhotoProcessingError);
@@ -852,6 +861,14 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
           }
           _photosDirty = true;
           _photoError = exceededLimit ? context.l10n.incidentsPhotoLimitReached(kMaxPhotosPerNote) : null;
+        });
+      }
+    } on PlatformException catch (e) {
+      if (mounted) {
+        setState(() {
+          _photoError = isPhotoLibraryPermissionDeniedCode(e.code)
+              ? context.l10n.incidentsPhotoLibraryPermissionDeniedError
+              : context.l10n.incidentsPhotoProcessingError;
         });
       }
     } catch (_) {

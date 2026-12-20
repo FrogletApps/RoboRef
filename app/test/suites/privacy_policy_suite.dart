@@ -169,4 +169,106 @@ void main() {
       expect(find.text('Privacy Policy'), findsWidgets);
     });
   });
+
+  group('iOS App Privacy Manifest Tests', () {
+    test('ios/Runner/PrivacyInfo.xcprivacy declares tracking, collected data types, and required reason APIs', () {
+      final manifest = File('ios/Runner/PrivacyInfo.xcprivacy');
+      expect(manifest.existsSync(), isTrue, reason: 'ios/Runner/PrivacyInfo.xcprivacy must exist for ITMS-91053 compliance');
+
+      final content = manifest.readAsStringSync();
+      expect(content, contains('<!DOCTYPE plist'));
+      expect(content, contains('<plist version="1.0">'));
+
+      expect(
+        RegExp(r'<key>NSPrivacyTracking</key>\s*<false/>').hasMatch(content),
+        isTrue,
+        reason: 'NSPrivacyTracking must be false',
+      );
+      expect(
+        RegExp(r'<key>NSPrivacyTrackingDomains</key>\s*<array/>').hasMatch(content),
+        isTrue,
+        reason: 'NSPrivacyTrackingDomains must be empty',
+      );
+
+      // Required Reason APIs
+      expect(
+        RegExp(
+          r'<key>NSPrivacyAccessedAPIType</key>\s*<string>NSPrivacyAccessedAPICategoryUserDefaults</string>\s*<key>NSPrivacyAccessedAPITypeReasons</key>\s*<array>\s*<string>CA92\.1</string>\s*</array>',
+        ).hasMatch(content),
+        isTrue,
+        reason: 'UserDefaults must declare CA92.1 reason code',
+      );
+      expect(
+        RegExp(
+          r'<key>NSPrivacyAccessedAPIType</key>\s*<string>NSPrivacyAccessedAPICategoryFileTimestamp</string>\s*<key>NSPrivacyAccessedAPITypeReasons</key>\s*<array>\s*<string>C617\.1</string>\s*</array>',
+        ).hasMatch(content),
+        isTrue,
+        reason: 'FileTimestamp must declare C617.1 reason code',
+      );
+
+      // Collected data types (aligned with privacy policy & optional cloud sync)
+      for (final dataType in [
+        'NSPrivacyCollectedDataTypeOtherUserContent',
+        'NSPrivacyCollectedDataTypePhotosorVideos',
+        'NSPrivacyCollectedDataTypeDeviceID',
+      ]) {
+        expect(
+          RegExp(
+            '<key>NSPrivacyCollectedDataType</key>\\s*<string>$dataType</string>\\s*'
+            '<key>NSPrivacyCollectedDataTypeLinked</key>\\s*<false/>\\s*'
+            '<key>NSPrivacyCollectedDataTypeTracking</key>\\s*<false/>\\s*'
+            '<key>NSPrivacyCollectedDataTypePurposes</key>\\s*<array>\\s*'
+            '<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>\\s*</array>',
+          ).hasMatch(content),
+          isTrue,
+          reason: '$dataType must be declared as unlinked, non-tracking, and for App Functionality',
+        );
+      }
+
+      expect(
+        RegExp(r'<key>NSPrivacyCollectedDataTypeLinked</key>\s*<true/>').hasMatch(content),
+        isFalse,
+      );
+      expect(
+        RegExp(r'<key>NSPrivacyCollectedDataTypeTracking</key>\s*<true/>').hasMatch(content),
+        isFalse,
+      );
+    });
+
+    test('ios/Runner.xcodeproj/project.pbxproj registers PrivacyInfo.xcprivacy in Runner target resources', () {
+      final pbxproj = File('ios/Runner.xcodeproj/project.pbxproj');
+      expect(pbxproj.existsSync(), isTrue);
+
+      final content = pbxproj.readAsStringSync();
+      expect(
+        RegExp(
+          r'A10002432F00000100243001 /\* PrivacyInfo\.xcprivacy \*/ = \{isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text\.plist\.xml; path = PrivacyInfo\.xcprivacy; sourceTree = "<group>"; \};',
+        ).hasMatch(content),
+        isTrue,
+        reason: 'PBXFileReference must register PrivacyInfo.xcprivacy with text.plist.xml',
+      );
+      expect(
+        RegExp(
+          r'A10002432F00000200243001 /\* PrivacyInfo\.xcprivacy in Resources \*/ = \{isa = PBXBuildFile; fileRef = A10002432F00000100243001 /\* PrivacyInfo\.xcprivacy \*/; \};',
+        ).hasMatch(content),
+        isTrue,
+        reason: 'PBXBuildFile must reference the PrivacyInfo.xcprivacy PBXFileReference',
+      );
+
+      final runnerGroupMatch = RegExp(
+        r'97C146F01CF9000F007C117D /\* Runner \*/ = \{[\s\S]*?children = \(([\s\S]*?)\);',
+      ).firstMatch(content);
+      expect(runnerGroupMatch, isNotNull);
+      expect(runnerGroupMatch!.group(1), contains('A10002432F00000100243001 /* PrivacyInfo.xcprivacy */,'));
+
+      final runnerResourcesMatch = RegExp(
+        r'97C146EC1CF9000F007C117D /\* Resources \*/ = \{[\s\S]*?files = \(([\s\S]*?)\);',
+      ).firstMatch(content);
+      expect(runnerResourcesMatch, isNotNull);
+      expect(
+        runnerResourcesMatch!.group(1),
+        contains('A10002432F00000200243001 /* PrivacyInfo.xcprivacy in Resources */,'),
+      );
+    });
+  });
 }

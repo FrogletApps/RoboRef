@@ -307,6 +307,72 @@ export function checkFragments({ fragmentsDir = DEFAULT_FRAGMENTS_DIR } = {}) {
 }
 
 /**
+ * Determines whether unreleased changelog fragments should be staged for a Flutter build,
+ * mirroring `resolveAppEnvironment` in `app/lib/core/utils/sku_utils.dart`.
+ *
+ * Defaults to clearing (returning `false`) for release/store builds (`ipa`, `ios`, `appbundle`,
+ * `aab`, `web`, `apk`, etc.) unless an explicit non-production `APP_ENV` or `--debug`/`--profile`
+ * mode flag is passed.
+ */
+export function shouldStageForBuild({ target = '', args = [] } = {}) {
+  let appEnv = null;
+  let buildMode = 'release';
+
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (typeof arg !== 'string') continue;
+
+    if (arg.startsWith('--dart-define=')) {
+      const def = arg.slice('--dart-define='.length);
+      if (def.startsWith('APP_ENV=')) {
+        appEnv = def.slice('APP_ENV='.length).trim().toLowerCase();
+      }
+      continue;
+    }
+
+    if (arg === '--dart-define') {
+      const next = args[i + 1];
+      if (typeof next === 'string') {
+        if (next.startsWith('APP_ENV=')) {
+          appEnv = next.slice('APP_ENV='.length).trim().toLowerCase();
+        }
+        i += 1;
+      }
+      continue;
+    }
+
+    if (arg === '--debug' || arg === '--profile' || arg === '--release') {
+      buildMode = arg.slice(2);
+    }
+  }
+
+  // 1. Explicit APP_ENV takes precedence.
+  if (appEnv !== null && appEnv !== '') {
+    if (appEnv === 'live' || appEnv === 'prod' || appEnv === 'production') {
+      return false;
+    }
+    if (
+      appEnv === 'local' ||
+      appEnv === 'dev' ||
+      appEnv === 'development' ||
+      appEnv === 'test' ||
+      appEnv === 'staging'
+    ) {
+      return true;
+    }
+  }
+
+  // 2. Debug and profile builds stage unreleased previews.
+  if (buildMode === 'debug' || buildMode === 'profile') {
+    return true;
+  }
+
+  // 3. Default/release builds (including ipa, ios, appbundle, aab, web, apk) clear staged entries.
+  void target;
+  return false;
+}
+
+/**
  * Compiles pending fragments into a gitignored staged asset for local/dev preview
  * without modifying `app/assets/changeLog.md` or deleting fragments.
  * Pass `clear: true` (or have zero pending fragments) to remove any existing staged file.
@@ -432,7 +498,7 @@ function printHelp() {
       'Usage:',
       '  node scripts/changelog.mjs new [entry...]',
       '  node scripts/changelog.mjs check',
-      '  node scripts/changelog.mjs stage [--clear]',
+      '  node scripts/changelog.mjs stage [--clear] [--target <target> [-- <build-args...>]]',
       '  node scripts/changelog.mjs release [--version <ver>] [--dry-run] [--keep]',
       '  node scripts/changelog.mjs --help',
       '',
@@ -443,28 +509,48 @@ function printHelp() {
       '  release  Compile fragments into app/assets/changeLog.md.',
       '',
       'Options:',
-      '  --clear          Remove the staged unreleased changelog file (stage command).',
-      '  --version <ver>  Override the release heading (default: YYYY.M.D+<git_commit_count>).',
-      '  --dry-run        Print the resulting release notes without modifying files.',
-      '  --keep           Keep fragment files after updating changeLog.md.',
+      '  --clear                Remove the staged unreleased changelog file (stage command).',
+      '  --target <target>      Evaluate Flutter build target/args to decide stage vs. clear (stage command).',
+      '  -- <build-args...>     Flutter build arguments forwarded when using --target.',
+      '  --version <ver>        Override the release heading (default: YYYY.M.D+<git_commit_count>).',
+      '  --dry-run              Print the resulting release notes without modifying files.',
+      '  --keep                 Keep fragment files after updating changeLog.md.',
     ].join('\n')
   );
 }
 
-function parseStageArgs(args) {
+export function parseStageArgs(args) {
   let clear = false;
+  let target;
+  const buildArgs = [];
 
-  for (const arg of args) {
-    if (arg === '--clear') {
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (arg === '--') {
+      buildArgs.push(...args.slice(i + 1));
+      break;
+    } else if (arg === '--clear') {
       clear = true;
+    } else if (arg === '--target') {
+      const next = args[i + 1];
+      if (!next || next === '--') {
+        throw new Error('Missing value for --target.');
+      }
+      target = next;
+      i += 1;
+    } else if (arg.startsWith('--target=')) {
+      target = arg.slice('--target='.length);
+      if (!target) {
+        throw new Error('Missing value for --target.');
+      }
     } else if (arg === '--help' || arg === '-h') {
-      return { help: true, clear: false };
+      return { help: true, clear: false, target: undefined, buildArgs: [] };
     } else {
       throw new Error(`Unknown option: ${arg}`);
     }
   }
 
-  return { clear, help: false };
+  return { clear, target, buildArgs, help: false };
 }
 
 function parseReleaseArgs(args) {
@@ -540,8 +626,13 @@ function runCli(argv) {
       return 0;
     }
 
-    const result = stageUnreleasedChangelog({ clear: options.clear });
-    if (options.clear) {
+    const shouldClear =
+      options.clear ||
+      (options.target !== undefined &&
+        !shouldStageForBuild({ target: options.target, args: options.buildArgs }));
+
+    const result = stageUnreleasedChangelog({ clear: shouldClear });
+    if (shouldClear) {
       console.log(
         result.removed
           ? 'Cleared staged unreleased changelog.'

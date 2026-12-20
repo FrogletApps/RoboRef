@@ -39,6 +39,66 @@ class EventShareState {
     this.isSessionTimedOut = false,
   });
 
+  List<ShareParticipantModel> effectiveParticipants({
+    String? localDeviceId,
+    String? localRefereeName,
+    String fallbackHostName = 'Head Referee',
+  }) {
+    if (!isShared) return const [];
+
+    final result = List<ShareParticipantModel>.from(participants);
+    final trimmedLocalId = localDeviceId?.trim() ?? '';
+    final trimmedLocalName = localRefereeName?.trim() ?? '';
+    final trimmedAdminId = adminDeviceId?.trim() ?? '';
+    final trimmedAdminName = adminRefereeName?.trim() ?? '';
+
+    final effectiveHostId = trimmedAdminId.isNotEmpty
+        ? trimmedAdminId
+        : (role == ShareRole.admin ? trimmedLocalId : '');
+    final effectiveHostName = trimmedAdminName.isNotEmpty
+        ? trimmedAdminName
+        : (role == ShareRole.admin && trimmedLocalName.isNotEmpty
+            ? trimmedLocalName
+            : fallbackHostName);
+
+    final hasHostInList = result.any(
+      (p) =>
+          (effectiveHostId.isNotEmpty && p.deviceId.trim() == effectiveHostId) ||
+          p.role == ShareRole.admin,
+    );
+    if (!hasHostInList &&
+        (effectiveHostId.isNotEmpty ||
+            role == ShareRole.admin ||
+            trimmedAdminName.isNotEmpty)) {
+      result.insert(
+        0,
+        ShareParticipantModel(
+          deviceId: effectiveHostId,
+          refereeName: effectiveHostName,
+          role: ShareRole.admin,
+          joinedAt: 0,
+        ),
+      );
+    }
+
+    if (role == ShareRole.member &&
+        participants.isEmpty &&
+        trimmedLocalId.isNotEmpty &&
+        !result.any((p) => p.deviceId.trim() == trimmedLocalId)) {
+      result.add(
+        ShareParticipantModel(
+          deviceId: trimmedLocalId,
+          refereeName:
+              trimmedLocalName.isNotEmpty ? trimmedLocalName : fallbackHostName,
+          role: ShareRole.member,
+          joinedAt: 0,
+        ),
+      );
+    }
+
+    return result;
+  }
+
   EventShareState copyWith({
     String? sku,
     bool? isShared,
@@ -336,22 +396,47 @@ class ShareController extends Notifier<EventShareState> {
   /// Load persistent share state from local database for an event SKU
   Future<void> loadEventShareState(String sku) async {
     if (!ref.mounted) return;
-    state = state.copyWith(sku: sku, isLoading: true, errorMessage: null);
+    final isSameSku =
+        state.sku.trim().toUpperCase() == sku.trim().toUpperCase();
+    final previousShareId = isSameSku && state.isShared ? state.shareId : null;
+    final previousParticipants = isSameSku && state.isShared
+        ? state.participants
+        : const <ShareParticipantModel>[];
+
+    state = isSameSku
+        ? state.copyWith(sku: sku, isLoading: true, errorMessage: null)
+        : EventShareState(sku: sku, isLoading: true);
 
     try {
       final event = await _db.getEventBySku(sku);
       if (!ref.mounted) return;
       if (event != null && event.isShared && event.shareId != null) {
         final role = ShareRole.fromString(event.shareRole);
-        state = EventShareState(
+        final eventAdminDeviceId = event.adminDeviceId?.trim() ?? '';
+        final resolvedAdminDeviceId = eventAdminDeviceId.isNotEmpty
+            ? eventAdminDeviceId
+            : (role == ShareRole.admin ? _settings.deviceId.trim() : null);
+        final seededParticipants =
+            previousShareId == event.shareId && previousParticipants.isNotEmpty
+                ? previousParticipants
+                : const <ShareParticipantModel>[];
+        final baseState = EventShareState(
           sku: sku,
           isShared: true,
           shareId: event.shareId,
           role: role,
           adminRefereeName: event.adminRefereeName,
-          adminDeviceId: event.adminDeviceId,
+          adminDeviceId: resolvedAdminDeviceId,
+          participants: seededParticipants,
           isLoading: false,
           isSessionTimedOut: false,
+        );
+        state = baseState.copyWith(
+          participants: baseState.effectiveParticipants(
+            localDeviceId: _settings.deviceId,
+            localRefereeName: _settings.refereeName,
+            fallbackHostName: lookupL10n().commonHeadReferee,
+          ),
         );
         // Refresh live status from server
         refreshShareStatus(sku);

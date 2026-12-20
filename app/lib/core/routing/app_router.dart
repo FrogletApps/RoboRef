@@ -360,9 +360,24 @@ class AppRouterDelegate extends RouterDelegate<ParsedAppRoute>
 
 /// Centralized path-based router for RoboRef across Web, Android, iOS, and Desktop.
 abstract final class AppRouter {
+  /// Whether the in-app Change Log is available on the current platform.
+  /// Hidden on native iOS builds (Apple App Store Guideline 2.3.10), while
+  /// remaining available on Android, Desktop, and Web/PWA (including iOS Safari).
+  static bool isChangelogAvailable({
+    bool isWeb = kIsWeb,
+    TargetPlatform? targetPlatform,
+  }) {
+    final platform = targetPlatform ?? defaultTargetPlatform;
+    return isWeb || platform != TargetPlatform.iOS;
+  }
+
   /// Parses a raw route string (e.g. `/changelog`, `/event/RE-V5RC-26-0042/teams`)
   /// into a normalized [ParsedAppRoute]. Unknown paths fall back to [AppRoutes.home].
-  static ParsedAppRoute parseRoute(String? rawRouteName) {
+  static ParsedAppRoute parseRoute(
+    String? rawRouteName, {
+    bool isWeb = kIsWeb,
+    TargetPlatform? targetPlatform,
+  }) {
     final raw = (rawRouteName == null || rawRouteName.trim().isEmpty)
         ? AppRoutes.home
         : rawRouteName.trim();
@@ -404,6 +419,12 @@ abstract final class AppRouter {
           canonicalPath: AppRoutes.settings,
         );
       case 'changelog':
+        if (!isChangelogAvailable(isWeb: isWeb, targetPlatform: targetPlatform)) {
+          return const ParsedAppRoute(
+            kind: AppRouteKind.home,
+            canonicalPath: AppRoutes.home,
+          );
+        }
         return const ParsedAppRoute(
           kind: AppRouteKind.changelog,
           canonicalPath: AppRoutes.changelog,
@@ -464,6 +485,9 @@ abstract final class AppRouter {
       case AppRouteKind.settings:
         return const SettingsScreen();
       case AppRouteKind.changelog:
+        if (!isChangelogAvailable()) {
+          return const HomeScreen();
+        }
         return const ChangeLogScreen();
       case AppRouteKind.privacy:
         return const PrivacyPolicyScreen();

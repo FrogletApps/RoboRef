@@ -2,6 +2,7 @@
 
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -334,7 +335,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String eventSelectionLoadedTournamentSummary(
-      String eventName, int teamsCount, int matchesCount) {
+    String eventName,
+    int teamsCount,
+    int matchesCount,
+  ) {
     String _temp0 = intl.Intl.pluralLogic(
       teamsCount,
       locale: localeName,
@@ -408,7 +412,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String eventSelectionNoDivisionsMatching(
-      String pluralLabelLower, String query) {
+    String pluralLabelLower,
+    String query,
+  ) {
     return 'No $pluralLabelLower matching \"$query\"';
   }
 
@@ -710,7 +716,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String teamListIssuePillWithRule(
-      int count, String severity, String ruleCode) {
+    int count,
+    String severity,
+    String ruleCode,
+  ) {
     return '${count}x $severity $ruleCode';
   }
 
@@ -721,7 +730,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String teamListIssuePillSemanticsWithRule(
-      String severity, String ruleCode, int count) {
+    String severity,
+    String ruleCode,
+    int count,
+  ) {
     return '$severity $ruleCode ($count)';
   }
 
@@ -939,6 +951,14 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get incidentsPhotoProcessingError =>
       'Could not process selected photo';
+
+  @override
+  String get incidentsCameraPermissionDeniedError =>
+      'Camera access is disabled. You can enable it for RoboRef in your device Settings to take photos.';
+
+  @override
+  String get incidentsPhotoLibraryPermissionDeniedError =>
+      'Photo library access is disabled. You can enable it for RoboRef in your device Settings to attach photos.';
 
   @override
   String get incidentsPhotoRemoveTooltip => 'Remove photo';
@@ -1370,7 +1390,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String eventShareConflictDescription(
-      String sku, String adminName, int count) {
+    String sku,
+    String adminName,
+    int count,
+  ) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
@@ -1843,7 +1866,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String matchScheduleViolationPillSemanticsWithRule(
-      String severity, String ruleCode, int count) {
+    String severity,
+    String ruleCode,
+    int count,
+  ) {
     return '$severity $ruleCode ($count)';
   }
 
@@ -1888,7 +1914,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String incidentsEditHistoryFieldChangeSemantics(
-      String field, String fromValue, String toValue) {
+    String field,
+    String fromValue,
+    String toValue,
+  ) {
     return '$field: changed from $fromValue to $toValue';
   }
 

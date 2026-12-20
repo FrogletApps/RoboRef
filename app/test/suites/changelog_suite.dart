@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:roboref/core/utils/sku_utils.dart';
 import 'package:roboref/features/home/screens/changelog_screen.dart';
 
 class _FakeAssetBundle extends CachingAssetBundle {
@@ -285,6 +286,87 @@ void main() {
       expect(find.text('Unreleased'), findsNothing);
       expect(find.text('Pending'), findsNothing);
       expect(find.text('2026.12.19+395'), findsOneWidget);
+    });
+
+    test('loadChangeLogReleases omits staged unreleased fragments in production environment', () async {
+      const releasedMarkdown = '# Change Log\n\n## 2026.12.19+395\n\n- **Released**: Shipped item.\n';
+      const unreleasedMarkdown = '- **Pending Feature**: Not yet released.\n';
+      const customUnreleasedPath = 'assets/custom/unreleased.md';
+
+      final bundle = _FakeAssetBundle({
+        'assets/changeLog.md': releasedMarkdown,
+        kDefaultUnreleasedChangeLogAssetPath: unreleasedMarkdown,
+        customUnreleasedPath: unreleasedMarkdown,
+      });
+
+      final prodReleases = await loadChangeLogReleases(
+        bundle: bundle,
+        environment: AppEnvironment.production,
+      );
+      expect(prodReleases.length, 1);
+      expect(prodReleases.first.title, '2026.12.19+395');
+      expect(prodReleases.first.isUnreleased, isFalse);
+
+      final prodExplicitOverride = await loadChangeLogReleases(
+        bundle: bundle,
+        unreleasedOverridePath: customUnreleasedPath,
+        environment: AppEnvironment.production,
+      );
+      expect(prodExplicitOverride.length, 1);
+      expect(prodExplicitOverride.first.title, '2026.12.19+395');
+      expect(prodExplicitOverride.first.isUnreleased, isFalse);
+
+      final localReleases = await loadChangeLogReleases(
+        bundle: bundle,
+        environment: AppEnvironment.local,
+      );
+      expect(localReleases.length, 2);
+      expect(localReleases.first.isUnreleased, isTrue);
+
+      final testReleases = await loadChangeLogReleases(
+        bundle: bundle,
+        environment: AppEnvironment.test,
+      );
+      expect(testReleases.length, 2);
+      expect(testReleases.first.isUnreleased, isTrue);
+    });
+
+    testWidgets('hides Unreleased card in production even when staged asset exists', (tester) async {
+      final bundle = _FakeAssetBundle({
+        'assets/changeLog.md': '# Change Log\n\n## 2026.12.19+395\n\n- **Shipped Item**: Already live.\n',
+        kDefaultUnreleasedChangeLogAssetPath: '- **Draft Change**: Should not show in prod.\n',
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ChangeLogScreen(
+            key: const ValueKey('prod'),
+            assetBundle: bundle,
+            environment: AppEnvironment.production,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Unreleased'), findsNothing);
+      expect(find.text('Pending'), findsNothing);
+      expect(find.textContaining('Draft Change', findRichText: true), findsNothing);
+      expect(find.text('2026.12.19+395'), findsOneWidget);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ChangeLogScreen(
+            key: const ValueKey('test'),
+            assetBundle: bundle,
+            environment: AppEnvironment.test,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Unreleased'), findsOneWidget);
+      expect(find.text('Pending'), findsOneWidget);
+      expect(find.textContaining('Draft Change', findRichText: true), findsWidgets);
     });
   });
 }

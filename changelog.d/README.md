@@ -21,6 +21,7 @@ Rules:
 - Do **not** include `## ` version headings — the release script stamps the real `YYYY.M.D+<commit_count>` version automatically.
 - Top-level non-empty lines must start with `- ` (indented continuation lines or sub-bullets starting with 2+ spaces are allowed).
 - This `README.md` file (and dotfiles starting with `.`) are ignored by the compiler.
+- Keep entries as simple, short, and non-technical as possible—write in plain language for referees and omit implementation details (e.g., `- Fixed bug: Sometimes icons wouldn't load correctly`).
 
 ## Commands
 
@@ -32,4 +33,4 @@ Run from the repository root:
 - `npm run changelog:preview` — preview how pending fragments will be inserted into `app/assets/changeLog.md` without modifying files.
 - `npm run changelog:release` — compile pending fragments into `app/assets/changeLog.md`, remove consumed fragment files, and clear any staged unreleased file.
 
-`scripts/build.ps1` and `scripts/build.sh` automatically run `changelog:stage` for local/test builds and `changelog:stage --clear` for `APP_ENV=live` builds so production releases never include unreleased entries. Pending fragments are automatically validated on pull requests and assembled into `app/assets/changeLog.md` when merged to `main` (or manually via `npm run changelog:release`).
+`scripts/build.ps1` and `scripts/build.sh` clear staged unreleased fragments for release/production builds (including iOS IPA, Android AAB, and live/default Web builds even when `APP_ENV=live` is omitted) and only stage them for local/test (`APP_ENV=local|dev|test|staging`) or `--debug`/`--profile` builds. An additional runtime guard in `AppEnvironment.production` ensures production builds never display unreleased entries. Pending fragments are automatically validated on pull requests and assembled into `app/assets/changeLog.md` when merged to `main` (or manually via `npm run changelog:release`).
