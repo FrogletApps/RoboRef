@@ -1,5 +1,9 @@
 # Change Log
 
+## 2026.12.20+448
+
+- **Event Sharing**: Show the host in the Connected Referees list and display a share count of 1 when the host is the only referee in a shared session.
+
 ## 2026.12.20+445
 
 - **Change Log**: Prevent staged unreleased changelog entries from appearing in production iOS, Android AAB, and live Web releases.
