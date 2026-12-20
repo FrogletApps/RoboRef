@@ -42,5 +42,21 @@ fi
 
 echo -e "\n>>> Building Flutter Client ($TARGET)..."
 cd "$APP_DIR"
-flutter build "$TARGET" --build-name="$VERSION_NAME" --build-number="$BUILD_NUMBER" "$@"
+WEB_EXTRA_ARGS=()
+if [ "$TARGET" = "web" ]; then
+  HAS_CONTENT_HASH_FLAG=false
+  for arg in "$@"; do
+    case "$arg" in
+      --web-content-hash|--no-web-content-hash)
+        HAS_CONTENT_HASH_FLAG=true
+        break
+        ;;
+    esac
+  done
+  if [ "$HAS_CONTENT_HASH_FLAG" = false ]; then
+    WEB_EXTRA_ARGS+=("--web-content-hash")
+  fi
+fi
+
+flutter build "$TARGET" --build-name="$VERSION_NAME" --build-number="$BUILD_NUMBER" "${WEB_EXTRA_ARGS[@]}" "$@"
 echo ">>> Flutter client ($TARGET) build completed successfully."
