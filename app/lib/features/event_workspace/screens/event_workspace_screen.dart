@@ -80,9 +80,17 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
     }
     final newSku = widget.initialSku?.trim().toUpperCase();
     final oldSku = oldWidget.initialSku?.trim().toUpperCase();
-    if (newSku != null && newSku.isNotEmpty && newSku != oldSku) {
+    final newJoinShare = widget.initialJoinShare?.trim().toUpperCase();
+    final oldJoinShare = oldWidget.initialJoinShare?.trim().toUpperCase();
+    final skuChanged = newSku != null && newSku.isNotEmpty && newSku != oldSku;
+    final joinShareChanged = newSku != null &&
+        newSku.isNotEmpty &&
+        newJoinShare != null &&
+        newJoinShare.isNotEmpty &&
+        newJoinShare != oldJoinShare;
+    if (skuChanged || joinShareChanged) {
       Future.microtask(() async {
-        await _activateSku(newSku, joinShare: widget.initialJoinShare);
+        await _activateSku(newSku, joinShare: newJoinShare);
       });
     }
   }

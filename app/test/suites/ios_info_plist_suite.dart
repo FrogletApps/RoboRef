@@ -62,6 +62,77 @@ void main() {
       expect(content, isNot(contains('_dartobservatory._tcp')));
       expect(content, isNot(contains('NSBonjourServices')));
     });
+
+    test('enables FlutterDeepLinkingEnabled in iOS Info.plist', () {
+      final content = File('ios/Runner/Info.plist').readAsStringSync();
+      expect(
+        RegExp(r'<key>FlutterDeepLinkingEnabled</key>\s*<true\s*/>').hasMatch(content),
+        isTrue,
+        reason: 'ios/Runner/Info.plist must set FlutterDeepLinkingEnabled to true',
+      );
+    });
+
+    test('configures iOS Associated Domains entitlements for roboref.app and test.roboref.app', () {
+      final entitlementsFile = File('ios/Runner/Runner.entitlements');
+      expect(entitlementsFile.existsSync(), isTrue);
+      final entitlements = entitlementsFile.readAsStringSync();
+      expect(entitlements, contains('com.apple.developer.associated-domains'));
+      expect(entitlements, contains('<string>applinks:roboref.app</string>'));
+      expect(entitlements, contains('<string>applinks:test.roboref.app</string>'));
+
+      final pbxproj = File('ios/Runner.xcodeproj/project.pbxproj').readAsStringSync();
+      final matches = RegExp(
+        r'CODE_SIGN_ENTITLEMENTS\s*=\s*Runner/Runner\.entitlements;',
+      ).allMatches(pbxproj).length;
+      expect(
+        matches,
+        equals(3),
+        reason: 'Debug, Profile, and Release Runner build configurations must reference Runner.entitlements',
+      );
+      expect(pbxproj, contains('Runner.entitlements'));
+    });
+  });
+
+  group('Android App Links Configuration', () {
+    test('enables flutter_deeplinking_enabled and autoVerify intent filters for roboref.app and test.roboref.app', () {
+      final manifestFile = File('android/app/src/main/AndroidManifest.xml');
+      expect(manifestFile.existsSync(), isTrue);
+      final manifest = manifestFile.readAsStringSync();
+
+      expect(
+        RegExp(
+          r'android:name="flutter_deeplinking_enabled"\s+android:value="true"',
+        ).hasMatch(manifest),
+        isTrue,
+        reason: 'AndroidManifest.xml must explicitly enable flutter_deeplinking_enabled',
+      );
+
+      final autoVerifyFilters = RegExp(
+        r'<intent-filter\s+android:autoVerify="true">([\s\S]*?)</intent-filter>',
+      ).allMatches(manifest).map((m) => m.group(1)!).toList();
+
+      expect(
+        autoVerifyFilters.length,
+        equals(2),
+        reason: 'Expected separate autoVerify intent filters for roboref.app and test.roboref.app',
+      );
+
+      for (final host in ['roboref.app', 'test.roboref.app']) {
+        final filter = autoVerifyFilters.firstWhere(
+          (body) => RegExp(
+            'android:scheme="https"\\s+android:host="${RegExp.escape(host)}"',
+          ).hasMatch(body),
+          orElse: () => '',
+        );
+        expect(filter, isNotEmpty, reason: 'Missing autoVerify intent filter for $host');
+        expect(filter, contains('android.intent.action.VIEW'));
+        expect(filter, contains('android.intent.category.DEFAULT'));
+        expect(filter, contains('android.intent.category.BROWSABLE'));
+        expect(filter, isNot(contains('android:path=""')));
+        expect(filter, isNot(contains('android:pathPrefix=""')));
+        expect(filter, isNot(contains('android:pathPattern=""')));
+      }
+    });
   });
 
   group('Cold Launch Local Network Safety', () {

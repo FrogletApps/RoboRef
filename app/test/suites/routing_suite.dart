@@ -1,6 +1,9 @@
+import 'dart:convert';
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:roboref/core/l10n/l10n.dart';
 import 'package:roboref/core/routing/app_router.dart';
@@ -115,6 +118,63 @@ void main() {
       expect(AppRouter.parseRoute('/does-not-exist').kind, AppRouteKind.home);
       expect(AppRouter.parseRoute('/event').kind, AppRouteKind.home);
       expect(AppRouter.parseRoute('/event/').kind, AppRouteKind.home);
+    });
+
+    test('parses Universal Link and App Link root query parameters and full HTTPS URLs', () {
+      final prodJoin = AppRouter.parseRoute(
+        'https://roboref.app?joinShare=abc123&sku=re-v5rc-26-0042',
+      );
+      expect(prodJoin.kind, AppRouteKind.eventWorkspace);
+      expect(prodJoin.sku, 'RE-V5RC-26-0042');
+      expect(prodJoin.tabIndex, 0);
+      expect(prodJoin.joinShare, 'ABC123');
+      expect(prodJoin.canonicalPath, '/event/RE-V5RC-26-0042');
+
+      final testJoin = AppRouter.parseRoute(
+        'https://test.roboref.app/?joinShare=xyz789&SKU=re-v5rc-26-0042',
+      );
+      expect(testJoin.kind, AppRouteKind.eventWorkspace);
+      expect(testJoin.sku, 'RE-V5RC-26-0042');
+      expect(testJoin.tabIndex, 0);
+      expect(testJoin.joinShare, 'XYZ789');
+      expect(testJoin.canonicalPath, '/event/RE-V5RC-26-0042');
+
+      final joinAlias = AppRouter.parseRoute('/?join=def456&sku=RE-V5RC-26-0042');
+      expect(joinAlias.kind, AppRouteKind.eventWorkspace);
+      expect(joinAlias.sku, 'RE-V5RC-26-0042');
+      expect(joinAlias.joinShare, 'DEF456');
+
+      final shareIdAlias = AppRouter.parseRoute('/?shareId=ghi789&sku=RE-V5RC-26-0042');
+      expect(shareIdAlias.kind, AppRouteKind.eventWorkspace);
+      expect(shareIdAlias.sku, 'RE-V5RC-26-0042');
+      expect(shareIdAlias.joinShare, 'GHI789');
+
+      final skuOnly = AppRouter.parseRoute('https://roboref.app?sku=RE-V5RC-26-0042');
+      expect(skuOnly.kind, AppRouteKind.eventWorkspace);
+      expect(skuOnly.sku, 'RE-V5RC-26-0042');
+      expect(skuOnly.tabIndex, 0);
+      expect(skuOnly.joinShare, isNull);
+      expect(skuOnly.canonicalPath, '/event/RE-V5RC-26-0042');
+
+      final missingSku = AppRouter.parseRoute('https://roboref.app?joinShare=ABC123');
+      expect(missingSku.kind, AppRouteKind.home);
+      expect(missingSku.canonicalPath, '/');
+
+      final fullEventUrl = AppRouter.parseRoute('https://roboref.app/event/RE-V5RC-26-0042/teams');
+      expect(fullEventUrl.kind, AppRouteKind.eventWorkspace);
+      expect(fullEventUrl.sku, 'RE-V5RC-26-0042');
+      expect(fullEventUrl.tabIndex, 1);
+      expect(fullEventUrl.canonicalPath, '/event/RE-V5RC-26-0042/teams');
+
+      final eventLowerQuery = AppRouter.parseRoute(
+        'https://roboref.app/event/RE-V5RC-26-0042?joinshare=low456',
+      );
+      expect(eventLowerQuery.kind, AppRouteKind.eventWorkspace);
+      expect(eventLowerQuery.sku, 'RE-V5RC-26-0042');
+      expect(eventLowerQuery.joinShare, 'LOW456');
+
+      expect(AppRouter.parseRoute('https://roboref.app').kind, AppRouteKind.home);
+      expect(AppRouter.parseRoute('https://roboref.app/').kind, AppRouteKind.home);
     });
 
     test('AppRoutes.eventPath builds canonical event paths', () {
@@ -599,5 +659,189 @@ void main() {
         expect(delegate.currentConfiguration.canonicalPath, '/');
       }
     });
+
+    testWidgets(
+      'cold-start Universal/App Link opens EventWorkspaceScreen and joins share session once on iOS and Android',
+      (tester) async {
+        final joinBodies = <Map<String, dynamic>>[];
+        final mockClient = MockClient((request) async {
+          if (request.url.path == '/api/share/join') {
+            final body = jsonDecode(request.body) as Map<String, dynamic>;
+            joinBodies.add(body);
+            return http.Response(
+              jsonEncode({
+                'success': true,
+                'session': {
+                  'id': body['shareId'],
+                  'sku': body['sku'],
+                  'adminDeviceId': 'admin-device-1',
+                  'adminRefereeName': 'Head Ref Host',
+                  'createdAt': 1000,
+                  'updatedAt': 1000,
+                  'participants': [
+                    {
+                      'deviceId': 'admin-device-1',
+                      'refereeName': 'Head Ref Host',
+                      'role': 'admin',
+                      'joinedAt': 1000,
+                    },
+                  ],
+                },
+              }),
+              200,
+            );
+          }
+          return http.Response('{}', 200);
+        });
+
+        final delegate = AppRouterDelegate();
+        addTearDown(delegate.dispose);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              sharedPreferencesProvider.overrideWithValue(prefs),
+              databaseProvider.overrideWithValue(db),
+              syncSettingsHttpClientProvider.overrideWithValue(mockClient),
+            ],
+            child: MaterialApp.router(
+              theme: AppTheme.lightTheme,
+              darkTheme: AppTheme.darkTheme,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              routerConfig: AppRouter.createConfig(
+                initialPath: 'https://roboref.app?joinShare=ABC123&sku=RE-V5RC-26-0042',
+                delegate: delegate,
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+
+        expect(find.byType(EventWorkspaceScreen), findsOneWidget);
+        expect(delegate.currentConfiguration.canonicalPath, '/event/RE-V5RC-26-0042');
+        expect(joinBodies.length, 1);
+        expect(joinBodies.single['shareId'], 'ABC123');
+        expect(joinBodies.single['sku'], 'RE-V5RC-26-0042');
+
+        final savedEvent = await db.getEventBySku('RE-V5RC-26-0042');
+        expect(savedEvent, isNotNull);
+        expect(savedEvent!.isShared, isTrue);
+        expect(savedEvent.shareId, 'ABC123');
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(Duration.zero);
+      },
+      variant: TargetPlatformVariant(
+        const {TargetPlatform.iOS, TargetPlatform.android},
+      ),
+    );
+
+    testWidgets(
+      'warm-start deep link joins new share session for currently open event and from event tab without duplicating stack',
+      (tester) async {
+        await db.upsertEvent(
+          EventsCompanion.insert(
+            sku: 'RE-V5RC-26-0042',
+            name: 'Warm Start Event',
+            program: 'V5RC',
+            season: '2026-2027',
+            startDate: '2026-12-19',
+            endDate: '2026-12-20',
+            updatedAt: 1000,
+          ),
+        );
+
+        final joinShareIds = <String>[];
+        final mockClient = MockClient((request) async {
+          if (request.url.path == '/api/share/join') {
+            final body = jsonDecode(request.body) as Map<String, dynamic>;
+            joinShareIds.add(body['shareId'] as String);
+            return http.Response(
+              jsonEncode({
+                'success': true,
+                'session': {
+                  'id': body['shareId'],
+                  'sku': body['sku'],
+                  'adminDeviceId': 'admin-device-1',
+                  'adminRefereeName': 'Head Ref Host',
+                  'createdAt': 1000,
+                  'updatedAt': 1000,
+                  'participants': [
+                    {
+                      'deviceId': 'admin-device-1',
+                      'refereeName': 'Head Ref Host',
+                      'role': 'admin',
+                      'joinedAt': 1000,
+                    },
+                  ],
+                },
+              }),
+              200,
+            );
+          }
+          return http.Response('{}', 200);
+        });
+
+        final delegate = AppRouterDelegate();
+        addTearDown(delegate.dispose);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              sharedPreferencesProvider.overrideWithValue(prefs),
+              databaseProvider.overrideWithValue(db),
+              syncSettingsHttpClientProvider.overrideWithValue(mockClient),
+            ],
+            child: MaterialApp.router(
+              theme: AppTheme.lightTheme,
+              darkTheme: AppTheme.darkTheme,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              routerConfig: AppRouter.createConfig(
+                initialPath: '/event/RE-V5RC-26-0042',
+                delegate: delegate,
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+
+        // 1. Warm start while already viewing /event/RE-V5RC-26-0042
+        expect(delegate.history.length, 2);
+        await delegate.setNewRoutePath(
+          AppRouter.parseRoute('https://roboref.app?joinShare=WARM99&sku=RE-V5RC-26-0042'),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+
+        expect(delegate.history.length, 2);
+        expect(delegate.currentConfiguration.canonicalPath, '/event/RE-V5RC-26-0042');
+        expect(delegate.currentConfiguration.joinShare, 'WARM99');
+        expect(joinShareIds, ['WARM99']);
+
+        // 2. Navigate to Teams tab, then receive another warm-start link for the same event
+        delegate.push('/event/RE-V5RC-26-0042/teams');
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(delegate.history.length, 3);
+
+        await delegate.setNewRoutePath(
+          AppRouter.parseRoute('https://roboref.app?joinShare=WARM02&sku=RE-V5RC-26-0042'),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+
+        expect(delegate.history.length, 2);
+        expect(delegate.currentConfiguration.canonicalPath, '/event/RE-V5RC-26-0042');
+        expect(delegate.currentConfiguration.joinShare, 'WARM02');
+        expect(joinShareIds, ['WARM99', 'WARM02']);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(Duration.zero);
+      },
+    );
   });
 }

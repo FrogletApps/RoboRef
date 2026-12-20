@@ -45,6 +45,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     _initialDeepLinkChecked = true;
 
     if (!kIsWeb) return;
+    if (AppRouter.maybeDelegateOf(context) != null) return;
 
     try {
       final params = Uri.base.queryParameters;

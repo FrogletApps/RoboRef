@@ -53,5 +53,7 @@
 	<string>RoboRef accesses your local network only when you choose to connect to a tournament venue's local sync server (such as roboref.local).</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>FlutterDeepLinkingEnabled</key>
+	<true/>
 </dict>
 </plist>

@@ -1,0 +1,57 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": [
+          "APPLE_TEAM_ID.app.roboref"
+        ],
+        "components": [
+          {
+            "/": "/privacy",
+            "exclude": true,
+            "comment": "Keep public privacy policy URL opening in the web browser."
+          },
+          {
+            "/": "/privacy/*",
+            "exclude": true,
+            "comment": "Keep public privacy policy subpaths opening in the web browser."
+          },
+          {
+            "/": "/api/*",
+            "exclude": true,
+            "comment": "Never intercept backend API routes."
+          },
+          {
+            "/": "/.well-known/*",
+            "exclude": true,
+            "comment": "Never intercept well-known metadata endpoints."
+          },
+          {
+            "/": "/robots.txt",
+            "exclude": true
+          },
+          {
+            "/": "/sitemap.xml",
+            "exclude": true
+          },
+          {
+            "/": "/llms.txt",
+            "exclude": true
+          },
+          {
+            "/": "/event/*",
+            "comment": "Match canonical event workspace and tab deep links."
+          },
+          {
+            "/": "/",
+            "comment": "Match root URL with or without ?joinShare=...&sku=... query parameters."
+          },
+          {
+            "/": "",
+            "comment": "Match bare root URL with query parameters and no trailing slash (e.g. https://roboref.app?joinShare=...&sku=...)."
+          }
+        ]
+      }
+    ]
+  }
+}
