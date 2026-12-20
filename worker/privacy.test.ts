@@ -341,6 +341,67 @@ describe("RoboRef Web Worker (/privacy & Static Assets)", () => {
     assert.strictEqual(await testRes.text(), manifestJson);
   });
 
+  it("blocks unhashed and hashed unreleasedChangeLog.md on live without calling ASSETS", async () => {
+    const worker = createWebWorker();
+    let assetsCalled = false;
+    const mockAssets = {
+      fetch: async () => {
+        assetsCalled = true;
+        return new Response("- **Draft**: Leaked.\n", { status: 200 });
+      },
+    };
+
+    const paths = [
+      "/assets/assets/generated/unreleasedChangeLog.md",
+      "/assets/assets/generated/unreleasedChangeLog.deadbeef.md",
+    ];
+
+    for (const pathname of paths) {
+      for (const env of [{ ENVIRONMENT: "live", ASSETS: mockAssets }, { ASSETS: mockAssets }]) {
+        for (const method of ["GET", "HEAD"] as const) {
+          const res = await worker.fetch(
+            new Request(`https://roboref.app${pathname}`, {
+              method,
+            }),
+            env
+          );
+          assert.strictEqual(res.status, 404);
+          assert.strictEqual(assetsCalled, false);
+          assert.strictEqual(await res.text(), method === "HEAD" ? "" : "Not Found");
+        }
+      }
+    }
+  });
+
+  it("delegates unhashed and hashed unreleasedChangeLog.md to ASSETS on test environment", async () => {
+    const worker = createWebWorker();
+    const content = "- **Draft**: Visible on test.\n";
+
+    for (const pathname of [
+      "/assets/assets/generated/unreleasedChangeLog.md",
+      "/assets/assets/generated/unreleasedChangeLog.deadbeef.md",
+    ]) {
+      let assetsCalled = false;
+
+      const res = await worker.fetch(
+        new Request(`https://test.roboref.app${pathname}`),
+        {
+          ENVIRONMENT: "test",
+          ASSETS: {
+            fetch: async () => {
+              assetsCalled = true;
+              return new Response(content, { status: 200 });
+            },
+          },
+        }
+      );
+
+      assert.strictEqual(assetsCalled, true);
+      assert.strictEqual(res.status, 200);
+      assert.strictEqual(await res.text(), content);
+    }
+  });
+
   it("loads hashed privacy markdown via precache_manifest.json when unhashed path returns SPA HTML", async () => {
     const worker = createWebWorker();
     const mockMarkdown = "# RoboRef Privacy Policy\n\nHashed content\n";

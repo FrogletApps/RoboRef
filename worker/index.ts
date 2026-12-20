@@ -184,6 +184,18 @@ export function createWebWorker() {
         return makeWellKnownNotFound();
       }
 
+      if (/^\/assets\/assets\/generated\/unreleasedChangeLog(?:\.[0-9a-f]+)?\.md$/i.test(url.pathname)) {
+        if (!nonLive) {
+          return new Response(request.method === "HEAD" ? null : "Not Found", {
+            status: 404,
+            headers: {
+              "Content-Type": "text/plain; charset=utf-8",
+              "Cache-Control": "public, max-age=0, must-revalidate",
+            },
+          });
+        }
+      }
+
       if (env?.ASSETS) {
         return env.ASSETS.fetch(request);
       }
