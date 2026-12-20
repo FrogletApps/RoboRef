@@ -4,7 +4,7 @@
 
 - **Incident Photos**: Show a clear inline message when Camera or Photo Library access is disabled in device Settings instead of a generic photo processing error.
 
-## 2026.12.20+448
+## 2026.12.20+442
 
 - **Event Sharing**: Show the host in the Connected Referees list and display a share count of 1 when the host is the only referee in a shared session.
 - **Change Log**: Prevent staged unreleased changelog entries from appearing in production iOS, Android AAB, and live Web releases.
