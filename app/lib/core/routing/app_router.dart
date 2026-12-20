@@ -187,6 +187,9 @@ class AppRouterDelegate extends RouterDelegate<ParsedAppRoute>
       _stack
         ..clear()
         ..add(ParsedAppRoute.home);
+    } else if (_stack.isNotEmpty &&
+        _stack.last.canonicalPath == configuration.canonicalPath) {
+      _stack[_stack.length - 1] = configuration;
     } else {
       int matchIdx = -1;
       for (int i = _stack.length - 2; i >= 0; i--) {
@@ -197,6 +200,10 @@ class AppRouterDelegate extends RouterDelegate<ParsedAppRoute>
       }
       if (matchIdx >= 0) {
         _stack.removeRange(matchIdx + 1, _stack.length);
+        if (configuration.joinShare != null &&
+            configuration.joinShare != _stack[matchIdx].joinShare) {
+          _stack[matchIdx] = configuration;
+        }
       } else {
         if (_stack.isEmpty) {
           _stack.add(ParsedAppRoute.home);
@@ -395,6 +402,26 @@ abstract final class AppRouter {
         .toList();
 
     if (segments.isEmpty) {
+      final skuParam = _queryParamCaseInsensitive(uri.queryParameters, const ['sku']);
+      final cleanSku =
+          (skuParam != null && skuParam.trim().isNotEmpty) ? skuParam.trim().toUpperCase() : null;
+      if (cleanSku != null) {
+        final joinShare = _queryParamCaseInsensitive(
+          uri.queryParameters,
+          const ['joinshare', 'join', 'shareid'],
+        );
+        final cleanJoinShare =
+            (joinShare != null && joinShare.trim().isNotEmpty)
+                ? joinShare.trim().toUpperCase()
+                : null;
+        return ParsedAppRoute(
+          kind: AppRouteKind.eventWorkspace,
+          canonicalPath: AppRoutes.eventPath(cleanSku),
+          sku: cleanSku,
+          tabIndex: 0,
+          joinShare: cleanJoinShare,
+        );
+      }
       return const ParsedAppRoute(
         kind: AppRouteKind.home,
         canonicalPath: AppRoutes.home,
@@ -446,9 +473,10 @@ abstract final class AppRouter {
             final tabIndex = segments.length >= 3
                 ? AppRoutes.tabIndexForName(segments[2])
                 : 0;
-            final joinShare = uri.queryParameters['joinShare'] ??
-                uri.queryParameters['join'] ??
-                uri.queryParameters['shareId'];
+            final joinShare = _queryParamCaseInsensitive(
+              uri.queryParameters,
+              const ['joinshare', 'join', 'shareid'],
+            );
             final cleanJoinShare =
                 (joinShare != null && joinShare.trim().isNotEmpty)
                     ? joinShare.trim().toUpperCase()
@@ -472,6 +500,20 @@ abstract final class AppRouter {
           canonicalPath: AppRoutes.home,
         );
     }
+  }
+
+  static String? _queryParamCaseInsensitive(
+    Map<String, String> params,
+    List<String> lowerKeys,
+  ) {
+    for (final key in lowerKeys) {
+      for (final entry in params.entries) {
+        if (entry.key.toLowerCase() == key && entry.value.trim().isNotEmpty) {
+          return entry.value;
+        }
+      }
+    }
+    return null;
   }
 
   static Widget _buildScreen(ParsedAppRoute parsed) {

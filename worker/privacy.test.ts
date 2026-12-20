@@ -1,5 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert";
+import fs from "node:fs";
+import path from "node:path";
 import { createWebWorker } from "./index.ts";
 
 describe("RoboRef Web Worker (/privacy & Static Assets)", () => {
@@ -509,5 +511,253 @@ describe("RoboRef Web Worker (/privacy & Static Assets)", () => {
 
     assert.strictEqual(res.status, 503);
     assert.strictEqual(await res.text(), "Privacy policy is temporarily unavailable.");
+  });
+
+  it("forces application/json for /.well-known/apple-app-site-association on live and test", async () => {
+    const worker = createWebWorker();
+    const payload = JSON.stringify({ applinks: { details: [] } });
+
+    const liveOctetRes = await worker.fetch(
+      new Request("https://roboref.app/.well-known/apple-app-site-association"),
+      {
+        ENVIRONMENT: "live",
+        ASSETS: {
+          fetch: async () =>
+            new Response(payload, {
+              status: 200,
+              headers: { "Content-Type": "application/octet-stream" },
+            }),
+        },
+      }
+    );
+
+    assert.strictEqual(liveOctetRes.status, 200);
+    assert.strictEqual(
+      liveOctetRes.headers.get("Content-Type"),
+      "application/json; charset=utf-8"
+    );
+    assert.strictEqual(liveOctetRes.headers.get("Cache-Control"), "public, max-age=3600");
+    assert.strictEqual(liveOctetRes.headers.get("X-Robots-Tag"), null);
+    assert.strictEqual(await liveOctetRes.text(), payload);
+
+    const liveMissingCtRes = await worker.fetch(
+      new Request("https://roboref.app/.well-known/apple-app-site-association"),
+      {
+        ENVIRONMENT: "live",
+        ASSETS: {
+          fetch: async () => {
+            const r = new Response(payload, { status: 200 });
+            r.headers.delete("Content-Type");
+            return r;
+          },
+        },
+      }
+    );
+
+    assert.strictEqual(liveMissingCtRes.status, 200);
+    assert.strictEqual(
+      liveMissingCtRes.headers.get("Content-Type"),
+      "application/json; charset=utf-8"
+    );
+    assert.strictEqual(await liveMissingCtRes.text(), payload);
+
+    const testGetRes = await worker.fetch(
+      new Request("https://test.roboref.app/.well-known/apple-app-site-association"),
+      {
+        ENVIRONMENT: "test",
+        ASSETS: {
+          fetch: async () =>
+            new Response(payload, {
+              status: 200,
+              headers: { "Content-Type": "application/octet-stream" },
+            }),
+        },
+      }
+    );
+
+    assert.strictEqual(testGetRes.status, 200);
+    assert.strictEqual(
+      testGetRes.headers.get("Content-Type"),
+      "application/json; charset=utf-8"
+    );
+    assert.strictEqual(testGetRes.headers.get("X-Robots-Tag"), "noindex, nofollow");
+    assert.strictEqual(await testGetRes.text(), payload);
+
+    const testHeadRes = await worker.fetch(
+      new Request("https://test.roboref.app/.well-known/apple-app-site-association", {
+        method: "HEAD",
+      }),
+      {
+        ENVIRONMENT: "test",
+        ASSETS: {
+          fetch: async () =>
+            new Response(payload, {
+              status: 200,
+              headers: { "Content-Type": "application/octet-stream" },
+            }),
+        },
+      }
+    );
+
+    assert.strictEqual(testHeadRes.status, 200);
+    assert.strictEqual(
+      testHeadRes.headers.get("Content-Type"),
+      "application/json; charset=utf-8"
+    );
+    assert.strictEqual(testHeadRes.headers.get("X-Robots-Tag"), "noindex, nofollow");
+    assert.strictEqual(await testHeadRes.text(), "");
+  });
+
+  it("forces application/json for /.well-known/assetlinks.json on live and test", async () => {
+    const worker = createWebWorker();
+    const payload = JSON.stringify([]);
+
+    const liveGetRes = await worker.fetch(
+      new Request("https://roboref.app/.well-known/assetlinks.json"),
+      {
+        ENVIRONMENT: "live",
+        ASSETS: {
+          fetch: async () =>
+            new Response(payload, {
+              status: 200,
+              headers: { "Content-Type": "text/plain" },
+            }),
+        },
+      }
+    );
+
+    assert.strictEqual(liveGetRes.status, 200);
+    assert.strictEqual(
+      liveGetRes.headers.get("Content-Type"),
+      "application/json; charset=utf-8"
+    );
+    assert.strictEqual(liveGetRes.headers.get("Cache-Control"), "public, max-age=3600");
+    assert.strictEqual(liveGetRes.headers.get("X-Robots-Tag"), null);
+    assert.strictEqual(await liveGetRes.text(), payload);
+
+    const liveHeadRes = await worker.fetch(
+      new Request("https://roboref.app/.well-known/assetlinks.json", { method: "HEAD" }),
+      {
+        ENVIRONMENT: "live",
+        ASSETS: {
+          fetch: async () =>
+            new Response(payload, {
+              status: 200,
+              headers: { "Content-Type": "application/octet-stream" },
+            }),
+        },
+      }
+    );
+
+    assert.strictEqual(liveHeadRes.status, 200);
+    assert.strictEqual(
+      liveHeadRes.headers.get("Content-Type"),
+      "application/json; charset=utf-8"
+    );
+    assert.strictEqual(liveHeadRes.headers.get("X-Robots-Tag"), null);
+    assert.strictEqual(await liveHeadRes.text(), "");
+
+    const testGetRes = await worker.fetch(
+      new Request("https://test.roboref.app/.well-known/assetlinks.json"),
+      {
+        ENVIRONMENT: "test",
+        ASSETS: {
+          fetch: async () =>
+            new Response(payload, {
+              status: 200,
+              headers: { "Content-Type": "application/octet-stream" },
+            }),
+        },
+      }
+    );
+
+    assert.strictEqual(testGetRes.status, 200);
+    assert.strictEqual(
+      testGetRes.headers.get("Content-Type"),
+      "application/json; charset=utf-8"
+    );
+    assert.strictEqual(testGetRes.headers.get("X-Robots-Tag"), "noindex, nofollow");
+    assert.strictEqual(await testGetRes.text(), payload);
+
+    const testHeadRes = await worker.fetch(
+      new Request("https://test.roboref.app/.well-known/assetlinks.json", { method: "HEAD" }),
+      {
+        ENVIRONMENT: "test",
+        ASSETS: {
+          fetch: async () =>
+            new Response(payload, {
+              status: 200,
+              headers: { "Content-Type": "application/octet-stream" },
+            }),
+        },
+      }
+    );
+
+    assert.strictEqual(testHeadRes.status, 200);
+    assert.strictEqual(
+      testHeadRes.headers.get("Content-Type"),
+      "application/json; charset=utf-8"
+    );
+    assert.strictEqual(testHeadRes.headers.get("X-Robots-Tag"), "noindex, nofollow");
+    assert.strictEqual(await testHeadRes.text(), "");
+  });
+
+  it("ships valid on-disk apple-app-site-association and assetlinks.json files", () => {
+    const wellKnownDir = path.resolve(import.meta.dirname, "..", "app", "web", ".well-known");
+
+    const aasaRaw = fs.readFileSync(
+      path.join(wellKnownDir, "apple-app-site-association"),
+      "utf8"
+    );
+    const aasa = JSON.parse(aasaRaw) as {
+      applinks: {
+        details: Array<{
+          appIDs: string[];
+          components: Array<{ "/": string; exclude?: boolean }>;
+        }>;
+      };
+    };
+
+    assert.strictEqual(aasa.applinks.details.length, 1);
+    const detail = aasa.applinks.details[0];
+    assert.deepStrictEqual(detail.appIDs, ["APPLE_TEAM_ID.app.roboref"]);
+
+    const firstIncludeIndex = detail.components.findIndex((c) => !c.exclude);
+    const lastExcludeIndex = detail.components.reduce(
+      (acc, c, idx) => (c.exclude ? idx : acc),
+      -1
+    );
+    assert.ok(firstIncludeIndex > lastExcludeIndex, "exclusions must precede positive matches");
+
+    const excludedPaths = detail.components.filter((c) => c.exclude).map((c) => c["/"]);
+    for (const p of ["/privacy", "/privacy/*", "/api/*", "/.well-known/*", "/robots.txt", "/sitemap.xml", "/llms.txt"]) {
+      assert.ok(excludedPaths.includes(p), `expected excluded path ${p}`);
+    }
+
+    const includedPaths = detail.components.filter((c) => !c.exclude).map((c) => c["/"]);
+    assert.deepStrictEqual(includedPaths, ["/event/*", "/", ""]);
+
+    const assetlinksRaw = fs.readFileSync(path.join(wellKnownDir, "assetlinks.json"), "utf8");
+    const assetlinks = JSON.parse(assetlinksRaw) as Array<{
+      relation: string[];
+      target: {
+        namespace: string;
+        package_name: string;
+        sha256_cert_fingerprints: string[];
+      };
+    }>;
+
+    assert.strictEqual(assetlinks.length, 1);
+    assert.deepStrictEqual(assetlinks[0].relation, [
+      "delegate_permission/common.handle_all_urls",
+      "delegate_permission/common.get_login_creds",
+    ]);
+    assert.strictEqual(assetlinks[0].target.namespace, "android_app");
+    assert.strictEqual(assetlinks[0].target.package_name, "app.roboref");
+    assert.deepStrictEqual(assetlinks[0].target.sha256_cert_fingerprints, [
+      "C9:0B:A4:46:40:19:4D:E4:8F:2B:BF:A2:5D:B9:84:A1:2E:D7:AD:6A:74:57:9F:07:D9:08:2A:0E:C0:97:3B:E9",
+      "5B:0A:6B:29:B0:CF:0B:C0:2E:91:B7:C7:E0:05:02:9A:FB:1D:14:8A:77:3E:DA:D2:A1:D6:AD:72:B2:2E:5C:9C",
+      "2B:AD:BE:6D:B9:A6:35:59:D2:35:DC:D0:F2:7F:70:15:15:78:EA:25:0C:7A:72:28:3D:08:89:7E:26:27:F2:03",
+    ]);
   });
 });

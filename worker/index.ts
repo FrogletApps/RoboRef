@@ -168,9 +168,21 @@ export function createWebWorker() {
             return makeWellKnownNotFound();
           }
 
-          if (nonLive) {
+          const isAppLinkJson =
+            url.pathname === "/.well-known/apple-app-site-association" ||
+            url.pathname === "/.well-known/assetlinks.json";
+
+          if (isAppLinkJson || nonLive) {
             const headers = new Headers(res.headers);
-            headers.set("X-Robots-Tag", "noindex, nofollow");
+            if (isAppLinkJson) {
+              headers.set("Content-Type", "application/json; charset=utf-8");
+              if (!headers.has("Cache-Control")) {
+                headers.set("Cache-Control", "public, max-age=3600");
+              }
+            }
+            if (nonLive) {
+              headers.set("X-Robots-Tag", "noindex, nofollow");
+            }
             return new Response(request.method === "HEAD" ? null : res.body, {
               status: res.status,
               statusText: res.statusText,
