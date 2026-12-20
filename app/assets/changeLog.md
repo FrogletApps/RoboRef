@@ -3,30 +3,12 @@
 ## 2026.12.20+448
 
 - **Event Sharing**: Show the host in the Connected Referees list and display a share count of 1 when the host is the only referee in a shared session.
-
-## 2026.12.20+445
-
 - **Change Log**: Prevent staged unreleased changelog entries from appearing in production iOS, Android AAB, and live Web releases.
-
-## 2026.12.20+441
-
 - **Localization**: Restrict UI localization to translated English locales to prevent mixed-language system widgets and unintended RTL layouts on non-English devices while preserving regional date and number formatting.
-
-## 2026.12.20+438
-
 - **iOS Launch Screen**: Replaced the default blank white iOS launch screen with a branded RoboRef splash screen supporting adaptive Light and Dark mode backgrounds.
-
-## 2026.12.20+433
-
 - **iOS Change Log**: Hid the in-app Change Log option on iOS builds for compliance with App Store regulations.
-
-## 2026.12.20+426
-
-- Fixed bug: Sometimes icons wouldn't load correctly
-
-## 2026.12.20+421
-
 - **Web App Theme Fix**: Set default to dark mode for platforms that don't support colour switching to prevent flashing
+- **Fixed bug**: Sometimes icons wouldn't load correctly
 
 ## 2026.12.19+418
 
