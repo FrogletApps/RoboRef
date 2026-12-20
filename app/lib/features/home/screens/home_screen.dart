@@ -188,7 +188,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       final dateRange = formatEventDateRange(
                         event.startDate,
                         event.endDate,
-                        Localizations.maybeLocaleOf(context)?.toString(),
+                        getUserLocale(context),
                       );
 
                       return Card(

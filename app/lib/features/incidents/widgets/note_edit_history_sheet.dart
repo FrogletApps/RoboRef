@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/utils/match_utils.dart';
+import '../../../core/utils/sku_utils.dart';
 import '../../../core/widgets/sheet_drag_handle.dart';
 import '../../../database/app_database.dart';
 import '../models/note_edit_entry.dart';
@@ -95,8 +96,12 @@ class NoteEditHistorySheet extends ConsumerWidget {
 
   String _formatTimestamp(BuildContext context, int millis) {
     final dt = DateTime.fromMillisecondsSinceEpoch(millis);
-    final locale = Localizations.maybeLocaleOf(context)?.toLanguageTag();
-    return DateFormat.MMMd(locale).add_Hms().format(dt);
+    final locale = getUserLocale(context);
+    try {
+      return DateFormat.MMMd(locale).add_Hms().format(dt);
+    } catch (_) {
+      return DateFormat.MMMd('en_US').add_Hms().format(dt);
+    }
   }
 
   String _formatMatchValue(BuildContext context, String? rawMatch) {

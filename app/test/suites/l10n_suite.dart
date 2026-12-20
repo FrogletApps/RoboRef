@@ -1,6 +1,9 @@
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoLocalizations;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:roboref/core/l10n/l10n.dart';
@@ -10,6 +13,7 @@ import 'package:roboref/features/rules/data/default_rules.dart';
 import 'package:roboref/features/rules/models/rule_model.dart';
 import 'package:roboref/features/settings/screens/settings_screen.dart';
 import 'package:roboref/features/settings/state/sync_settings_controller.dart';
+import 'package:roboref/main.dart';
 
 void main() {
   group('Internationalization (i18n) & Localization Tests', () {
@@ -238,6 +242,133 @@ void main() {
 
       expect(prefs.getString(LocaleNotifier.key), 'en');
       expect(find.byKey(const ValueKey('language_dropdown_en')), findsOneWidget);
+    });
+
+    test('appSupportedLocales only includes locales supported by AppLocalizations', () {
+      expect(appSupportedLocales, isNotEmpty);
+      expect(appSupportedLocales.first, const Locale('en'));
+      for (final locale in appSupportedLocales) {
+        expect(
+          AppLocalizations.delegate.isSupported(locale),
+          isTrue,
+          reason: '$locale must be backed by AppLocalizations translations',
+        );
+      }
+      expect(appSupportedLocales.any((l) => l.languageCode == 'ar'), isFalse);
+      expect(appSupportedLocales.any((l) => l.languageCode == 'es'), isFalse);
+      expect(appSupportedLocales.any((l) => l.languageCode == 'fr'), isFalse);
+    });
+
+    test('resolveAppLocale falls back to en for untranslated locales while preserving Intl.defaultLocale', () {
+      final previousDefaultLocale = Intl.defaultLocale;
+      addTearDown(() => Intl.defaultLocale = previousDefaultLocale);
+
+      expect(resolveAppLocale(const Locale('ar'), appSupportedLocales), const Locale('en'));
+      expect(Intl.defaultLocale, 'ar');
+
+      expect(resolveAppLocale(const Locale('ar', 'EG'), appSupportedLocales), const Locale('en'));
+      expect(Intl.defaultLocale, 'ar_EG');
+
+      expect(resolveAppLocale(const Locale('es'), appSupportedLocales), const Locale('en'));
+      expect(Intl.defaultLocale, 'es');
+
+      expect(resolveAppLocale(const Locale('es', 'MX'), appSupportedLocales), const Locale('en'));
+      expect(Intl.defaultLocale, 'es_MX');
+
+      expect(resolveAppLocale(const Locale('en', 'GB'), appSupportedLocales), const Locale('en', 'GB'));
+      expect(Intl.defaultLocale, 'en_GB');
+
+      expect(resolveAppLocale(const Locale('en', 'IE'), appSupportedLocales), const Locale('en'));
+      expect(Intl.defaultLocale, 'en_IE');
+
+      expect(resolveAppLocale(null, appSupportedLocales), const Locale('en'));
+    });
+
+    testWidgets('RoboRefApp stays LTR and English UI on RTL Arabic device locale while preserving Arabic formatting', (tester) async {
+      final previousDefaultLocale = Intl.defaultLocale;
+      await initializeDateFormatting('ar');
+      tester.platformDispatcher.localeTestValue = const Locale('ar');
+      tester.platformDispatcher.localesTestValue = const [Locale('ar')];
+      addTearDown(() {
+        tester.platformDispatcher.clearLocaleTestValue();
+        tester.platformDispatcher.clearLocalesTestValue();
+        Intl.defaultLocale = previousDefaultLocale;
+      });
+
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+          ],
+          child: const RoboRefApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final context = tester.element(find.byType(Scaffold).first);
+      expect(Localizations.localeOf(context), const Locale('en'));
+      expect(Directionality.of(context), TextDirection.ltr);
+      expect(MaterialLocalizations.of(context).backButtonTooltip, 'Back');
+      expect(MaterialLocalizations.of(context).copyButtonLabel, 'Copy');
+      expect(CupertinoLocalizations.of(context).copyButtonLabel, 'Copy');
+      expect(Localizations.of<AppLocalizations>(context, AppLocalizations), isNotNull);
+      expect(Intl.defaultLocale, 'ar');
+      expect(getUserLocale(context), 'ar');
+      expect(getUserLocale(), 'ar');
+
+      const sampleIso = '2026-04-25T08:00:00Z';
+      expect(
+        formatEventDate(sampleIso, getUserLocale(context)),
+        DateFormat.yMMMd('ar').format(DateTime.parse(sampleIso)),
+      );
+    });
+
+    testWidgets('RoboRefApp stays LTR and English UI on Spanish device locale while preserving Spanish formatting', (tester) async {
+      final previousDefaultLocale = Intl.defaultLocale;
+      await initializeDateFormatting('es_ES');
+      tester.platformDispatcher.localeTestValue = const Locale('es', 'ES');
+      tester.platformDispatcher.localesTestValue = const [Locale('es', 'ES')];
+      addTearDown(() {
+        tester.platformDispatcher.clearLocaleTestValue();
+        tester.platformDispatcher.clearLocalesTestValue();
+        Intl.defaultLocale = previousDefaultLocale;
+      });
+
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+          ],
+          child: const RoboRefApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final context = tester.element(find.byType(Scaffold).first);
+      expect(Localizations.localeOf(context), const Locale('en'));
+      expect(Directionality.of(context), TextDirection.ltr);
+      expect(MaterialLocalizations.of(context).backButtonTooltip, 'Back');
+      expect(MaterialLocalizations.of(context).copyButtonLabel, 'Copy');
+      expect(CupertinoLocalizations.of(context).copyButtonLabel, 'Copy');
+      expect(Localizations.of<AppLocalizations>(context, AppLocalizations), isNotNull);
+      expect(Intl.defaultLocale, 'es_ES');
+      expect(getUserLocale(context), 'es_ES');
+
+      const sampleIso = '2026-04-25T08:00:00Z';
+      expect(
+        formatEventDate(sampleIso, getUserLocale(context)),
+        DateFormat.yMMMd('es_ES').format(DateTime.parse(sampleIso)),
+      );
+      expect(
+        NumberFormat.decimalPattern().format(1234.5),
+        NumberFormat.decimalPattern('es_ES').format(1234.5),
+      );
     });
   });
 }
