@@ -37,10 +37,14 @@ if [ "$SKIP_BUILD" = false ] && [ "$SKIP_WEB" = false ]; then
 else
   echo ">>> Step 1/2: Skipping web build (using existing app/build/web)..."
   if [ "$ENV" = "live" ]; then
-    STALE_UNRELEASED="$ROOT_DIR/app/build/web/assets/assets/generated/unreleasedChangeLog.md"
-    if [ -f "$STALE_UNRELEASED" ]; then
-      rm -f "$STALE_UNRELEASED"
-      echo "    Removed stale unreleased changelog asset from app/build/web."
+    GENERATED_ASSETS_DIR="$ROOT_DIR/app/build/web/assets/assets/generated"
+    if [ -d "$GENERATED_ASSETS_DIR" ]; then
+      for file in "$GENERATED_ASSETS_DIR"/unreleasedChangeLog*.md; do
+        if [ -f "$file" ]; then
+          rm -f "$file"
+          echo "    Removed stale unreleased changelog asset: $(basename "$file")"
+        fi
+      done
     fi
   fi
 fi

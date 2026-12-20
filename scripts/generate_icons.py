@@ -202,7 +202,7 @@ for folder, sz in android_mipmaps:
     round_img.save(out_dir / "ic_launcher_round.png", format="PNG")
 print("Wrote Android legacy mipmap icons (standard + round)")
 
-# 7. iOS AppIcon set
+# 7. iOS AppIcon set (opaque RGB, no alpha channel — required by App Store Connect ITMS-90717)
 ios_icons = [
     ("Icon-App-20x20@1x.png", 20),
     ("Icon-App-20x20@2x.png", 40),
@@ -220,8 +220,12 @@ ios_icons = [
     ("Icon-App-83.5x83.5@2x.png", 167),
     ("Icon-App-1024x1024@1x.png", 1024),
 ]
+ios_base_img = Image.alpha_composite(
+    Image.new("RGBA", base_img.size, (255, 255, 255, 255)),
+    base_img,
+).convert("RGB")
 for name, sz in ios_icons:
-    base_img.resize((sz, sz), Image.Resampling.LANCZOS).save(IOS_ICONS_DIR / name, format="PNG")
+    ios_base_img.resize((sz, sz), Image.Resampling.LANCZOS).save(IOS_ICONS_DIR / name, format="PNG")
 print("Wrote iOS AppIcon set")
 
 # -----------------------------------------------------------------------------

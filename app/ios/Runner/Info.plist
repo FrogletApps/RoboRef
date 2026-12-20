@@ -49,5 +49,7 @@
 	<string>RoboRef uses your camera only when you choose to take a photo to attach to an incident note.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>RoboRef accesses your photo library only when you choose to attach an existing photo to an incident note.</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 </dict>
 </plist>

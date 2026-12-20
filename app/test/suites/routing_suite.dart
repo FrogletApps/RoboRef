@@ -40,6 +40,45 @@ void main() {
       expect(AppRouter.parseRoute('/rules').kind, AppRouteKind.rules);
     });
 
+    test('hides /changelog only on native iOS', () {
+      expect(
+        AppRouter.isChangelogAvailable(isWeb: false, targetPlatform: TargetPlatform.iOS),
+        isFalse,
+      );
+      expect(
+        AppRouter.isChangelogAvailable(isWeb: true, targetPlatform: TargetPlatform.iOS),
+        isTrue,
+      );
+      expect(
+        AppRouter.isChangelogAvailable(isWeb: false, targetPlatform: TargetPlatform.android),
+        isTrue,
+      );
+
+      final nativeIos = AppRouter.parseRoute(
+        '/changelog',
+        isWeb: false,
+        targetPlatform: TargetPlatform.iOS,
+      );
+      expect(nativeIos.kind, AppRouteKind.home);
+      expect(nativeIos.canonicalPath, '/');
+
+      final iosWeb = AppRouter.parseRoute(
+        '/changelog',
+        isWeb: true,
+        targetPlatform: TargetPlatform.iOS,
+      );
+      expect(iosWeb.kind, AppRouteKind.changelog);
+      expect(iosWeb.canonicalPath, '/changelog');
+
+      final android = AppRouter.parseRoute(
+        '/changelog',
+        isWeb: false,
+        targetPlatform: TargetPlatform.android,
+      );
+      expect(android.kind, AppRouteKind.changelog);
+      expect(android.canonicalPath, '/changelog');
+    });
+
     test('parses event workspace routes with SKU, tab, and joinShare query', () {
       final base = AppRouter.parseRoute('/event/re-v5rc-26-0042');
       expect(base.kind, AppRouteKind.eventWorkspace);
@@ -150,6 +189,20 @@ void main() {
       expect(find.byType(ChangeLogScreen), findsOneWidget);
       expect(find.byTooltip('Back'), findsNothing);
     });
+
+    testWidgets(
+      'redirects /changelog deep link to HomeScreen on native iOS',
+      (tester) async {
+        final delegate = AppRouterDelegate();
+        addTearDown(delegate.dispose);
+        await tester.pumpWidget(buildRoutedApp('/changelog', delegate: delegate));
+        await tester.pumpAndSettle();
+        expect(find.byType(HomeScreen), findsOneWidget);
+        expect(find.byType(ChangeLogScreen), findsNothing);
+        expect(delegate.currentConfiguration.canonicalPath, '/');
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+    );
 
     testWidgets('opens /privacy directly without Back button', (tester) async {
       await tester.pumpWidget(buildRoutedApp('/privacy'));

@@ -57,7 +57,25 @@ try {
     if (-not $env:GRADLE_OPTS -or $env:GRADLE_OPTS -notmatch "--enable-native-access") {
         $env:GRADLE_OPTS = "$($env:GRADLE_OPTS) --enable-native-access=ALL-UNNAMED".Trim()
     }
-    flutter build $Target --build-name=$versionName --build-number=$buildNumber @ExtraArgs
+    $flutterArgs = @("build", $Target, "--build-name=$versionName", "--build-number=$buildNumber")
+    if ($Target -eq "web") {
+        $hasContentHashFlag = $false
+        if ($ExtraArgs) {
+            foreach ($arg in $ExtraArgs) {
+                if ($arg -eq "--web-content-hash" -or $arg -eq "--no-web-content-hash") {
+                    $hasContentHashFlag = $true
+                    break
+                }
+            }
+        }
+        if (-not $hasContentHashFlag) {
+            $flutterArgs += "--web-content-hash"
+        }
+    }
+    if ($ExtraArgs) {
+        $flutterArgs += $ExtraArgs
+    }
+    flutter @flutterArgs
     if ($LASTEXITCODE -ne 0) { throw "Flutter build failed for target '$Target'" }
     Write-Host ">>> Flutter client ($Target) build completed successfully." -ForegroundColor Green
 } finally {

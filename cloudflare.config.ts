@@ -27,7 +27,7 @@ export default defineConfig(({ mode }) => {
           "/robots.txt",
           "/llms.txt",
           "/.well-known/*",
-          "/assets/assets/generated/unreleasedChangeLog.md",
+          "/assets/assets/generated/*",
         ],
       },
       domains: [isLive ? "roboref.app" : "test.roboref.app"],

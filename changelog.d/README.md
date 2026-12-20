@@ -21,6 +21,7 @@ Rules:
 - Do **not** include `## ` version headings — the release script stamps the real `YYYY.M.D+<commit_count>` version automatically.
 - Top-level non-empty lines must start with `- ` (indented continuation lines or sub-bullets starting with 2+ spaces are allowed).
 - This `README.md` file (and dotfiles starting with `.`) are ignored by the compiler.
+- Keep entries as simple, short, and non-technical as possible—write in plain language for referees and omit implementation details (e.g., `- Fixed bug: Sometimes icons wouldn't load correctly`).
 
 ## Commands
 

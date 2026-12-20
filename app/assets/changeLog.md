@@ -1,5 +1,21 @@
 # Change Log
 
+## 2026.12.20+438
+
+- **iOS Launch Screen**: Replaced the default blank white iOS launch screen with a branded RoboRef splash screen supporting adaptive Light and Dark mode backgrounds.
+
+## 2026.12.20+433
+
+- **iOS Change Log**: Hid the in-app Change Log option on iOS builds for compliance with App Store regulations.
+
+## 2026.12.20+426
+
+- Fixed bug: Sometimes icons wouldn't load correctly
+
+## 2026.12.20+421
+
+- **Web App Theme Fix**: Set default to dark mode for platforms that don't support colour switching to prevent flashing
+
 ## 2026.12.19+418
 
 - **Default Common Rules**: Updated default Most Common Rule Violations for 2026–2027 V5 and IQ events, configurable per season and program.
