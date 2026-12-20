@@ -456,10 +456,19 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
       final isSessionTimedOut =
           !isEventShared && isShareForCurrentSku && shareState.isSessionTimedOut;
       final role = (event?.shareRole != null ? ShareRole.fromString(event!.shareRole) : null) ?? shareState.role;
-      final participantCount = shareState.participants.length;
+      final activeShareParticipants = isShareForCurrentSku && shareState.isShared
+          ? shareState.effectiveParticipants(
+              localDeviceId: settings.deviceId,
+              localRefereeName: settings.refereeName,
+              fallbackHostName: context.l10n.commonHeadReferee,
+            )
+          : const <ShareParticipantModel>[];
+      final connectedCount = activeShareParticipants.isNotEmpty
+          ? activeShareParticipants.length
+          : 1;
 
       final isDark = Theme.of(context).brightness == Brightness.dark;
-      final shareBadgeColor = isDark ? Colors.green : AppTheme.brandGreen;
+      final shareBadgeColor = isDark ? AppTheme.vividGreen : AppTheme.brandGreen;
       Widget shareIcon = Icon(
         isEventShared ? Icons.share : Icons.share_outlined,
         color: isEventShared
@@ -468,19 +477,12 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
       );
 
       if (isEventShared) {
-        if (participantCount > 0) {
-          shareIcon = Badge.count(
-            count: participantCount,
-            backgroundColor: shareBadgeColor,
-            child: shareIcon,
-          );
-        } else {
-          shareIcon = Badge(
-            smallSize: 8,
-            backgroundColor: shareBadgeColor,
-            child: shareIcon,
-          );
-        }
+        shareIcon = Badge.count(
+          count: connectedCount,
+          backgroundColor: shareBadgeColor,
+          textColor: Colors.white,
+          child: shareIcon,
+        );
       } else if (isSessionTimedOut) {
         shareIcon = Badge(
           key: const ValueKey('workspace_share_expired_badge'),
@@ -497,7 +499,6 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
         );
       }
 
-      final connectedCount = participantCount > 0 ? participantCount : 1;
       list.add(
         IconButton(
           icon: shareIcon,

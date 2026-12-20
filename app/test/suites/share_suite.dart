@@ -17,6 +17,7 @@ import 'package:roboref/core/utils/sku_utils.dart';
 import 'package:roboref/features/event_selection/state/event_controller.dart';
 import 'package:roboref/features/event_workspace/screens/event_workspace_screen.dart';
 import 'package:roboref/features/settings/screens/settings_screen.dart';
+import 'package:roboref/features/sharing/models/share_models.dart';
 import 'package:roboref/features/sharing/services/share_client.dart';
 import 'package:roboref/features/sharing/state/share_controller.dart';
 import 'package:roboref/features/sharing/widgets/event_share_sheet.dart';
@@ -747,6 +748,10 @@ void main() {
       expect(find.text('Copy Join Link'), findsOneWidget);
       expect(find.text('Close Share Session'), findsOneWidget);
       expect(find.text('Close & Delete Share Session'), findsNothing);
+      expect(find.text('Connected Referees (1)'), findsOneWidget);
+      expect(find.text('Test Head Ref'), findsOneWidget);
+      expect(find.text('You'), findsOneWidget);
+      expect(find.text('Admin'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
@@ -2877,6 +2882,477 @@ void main() {
       expect(leaveCalled, isTrue);
       expect(container.read(shareControllerProvider).isShared, isFalse);
       expect((await db.select(db.incidentNotes).get()).length, equals(1));
+    });
+  });
+
+  group('Issue #240: Host shown in connected referees and share badge count', () {
+    late AppDatabase db;
+    late SharedPreferences prefs;
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({
+        'current_sku': 'RE-VRC-24-9999',
+        'referee_name': 'Alice Host',
+        'device_id': 'device-host-1',
+        'server_url': 'http://localhost:8080',
+      });
+      prefs = await SharedPreferences.getInstance();
+      db = AppDatabase.forTesting(NativeDatabase.memory());
+
+      await db.upsertEvent(
+        EventsCompanion.insert(
+          sku: 'RE-VRC-24-9999',
+          name: '2024 VEX National Championship',
+          program: 'VRC',
+          season: '2024-2025',
+          startDate: '2024-11-10',
+          endDate: '2024-11-12',
+          updatedAt: DateTime.now().millisecondsSinceEpoch,
+        ),
+      );
+    });
+
+    tearDown(() async {
+      await db.close();
+    });
+
+    test('ShareSessionModel.fromJson inserts host when missing and avoids duplicates', () {
+      // 1. Empty participants list -> inserts host
+      final emptySession = ShareSessionModel.fromJson({
+        'id': 'S1',
+        'sku': 'RE-VRC-24-9999',
+        'adminDeviceId': 'host-1',
+        'adminRefereeName': 'Alice Host',
+        'createdAt': 1000,
+        'updatedAt': 1000,
+        'participants': [],
+      });
+      expect(emptySession.participants.length, equals(1));
+      expect(emptySession.participants.first.deviceId, equals('host-1'));
+      expect(emptySession.participants.first.refereeName, equals('Alice Host'));
+      expect(emptySession.participants.first.role, equals(ShareRole.admin));
+      expect(emptySession.participants.first.joinedAt, equals(1000));
+
+      // 2. Members-only list -> prepends host
+      final memberOnlySession = ShareSessionModel.fromJson({
+        'id': 'S2',
+        'sku': 'RE-VRC-24-9999',
+        'adminDeviceId': 'host-1',
+        'adminRefereeName': 'Alice Host',
+        'createdAt': 1000,
+        'updatedAt': 2000,
+        'participants': [
+          {
+            'deviceId': 'member-2',
+            'refereeName': 'Bob Member',
+            'role': 'member',
+            'joinedAt': 2000,
+          },
+        ],
+      });
+      expect(memberOnlySession.participants.length, equals(2));
+      expect(memberOnlySession.participants[0].deviceId, equals('host-1'));
+      expect(memberOnlySession.participants[0].role, equals(ShareRole.admin));
+      expect(memberOnlySession.participants[1].deviceId, equals('member-2'));
+
+      // 3. Host already present -> does not duplicate
+      final withHostSession = ShareSessionModel.fromJson({
+        'id': 'S3',
+        'sku': 'RE-VRC-24-9999',
+        'adminDeviceId': 'host-1',
+        'adminRefereeName': 'Alice Host',
+        'createdAt': 1000,
+        'updatedAt': 2000,
+        'participants': [
+          {
+            'deviceId': 'host-1',
+            'refereeName': 'Alice Host',
+            'role': 'admin',
+            'joinedAt': 1000,
+          },
+        ],
+      });
+      expect(withHostSession.participants.length, equals(1));
+
+      // 4. Blank adminRefereeName falls back to 'Head Referee'
+      final blankNameSession = ShareSessionModel.fromJson({
+        'id': 'S4',
+        'sku': 'RE-VRC-24-9999',
+        'adminDeviceId': 'host-1',
+        'adminRefereeName': '   ',
+        'createdAt': 1000,
+        'updatedAt': 1000,
+        'participants': [],
+      });
+      expect(blankNameSession.adminRefereeName, equals('Head Referee'));
+      expect(blankNameSession.participants.first.refereeName, equals('Head Referee'));
+    });
+
+    test('ActiveShareSummary.fromJson clamps participantCount of 0 to 1', () {
+      final zeroCount = ActiveShareSummary.fromJson({
+        'id': 'S1',
+        'sku': 'RE-VRC-24-9999',
+        'adminRefereeName': 'Alice Host',
+        'participantCount': 0,
+        'createdAt': 1000,
+      });
+      expect(zeroCount.participantCount, equals(1));
+
+      final negativeCount = ActiveShareSummary.fromJson({
+        'id': 'S2',
+        'sku': 'RE-VRC-24-9999',
+        'adminRefereeName': 'Alice Host',
+        'participantCount': -2,
+        'createdAt': 1000,
+      });
+      expect(negativeCount.participantCount, equals(1));
+
+      final multiCount = ActiveShareSummary.fromJson({
+        'id': 'S3',
+        'sku': 'RE-VRC-24-9999',
+        'adminRefereeName': 'Alice Host',
+        'participantCount': 3,
+        'createdAt': 1000,
+      });
+      expect(multiCount.participantCount, equals(3));
+    });
+
+    test('refreshShareStatus keeps host connected when server returns empty participants, but disconnects kicked member', () async {
+      // 1. Host stays connected
+      await db.updateEventShareState(
+        'RE-VRC-24-9999',
+        isShared: true,
+        shareId: 'HOST11',
+        shareRole: 'admin',
+        adminRefereeName: 'Alice Host',
+        adminDeviceId: 'device-host-1',
+      );
+
+      final hostClient = MockClient((request) async {
+        if (request.url.path == '/api/share/status') {
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'session': {
+                'id': 'HOST11',
+                'sku': 'RE-VRC-24-9999',
+                'adminDeviceId': 'device-host-1',
+                'adminRefereeName': 'Alice Host',
+                'createdAt': 1000,
+                'updatedAt': 2000,
+                'participants': [],
+              },
+            }),
+            200,
+          );
+        }
+        return http.Response('{}', 200);
+      });
+
+      final hostContainer = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(db),
+          syncSettingsHttpClientProvider.overrideWithValue(hostClient),
+        ],
+      );
+      addTearDown(hostContainer.dispose);
+
+      await hostContainer.read(shareControllerProvider.notifier).loadEventShareState('RE-VRC-24-9999');
+      await Future<void>.delayed(Duration.zero);
+
+      final hostState = hostContainer.read(shareControllerProvider);
+      expect(hostState.isShared, isTrue);
+      expect(hostState.participants.length, equals(1));
+      expect(hostState.participants.first.deviceId, equals('device-host-1'));
+      expect(hostState.participants.first.role, equals(ShareRole.admin));
+
+      // 2. Removed non-admin member is disconnected
+      await db.updateEventShareState(
+        'RE-VRC-24-9999',
+        isShared: true,
+        shareId: 'MEMB22',
+        shareRole: 'member',
+        adminRefereeName: 'Other Host',
+        adminDeviceId: 'device-other-admin',
+      );
+
+      final memberClient = MockClient((request) async {
+        if (request.url.path == '/api/share/status') {
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'session': {
+                'id': 'MEMB22',
+                'sku': 'RE-VRC-24-9999',
+                'adminDeviceId': 'device-other-admin',
+                'adminRefereeName': 'Other Host',
+                'createdAt': 1000,
+                'updatedAt': 2000,
+                'participants': [],
+              },
+            }),
+            200,
+          );
+        }
+        return http.Response('{}', 200);
+      });
+
+      final memberContainer = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(db),
+          syncSettingsHttpClientProvider.overrideWithValue(memberClient),
+        ],
+      );
+      addTearDown(memberContainer.dispose);
+
+      await memberContainer.read(shareControllerProvider.notifier).loadEventShareState('RE-VRC-24-9999');
+      await Future<void>.delayed(Duration.zero);
+
+      final memberState = memberContainer.read(shareControllerProvider);
+      expect(memberState.isShared, isFalse);
+      expect(memberState.errorMessage, isNotNull);
+    });
+
+    testWidgets('EventWorkspaceScreen shows badge count 1 when hosting alone (offline or empty server participants) and updates to 2', (tester) async {
+      await db.updateEventShareState(
+        'RE-VRC-24-9999',
+        isShared: true,
+        shareId: 'SOLO01',
+        shareRole: 'admin',
+        adminRefereeName: 'Alice Host',
+        adminDeviceId: 'device-host-1',
+      );
+
+      var includeSecondRef = false;
+      final mockClient = MockClient((request) async {
+        if (request.url.path == '/api/share/status') {
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'session': {
+                'id': 'SOLO01',
+                'sku': 'RE-VRC-24-9999',
+                'adminDeviceId': 'device-host-1',
+                'adminRefereeName': 'Alice Host',
+                'createdAt': 1000,
+                'updatedAt': 2000,
+                'participants': includeSecondRef
+                    ? [
+                        {
+                          'deviceId': 'device-member-2',
+                          'refereeName': 'Bob Member',
+                          'role': 'member',
+                          'joinedAt': 2000,
+                        },
+                      ]
+                    : [],
+              },
+            }),
+            200,
+          );
+        }
+        return http.Response('{}', 200);
+      });
+
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(db),
+          syncSettingsHttpClientProvider.overrideWithValue(mockClient),
+        ],
+      );
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            home: EventWorkspaceScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final shareIconBtn = find.ancestor(
+        of: find.byIcon(Icons.share),
+        matching: find.byType(IconButton),
+      );
+      expect(shareIconBtn, findsOneWidget);
+
+      final badge1 = tester.widget<Badge>(
+        find.descendant(of: shareIconBtn, matching: find.byType(Badge)),
+      );
+      expect(badge1.label, isA<Text>().having((t) => t.data, 'text', '1'));
+      expect(find.byTooltip('Hosting Online (1 connected)'), findsOneWidget);
+
+      // Add a second referee on the server and refresh
+      includeSecondRef = true;
+      await container.read(shareControllerProvider.notifier).refreshShareStatus('RE-VRC-24-9999');
+      await tester.pumpAndSettle();
+
+      final badge2 = tester.widget<Badge>(
+        find.descendant(of: shareIconBtn, matching: find.byType(Badge)),
+      );
+      expect(badge2.label, isA<Text>().having((t) => t.data, 'text', '2'));
+      expect(find.byTooltip('Hosting Online (2 connected)'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      container.dispose();
+      await tester.pump(Duration.zero);
+    });
+
+    testWidgets('EventShareSheet shows host in Connected Referees (1) when alone and allows closing', (tester) async {
+      await db.updateEventShareState(
+        'RE-VRC-24-9999',
+        isShared: true,
+        shareId: 'SOLO01',
+        shareRole: 'admin',
+        adminRefereeName: 'Alice Host',
+        adminDeviceId: 'device-host-1',
+      );
+
+      final mockClient = MockClient((request) async {
+        if (request.url.path == '/api/share/status') {
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'session': {
+                'id': 'SOLO01',
+                'sku': 'RE-VRC-24-9999',
+                'adminDeviceId': 'device-host-1',
+                'adminRefereeName': 'Alice Host',
+                'createdAt': 1000,
+                'updatedAt': 2000,
+                'participants': [],
+              },
+            }),
+            200,
+          );
+        }
+        return http.Response('{}', 200);
+      });
+
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(db),
+          activeEventProvider.overrideWith((ref) => Stream.value(null)),
+          syncSettingsHttpClientProvider.overrideWithValue(mockClient),
+        ],
+      );
+
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            home: Scaffold(
+              body: EventShareSheet(sku: 'RE-VRC-24-9999'),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Connected Referees (1)'), findsOneWidget);
+      expect(find.text('Alice Host'), findsOneWidget);
+      expect(find.text('You'), findsOneWidget);
+      expect(find.text('Admin'), findsOneWidget);
+      expect(
+        find.text('Remove or wait for other referees to leave before closing this session.'),
+        findsNothing,
+      );
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      container.dispose();
+      await tester.pump(Duration.zero);
+    });
+
+    testWidgets('EventShareSheet shows Connected Referees (2) with host and member when server omits host', (tester) async {
+      await db.updateEventShareState(
+        'RE-VRC-24-9999',
+        isShared: true,
+        shareId: 'DUO002',
+        shareRole: 'admin',
+        adminRefereeName: 'Alice Host',
+        adminDeviceId: 'device-host-1',
+      );
+
+      final mockClient = MockClient((request) async {
+        if (request.url.path == '/api/share/status') {
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'session': {
+                'id': 'DUO002',
+                'sku': 'RE-VRC-24-9999',
+                'adminDeviceId': 'device-host-1',
+                'adminRefereeName': 'Alice Host',
+                'createdAt': 1000,
+                'updatedAt': 2000,
+                'participants': [
+                  {
+                    'deviceId': 'device-member-2',
+                    'refereeName': 'Bob Member',
+                    'role': 'member',
+                    'joinedAt': 2000,
+                  },
+                ],
+              },
+            }),
+            200,
+          );
+        }
+        return http.Response('{}', 200);
+      });
+
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(db),
+          activeEventProvider.overrideWith((ref) => Stream.value(null)),
+          syncSettingsHttpClientProvider.overrideWithValue(mockClient),
+        ],
+      );
+
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            home: Scaffold(
+              body: EventShareSheet(sku: 'RE-VRC-24-9999'),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Connected Referees (2)'), findsOneWidget);
+      expect(find.text('Alice Host'), findsOneWidget);
+      expect(find.text('Bob Member'), findsOneWidget);
+      expect(find.text('You'), findsOneWidget);
+      expect(find.text('Admin'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      container.dispose();
+      await tester.pump(Duration.zero);
     });
   });
 }
