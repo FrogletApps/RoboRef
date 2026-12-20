@@ -1,5 +1,9 @@
 # Change Log
 
+## 2026.12.20+426
+
+- Fixed bug: Sometimes icons wouldn't load correctly
+
 ## 2026.12.20+421
 
 - **Web App Theme Fix**: Set default to dark mode for platforms that don't support colour switching to prevent flashing
