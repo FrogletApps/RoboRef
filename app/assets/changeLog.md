@@ -1,5 +1,9 @@
 # Change Log
 
+## 2026.12.20+438
+
+- **iOS Launch Screen**: Replaced the default blank white iOS launch screen with a branded RoboRef splash screen supporting adaptive Light and Dark mode backgrounds.
+
 ## 2026.12.20+433
 
 - **iOS Change Log**: Hid the in-app Change Log option on iOS builds for compliance with App Store regulations.
