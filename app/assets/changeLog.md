@@ -1,8 +1,9 @@
 # Change Log
 
-## Unreleased
+## 2026.12.20+470
 
 - **Shared Event Links**: Scanning a shared event QR code or opening a RoboRef link now opens directly in the installed Android or iOS app, or falls back to the web app if not installed.
+- **Backend changes**: Adding iOS compatability
 
 ## 2026.12.20+457
 
