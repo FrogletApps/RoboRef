@@ -1,7 +1,7 @@
 import 'dart:convert';
-import 'dart:typed_data';
 import 'package:drift/drift.dart' as drift;
 import 'package:drift/native.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -35,15 +35,22 @@ class _FakePhotoPickerService extends PhotoPickerService {
   final PickedPhotoData? nextCameraPhoto;
   final List<PickedPhotoData> nextGalleryPhotos;
   final bool throwOnCamera;
+  final Object? cameraError;
+  final Object? galleryError;
 
   _FakePhotoPickerService({
     this.nextCameraPhoto,
     this.nextGalleryPhotos = const [],
     this.throwOnCamera = false,
+    this.cameraError,
+    this.galleryError,
   });
 
   @override
   Future<PickedPhotoData?> pickFromCamera() async {
+    if (cameraError != null) {
+      throw cameraError!;
+    }
     if (throwOnCamera) {
       throw Exception('Camera failure');
     }
@@ -52,12 +59,74 @@ class _FakePhotoPickerService extends PhotoPickerService {
 
   @override
   Future<List<PickedPhotoData>> pickFromGallery({int maxCount = kMaxPhotosPerNote}) async {
+    if (galleryError != null) {
+      throw galleryError!;
+    }
     return nextGalleryPhotos.take(maxCount).toList();
   }
 }
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  group('Photo Permission Error Classification', () {
+    test('isCameraPermissionDeniedCode identifies camera and generic permission codes', () {
+      for (final code in [
+        'camera_access_denied',
+        'camera_access_restricted',
+        'CAMERA_ACCESS_DENIED',
+        'camera_permission_denied',
+        'permission_denied',
+        'access_denied',
+        'not_authorized',
+      ]) {
+        expect(isCameraPermissionDeniedCode(code), isTrue, reason: 'Expected true for "$code"');
+      }
+
+      for (final code in [
+        'photo_access_denied',
+        'invalid_image',
+        'already_active',
+        'no_available_camera',
+        '',
+      ]) {
+        expect(isCameraPermissionDeniedCode(code), isFalse, reason: 'Expected false for "$code"');
+      }
+    });
+
+    test('isPhotoLibraryPermissionDeniedCode identifies photo library and generic permission codes', () {
+      for (final code in [
+        'photo_access_denied',
+        'photo_access_restricted',
+        'PHOTO_ACCESS_DENIED',
+        'photo_permission_denied',
+        'photo_library_access_denied',
+        'gallery_access_denied',
+        'storage_permission_denied',
+        'permission_denied',
+        'access_denied',
+      ]) {
+        expect(
+          isPhotoLibraryPermissionDeniedCode(code),
+          isTrue,
+          reason: 'Expected true for "$code"',
+        );
+      }
+
+      for (final code in [
+        'camera_access_denied',
+        'invalid_image',
+        'already_active',
+        '',
+      ]) {
+        expect(
+          isPhotoLibraryPermissionDeniedCode(code),
+          isFalse,
+          reason: 'Expected false for "$code"',
+        );
+      }
+    });
+  });
 
   group('Photo Compression & EXIF Stripping', () {
     test('resizes large images to <= 1024px and outputs JPEG <= 250 KB', () async {
@@ -705,6 +774,263 @@ void main() {
         of: find.byType(AddIncidentSheet),
         matching: find.byKey(const ValueKey('photo_limit_error')),
       );
+      expect(photoErrorBanner, findsOneWidget);
+      expect(find.text('Could not process selected photo'), findsOneWidget);
+
+      await tester.runAsync(() async {
+        await db.close();
+      });
+    });
+
+    for (final code in ['camera_access_denied', 'camera_access_restricted']) {
+      testWidgets('AddIncidentSheet shows camera permission denied inline error for $code', (tester) async {
+        final handle = tester.ensureSemantics();
+        try {
+          SharedPreferences.setMockInitialValues({
+            'current_sku': sku,
+            'referee_name': 'Head Ref',
+            'device_id': 'dev-ui',
+            'server_url': 'http://localhost:8080',
+          });
+          final prefs = await SharedPreferences.getInstance();
+          final db = AppDatabase.forTesting(
+            drift.DatabaseConnection(NativeDatabase.memory()),
+          );
+          final fakePicker = _FakePhotoPickerService(
+            cameraError: PlatformException(code: code),
+          );
+
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                sharedPreferencesProvider.overrideWithValue(prefs),
+                databaseProvider.overrideWithValue(db),
+                photoPickerServiceProvider.overrideWithValue(fakePicker),
+                activeTournamentTeamsProvider.overrideWith((ref) => Stream.value(const [])),
+                activeTournamentMatchesProvider.overrideWith((ref) => Stream.value(const [])),
+                activeTournamentNotesProvider.overrideWith((ref) => Stream.value(const [])),
+                activeEventProvider.overrideWith((ref) => Stream.value(null)),
+              ],
+              child: MaterialApp(
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                home: Scaffold(
+                  body: Builder(
+                    builder: (ctx) => ElevatedButton(
+                      onPressed: () {
+                        showModalBottomSheet(
+                          context: ctx,
+                          isScrollControlled: true,
+                          builder: (_) => const AddIncidentSheet(initialTeam: '1234A'),
+                        );
+                      },
+                      child: const Text('Open Sheet'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+
+          await tester.tap(find.text('Open Sheet'));
+          await tester.pumpAndSettle();
+
+          final addPhotoBtn = find.byKey(const ValueKey('add_photo_button'));
+          await tester.ensureVisible(addPhotoBtn);
+          await tester.tap(addPhotoBtn);
+          await tester.pumpAndSettle();
+
+          await tester.tap(find.text('Take Photo'));
+          await tester.pumpAndSettle();
+
+          expect(find.byType(SnackBar), findsNothing);
+          expect(find.byType(AlertDialog), findsNothing);
+          final photoErrorBanner = find.descendant(
+            of: find.byType(AddIncidentSheet),
+            matching: find.byKey(const ValueKey('photo_limit_error')),
+          );
+          expect(photoErrorBanner, findsOneWidget);
+          expect(
+            find.text(
+              'Camera access is disabled. You can enable it for RoboRef in your device Settings to take photos.',
+            ),
+            findsOneWidget,
+          );
+          expect(
+            tester.getSemantics(photoErrorBanner).getSemanticsData().flagsCollection.isLiveRegion,
+            isTrue,
+          );
+
+          await tester.runAsync(() async {
+            await db.close();
+          });
+        } finally {
+          handle.dispose();
+        }
+      });
+    }
+
+    for (final code in ['photo_access_denied', 'photo_access_restricted']) {
+      testWidgets('AddIncidentSheet shows photo library permission denied inline error for $code', (tester) async {
+        final handle = tester.ensureSemantics();
+        try {
+          SharedPreferences.setMockInitialValues({
+            'current_sku': sku,
+            'referee_name': 'Head Ref',
+            'device_id': 'dev-ui',
+            'server_url': 'http://localhost:8080',
+          });
+          final prefs = await SharedPreferences.getInstance();
+          final db = AppDatabase.forTesting(
+            drift.DatabaseConnection(NativeDatabase.memory()),
+          );
+          final fakePicker = _FakePhotoPickerService(
+            galleryError: PlatformException(code: code),
+          );
+
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                sharedPreferencesProvider.overrideWithValue(prefs),
+                databaseProvider.overrideWithValue(db),
+                photoPickerServiceProvider.overrideWithValue(fakePicker),
+                activeTournamentTeamsProvider.overrideWith((ref) => Stream.value(const [])),
+                activeTournamentMatchesProvider.overrideWith((ref) => Stream.value(const [])),
+                activeTournamentNotesProvider.overrideWith((ref) => Stream.value(const [])),
+                activeEventProvider.overrideWith((ref) => Stream.value(null)),
+              ],
+              child: MaterialApp(
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                home: Scaffold(
+                  body: Builder(
+                    builder: (ctx) => ElevatedButton(
+                      onPressed: () {
+                        showModalBottomSheet(
+                          context: ctx,
+                          isScrollControlled: true,
+                          builder: (_) => const AddIncidentSheet(initialTeam: '1234A'),
+                        );
+                      },
+                      child: const Text('Open Sheet'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+
+          await tester.tap(find.text('Open Sheet'));
+          await tester.pumpAndSettle();
+
+          final addPhotoBtn = find.byKey(const ValueKey('add_photo_button'));
+          await tester.ensureVisible(addPhotoBtn);
+          await tester.tap(addPhotoBtn);
+          await tester.pumpAndSettle();
+
+          await tester.tap(find.text('Choose from Library'));
+          await tester.pumpAndSettle();
+
+          expect(find.byType(SnackBar), findsNothing);
+          expect(find.byType(AlertDialog), findsNothing);
+          final photoErrorBanner = find.descendant(
+            of: find.byType(AddIncidentSheet),
+            matching: find.byKey(const ValueKey('photo_limit_error')),
+          );
+          expect(photoErrorBanner, findsOneWidget);
+          expect(
+            find.text(
+              'Photo library access is disabled. You can enable it for RoboRef in your device Settings to attach photos.',
+            ),
+            findsOneWidget,
+          );
+          expect(
+            tester.getSemantics(photoErrorBanner).getSemanticsData().flagsCollection.isLiveRegion,
+            isTrue,
+          );
+
+          await tester.runAsync(() async {
+            await db.close();
+          });
+        } finally {
+          handle.dispose();
+        }
+      });
+    }
+
+    testWidgets('AddIncidentSheet falls back to generic processing error for non-permission PlatformException', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'current_sku': sku,
+        'referee_name': 'Head Ref',
+        'device_id': 'dev-ui',
+        'server_url': 'http://localhost:8080',
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final db = AppDatabase.forTesting(
+        drift.DatabaseConnection(NativeDatabase.memory()),
+      );
+      final fakePicker = _FakePhotoPickerService(
+        cameraError: PlatformException(code: 'invalid_image'),
+        galleryError: PlatformException(code: 'invalid_image'),
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            databaseProvider.overrideWithValue(db),
+            photoPickerServiceProvider.overrideWithValue(fakePicker),
+            activeTournamentTeamsProvider.overrideWith((ref) => Stream.value(const [])),
+            activeTournamentMatchesProvider.overrideWith((ref) => Stream.value(const [])),
+            activeTournamentNotesProvider.overrideWith((ref) => Stream.value(const [])),
+            activeEventProvider.overrideWith((ref) => Stream.value(null)),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Builder(
+                builder: (ctx) => ElevatedButton(
+                  onPressed: () {
+                    showModalBottomSheet(
+                      context: ctx,
+                      isScrollControlled: true,
+                      builder: (_) => const AddIncidentSheet(initialTeam: '1234A'),
+                    );
+                  },
+                  child: const Text('Open Sheet'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open Sheet'));
+      await tester.pumpAndSettle();
+
+      // Camera non-permission PlatformException
+      final addPhotoBtn = find.byKey(const ValueKey('add_photo_button'));
+      await tester.ensureVisible(addPhotoBtn);
+      await tester.tap(addPhotoBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Take Photo'));
+      await tester.pumpAndSettle();
+
+      final photoErrorBanner = find.descendant(
+        of: find.byType(AddIncidentSheet),
+        matching: find.byKey(const ValueKey('photo_limit_error')),
+      );
+      expect(photoErrorBanner, findsOneWidget);
+      expect(find.text('Could not process selected photo'), findsOneWidget);
+
+      // Gallery non-permission PlatformException
+      await tester.ensureVisible(addPhotoBtn);
+      await tester.tap(addPhotoBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Choose from Library'));
+      await tester.pumpAndSettle();
+
       expect(photoErrorBanner, findsOneWidget);
       expect(find.text('Could not process selected photo'), findsOneWidget);
 
