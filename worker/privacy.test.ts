@@ -340,4 +340,113 @@ describe("RoboRef Web Worker (/privacy & Static Assets)", () => {
     assert.strictEqual(testRes.headers.get("X-Robots-Tag"), "noindex, nofollow");
     assert.strictEqual(await testRes.text(), manifestJson);
   });
+
+  it("loads hashed privacy markdown via precache_manifest.json when unhashed path returns SPA HTML", async () => {
+    const worker = createWebWorker();
+    const mockMarkdown = "# RoboRef Privacy Policy\n\nHashed content\n";
+    const requestedUrls: string[] = [];
+
+    const res = await worker.fetch(new Request("https://roboref.app/privacy"), {
+      ASSETS: {
+        fetch: async (input: RequestInfo | URL) => {
+          const reqUrl = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+          requestedUrls.push(new URL(reqUrl).pathname);
+          if (reqUrl.endsWith("/assets/assets/privacy.md")) {
+            return new Response("<!DOCTYPE html><html></html>", {
+              status: 200,
+              headers: { "Content-Type": "text/html; charset=utf-8" },
+            });
+          }
+          if (reqUrl.endsWith("/precache_manifest.json")) {
+            return new Response(
+              JSON.stringify({
+                version: 1,
+                entries: [
+                  { url: "assets/assets/privacy.deadbeef.md", hash: "deadbeef", size: 42, urlHashed: true },
+                ],
+              }),
+              {
+                status: 200,
+                headers: { "Content-Type": "application/json" },
+              }
+            );
+          }
+          if (reqUrl.endsWith("/assets/assets/privacy.deadbeef.md")) {
+            return new Response(mockMarkdown, {
+              status: 200,
+              headers: { "Content-Type": "text/markdown; charset=utf-8" },
+            });
+          }
+          return new Response("Not Found", { status: 404 });
+        },
+      },
+    });
+
+    assert.strictEqual(res.status, 200);
+    const html = await res.text();
+    assert.match(html, /Hashed content/);
+    assert.deepStrictEqual(requestedUrls, [
+      "/assets/assets/privacy.md",
+      "/precache_manifest.json",
+      "/assets/assets/privacy.deadbeef.md",
+    ]);
+  });
+
+  it("loads hashed privacy markdown via precache_manifest.json when unhashed path returns 404", async () => {
+    const worker = createWebWorker();
+    const mockMarkdown = "# RoboRef Privacy Policy\n\nFallback after 404\n";
+
+    const res = await worker.fetch(new Request("https://roboref.app/privacy"), {
+      ASSETS: {
+        fetch: async (input: RequestInfo | URL) => {
+          const reqUrl = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+          if (reqUrl.endsWith("/assets/assets/privacy.md")) {
+            return new Response("Not Found", { status: 404 });
+          }
+          if (reqUrl.endsWith("/precache_manifest.json")) {
+            return new Response(
+              JSON.stringify({
+                version: 1,
+                entries: [
+                  { url: "assets/assets/privacy.1234abcd.md", hash: "1234abcd", size: 42, urlHashed: true },
+                ],
+              }),
+              {
+                status: 200,
+                headers: { "Content-Type": "application/json" },
+              }
+            );
+          }
+          if (reqUrl.endsWith("/assets/assets/privacy.1234abcd.md")) {
+            return new Response(mockMarkdown, {
+              status: 200,
+              headers: { "Content-Type": "text/markdown; charset=utf-8" },
+            });
+          }
+          return new Response("Not Found", { status: 404 });
+        },
+      },
+    });
+
+    assert.strictEqual(res.status, 200);
+    const html = await res.text();
+    assert.match(html, /Fallback after 404/);
+  });
+
+  it("returns 503 instead of HTML when both privacy.md and precache_manifest.json return SPA HTML", async () => {
+    const worker = createWebWorker();
+
+    const res = await worker.fetch(new Request("https://roboref.app/privacy"), {
+      ASSETS: {
+        fetch: async () =>
+          new Response("<!DOCTYPE html><html></html>", {
+            status: 200,
+            headers: { "Content-Type": "text/html; charset=utf-8" },
+          }),
+      },
+    });
+
+    assert.strictEqual(res.status, 503);
+    assert.strictEqual(await res.text(), "Privacy policy is temporarily unavailable.");
+  });
 });
