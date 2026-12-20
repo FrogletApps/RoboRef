@@ -208,7 +208,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ? formatEventDateRange(
                 event.startDate,
                 event.endDate,
-                Localizations.maybeLocaleOf(context)?.toString(),
+                getUserLocale(context),
               )
             : '';
         final locationSummary = event != null
