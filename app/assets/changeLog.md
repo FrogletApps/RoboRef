@@ -1,5 +1,9 @@
 # Change Log
 
+## 2026.12.20+441
+
+- **Localization**: Restrict UI localization to translated English locales to prevent mixed-language system widgets and unintended RTL layouts on non-English devices while preserving regional date and number formatting.
+
 ## 2026.12.20+438
 
 - **iOS Launch Screen**: Replaced the default blank white iOS launch screen with a branded RoboRef splash screen supporting adaptive Light and Dark mode backgrounds.
