@@ -1,5 +1,9 @@
 # Change Log
 
+## 2026.12.20+457
+
+- **iOS Local Network Privacy**: Added iOS Local Network permission description explaining venue LAN sync access (e.g., roboref.local).
+
 ## 2026.12.20+451
 
 - **Incident Photos**: Show a clear inline message when Camera or Photo Library access is disabled in device Settings instead of a generic photo processing error.
