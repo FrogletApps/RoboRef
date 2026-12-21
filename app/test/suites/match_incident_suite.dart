@@ -12,6 +12,8 @@ import 'package:roboref/features/event_workspace/screens/event_workspace_screen.
 import 'package:roboref/features/incidents/screens/incident_logger_screen.dart';
 import 'package:roboref/features/incidents/state/incident_controller.dart';
 import 'package:roboref/features/matches/screens/match_schedule_screen.dart';
+import 'package:roboref/features/rules/data/default_rules.dart';
+import 'package:roboref/features/rules/models/rule_model.dart';
 import 'package:roboref/core/utils/match_utils.dart';
 import 'package:roboref/features/settings/state/sync_settings_controller.dart';
 import 'package:http/http.dart' as http;
@@ -887,26 +889,110 @@ void main() {
     await tester.pumpAndSettle();
 
     final expectedSchedule = formatMatchScheduleDateTime(isoScheduled);
-    final fieldFinder = find.text('Technology Field');
-    final dateFinder = find.text(expectedSchedule.date!);
-    final timeFinder = find.text(expectedSchedule.time!);
+    final matchCard = find.ancestor(
+      of: find.text('Q 15'),
+      matching: find.byType(Card),
+    );
+    expect(matchCard, findsOneWidget);
+
+    final fieldFinder = find.descendant(of: matchCard, matching: find.text('Technology Field'));
+    final dateFinder = find.descendant(of: matchCard, matching: find.text(expectedSchedule.date!));
+    final pipeFinder = find.descendant(of: matchCard, matching: find.text('|'));
+    final timeFinder = find.descendant(of: matchCard, matching: find.text(expectedSchedule.time!));
 
     expect(fieldFinder, findsOneWidget);
     expect(dateFinder, findsOneWidget);
+    expect(pipeFinder, findsOneWidget);
     expect(timeFinder, findsOneWidget);
 
-    // Verify vertical order: field (top right) < date (bottom right) < time (under date)
-    final fieldTop = tester.getTopLeft(fieldFinder).dy;
-    final dateTop = tester.getTopLeft(dateFinder).dy;
-    final timeTop = tester.getTopLeft(timeFinder).dy;
+    // Verify vertical order: field (top right) above inline "date | time" (bottom right)
+    final fieldRect = tester.getRect(fieldFinder);
+    final dateRect = tester.getRect(dateFinder);
+    final pipeRect = tester.getRect(pipeFinder);
+    final timeRect = tester.getRect(timeFinder);
 
-    expect(fieldTop < dateTop, isTrue, reason: 'Field name should be at the top right above date');
-    expect(dateTop < timeTop, isTrue, reason: 'Date should be above time at bottom right');
+    expect(fieldRect.bottom < dateRect.top, isTrue, reason: 'Field name should be at the top right above date/time');
+    expect((dateRect.center.dy - timeRect.center.dy).abs(), lessThanOrEqualTo(2.0), reason: 'Date and time should be on the same horizontal line');
+    expect(dateRect.right < pipeRect.left, isTrue, reason: 'Date should appear left of the separator');
+    expect(pipeRect.right < timeRect.left, isTrue, reason: 'Time should appear right of the separator');
 
     // Verify compact gap between match number and alliances
     final matchBottom = tester.getBottomLeft(find.text('Q 15')).dy;
     final redTop = tester.getTopLeft(find.text('RED').last).dy;
     expect(redTop - matchBottom, lessThanOrEqualTo(12.0), reason: 'Gap between match number and alliances should be compact');
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('MatchScheduleScreen renders chevron between field name and inline date/time aligned right', (WidgetTester tester) async {
+    const isoScheduled = '2026-11-21T14:30:00Z';
+    await testDb.into(testDb.matches).insert(
+      MatchesCompanion(
+        matchId: const Value('m_chevron'),
+        divisionId: const Value(1),
+        sku: const Value('RE-V5RC-26-4487'),
+        name: const Value('Q16'),
+        field: const Value('Technology Field'),
+        scheduledTime: const Value(isoScheduled),
+        redTeamsJson: Value(jsonEncode(['1114A', '2056A'])),
+        blueTeamsJson: Value(jsonEncode(['217A', '148A'])),
+      ),
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(testDb),
+        ],
+        child: const MaterialApp(
+          home: MatchScheduleScreen(),
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    final expectedSchedule = formatMatchScheduleDateTime(isoScheduled);
+    final colorScheme = Theme.of(tester.element(find.byType(MatchScheduleScreen))).colorScheme;
+    final matchCard = find.ancestor(
+      of: find.text('Q 16'),
+      matching: find.byType(Card),
+    );
+    expect(matchCard, findsOneWidget);
+
+    final chevronFinder = find.descendant(
+      of: matchCard,
+      matching: find.byIcon(Icons.chevron_right),
+    );
+    expect(chevronFinder, findsOneWidget);
+
+    final chevronIcon = tester.widget<Icon>(chevronFinder);
+    expect(chevronIcon.size, isNull);
+    expect(chevronIcon.color, equals(colorScheme.onSurfaceVariant));
+
+    final excludeSemanticsFinder = find.ancestor(
+      of: chevronFinder,
+      matching: find.byType(ExcludeSemantics),
+    );
+    expect(excludeSemanticsFinder, findsWidgets);
+
+    final fieldTextFinder = find.descendant(of: matchCard, matching: find.text('Technology Field'));
+    final fieldBadgeFinder = find.ancestor(of: fieldTextFinder, matching: find.byType(Container)).first;
+    final dateFinder = find.descendant(of: matchCard, matching: find.text(expectedSchedule.date!));
+    final timeFinder = find.descendant(of: matchCard, matching: find.text(expectedSchedule.time!));
+
+    final fieldBadgeRect = tester.getRect(fieldBadgeFinder);
+    final chevronRect = tester.getRect(chevronFinder);
+    final dateRect = tester.getRect(dateFinder);
+    final timeRect = tester.getRect(timeFinder);
+
+    expect(fieldBadgeRect.bottom, lessThanOrEqualTo(chevronRect.top));
+    expect(chevronRect.bottom, lessThanOrEqualTo(dateRect.top));
+
+    expect((fieldBadgeRect.right - chevronRect.right).abs(), lessThanOrEqualTo(1.0));
+    expect((timeRect.right - chevronRect.right).abs(), lessThanOrEqualTo(1.0));
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
@@ -1460,6 +1546,137 @@ void main() {
 
     expect(find.byKey(const ValueKey('team_validation_error')), findsNothing);
     expect(find.widgetWithText(TextField, '1114A'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  test('rankMostCommonRules uses season/program defaults and prioritizes event frequency without duplicates', () {
+    final v5rc26 = getGameRuleset('V5RC', '2026-2027');
+    final v5Ranked = rankMostCommonRules(ruleset: v5rc26);
+    expect(
+      v5Ranked.take(6).map((r) => r.cleanCode).toList(),
+      equals(['SG10', 'SG9', 'SG11', 'SG13', 'GG17', 'GG16']),
+    );
+
+    final viqrc26 = getGameRuleset('VIQRC', '2026-2027');
+    final iqRanked = rankMostCommonRules(ruleset: viqrc26);
+    expect(
+      iqRanked.take(6).map((r) => r.cleanCode).toList(),
+      equals(['GG11', 'SG6', 'SG7', 'GG4', 'GG12', 'SG4']),
+    );
+
+    final v5rc25 = getGameRuleset('V5RC', '2025-2026');
+    final v5OldRanked = rankMostCommonRules(ruleset: v5rc25);
+    expect(
+      v5OldRanked.take(kFallbackDefaultCommonRuleCodes.length).map((r) => r.cleanCode).toList(),
+      equals(kFallbackDefaultCommonRuleCodes),
+    );
+
+    // Event frequency overrides defaults and deduplicates rules present in both
+    final eventRanked = rankMostCommonRules(
+      ruleset: v5rc26,
+      eventRuleCounts: {'R1': 5, 'SG11': 3, 'G1': 1},
+    );
+    expect(
+      eventRanked.take(8).map((r) => r.cleanCode).toList(),
+      equals(['R1', 'SG11', 'G1', 'SG10', 'SG9', 'SG13', 'GG17', 'GG16']),
+    );
+    expect(eventRanked.map((r) => r.cleanCode).toSet().length, equals(eventRanked.length));
+  });
+
+  testWidgets('AddIncidentSheet shows per-season and per-program default most common rule violations', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    List<String> chipLabels() {
+      return tester
+          .widgetList<FilterChip>(find.byType(FilterChip))
+          .map((chip) => ((chip.label as Text).data ?? '').trim())
+          .toList();
+    }
+
+    // 1. V5RC 2026-2027 (RE-V5RC-26-4487)
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(testDb),
+        ],
+        child: const MaterialApp(
+          home: Scaffold(body: AddIncidentSheet()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final v5Labels = chipLabels();
+    expect(v5Labels.length, equals(6));
+    expect(
+      v5Labels.map((l) => l.split(' ').first).toList(),
+      equals(['<SG10>', '<SG9>', '<SG11>', '<SG13>', '<GG17>', '<GG16>']),
+    );
+
+    // 2. VIQRC 2026-2027 (RE-VIQRC-26-1234)
+    await prefs.setString('current_sku', 'RE-VIQRC-26-1234');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(testDb),
+        ],
+        child: const MaterialApp(
+          home: Scaffold(body: AddIncidentSheet()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final iqLabels = chipLabels();
+    expect(iqLabels.length, equals(6));
+    expect(
+      iqLabels.map((l) => l.split(' ').first).toList(),
+      equals(['<GG11>', '<SG6>', '<SG7>', '<GG4>', '<GG12>', '<SG4>']),
+    );
+
+    // 3. V5RC 2025-2026 (fallback defaults)
+    await testDb.upsertEvent(
+      EventsCompanion.insert(
+        sku: 'RE-V5RC-25-9999',
+        name: '2025-2026 Test Event',
+        program: 'V5RC',
+        season: '2025-2026',
+        startDate: '2025-10-01T08:00:00Z',
+        endDate: '2025-10-02T17:00:00Z',
+        updatedAt: DateTime.now().millisecondsSinceEpoch,
+      ),
+    );
+    await prefs.setString('current_sku', 'RE-V5RC-25-9999');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(testDb),
+        ],
+        child: const MaterialApp(
+          home: Scaffold(body: AddIncidentSheet()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final v5OldLabels = chipLabels();
+    expect(v5OldLabels.length, equals(6));
+    expect(
+      v5OldLabels.map((l) => l.split(' ').first).toList(),
+      equals(['<SG1>', '<SG2>', '<GG2>', '<GG14>', '<G1>', '<S1>']),
+    );
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));

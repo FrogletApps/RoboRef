@@ -20,6 +20,7 @@ import '../../../core/l10n/l10n.dart';
 import '../../../core/utils/team_utils.dart';
 import '../../../core/utils/match_utils.dart';
 import '../../../core/utils/sku_utils.dart';
+import '../../../core/widgets/roboref_app_bar.dart';
 import '../../../core/widgets/sheet_drag_handle.dart';
 
 class TeamListScreen extends StatefulWidget {
@@ -70,15 +71,22 @@ class _TeamListScreenState extends State<TeamListScreen> {
 
         return Scaffold(
           appBar: widget.showAppBar
-              ? AppBar(
-                  title: Text(context.l10n.workspaceTitleTeamHistories),
+              ? RoboRefAppBar(
+                  title: Text(
+                    context.l10n.workspaceTitleTeamHistories,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                   actions: [
                     IconButton(
                       icon: isReloading
-                          ? const SizedBox(
+                          ? SizedBox(
                               width: 20,
                               height: 20,
-                              child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                              child: CircularProgressIndicator(
+                                color: Theme.of(context).appBarTheme.foregroundColor,
+                                strokeWidth: 2,
+                              ),
                             )
                           : const Icon(Icons.refresh),
                       tooltip: context.l10n.workspaceRefreshTeamsTooltip,

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -27,6 +28,7 @@ import '../../../core/l10n/l10n.dart';
 import '../../../core/utils/team_utils.dart';
 import '../../../core/utils/match_utils.dart';
 import '../../../core/utils/sku_utils.dart';
+import '../../../core/widgets/roboref_app_bar.dart';
 import '../../../core/widgets/sheet_drag_handle.dart';
 
 class IncidentLoggerScreen extends StatefulWidget {
@@ -69,25 +71,24 @@ class _IncidentLoggerScreenState extends State<IncidentLoggerScreen> {
 
         return Scaffold(
           appBar: widget.showAppBar
-              ? AppBar(
-                  title: Column(
-                    children: [
-                      Text(context.l10n.workspaceTitleNotes, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-                      Text(
-                        settings.currentSku,
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.normal, color: Colors.white70),
-                      ),
-                    ],
+              ? RoboRefAppBar(
+                  title: Text(
+                    context.l10n.workspaceTitleNotes,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                   actions: [
                     IconButton(
                       icon: settings.isSyncing
-                          ? const SizedBox(
+                          ? SizedBox(
                               width: 20,
                               height: 20,
-                              child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                              child: CircularProgressIndicator(
+                                color: Theme.of(context).appBarTheme.foregroundColor,
+                                strokeWidth: 2,
+                              ),
                             )
-                          : const Icon(Icons.sync),
+                          : const Icon(Icons.refresh),
                       tooltip: context.l10n.workspaceSyncNotesTooltip,
                       onPressed: settings.isSyncing
                           ? null
@@ -496,6 +497,46 @@ class _EditablePhotoItem {
 const int kMaxMostCommonRuleViolations = 6;
 const int kMinMostCommonRuleViolations = 2;
 
+/// Ranks candidate rules for the "Most Common Rule Violations" section:
+/// 1. Rules already logged at the current event (highest frequency first).
+/// 2. Default most-common rules configured for [ruleset]'s season and program.
+/// 3. Remaining rules from [ruleset] in manual order.
+@visibleForTesting
+List<RuleModel> rankMostCommonRules({
+  required GameRuleset ruleset,
+  Map<String, int> eventRuleCounts = const {},
+}) {
+  final List<RuleModel> allRankedRules = [];
+  if (eventRuleCounts.isNotEmpty) {
+    final sortedCodes = eventRuleCounts.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    for (final entry in sortedCodes) {
+      final r = ruleset.findRule(entry.key);
+      if (r != null && !allRankedRules.contains(r)) {
+        allRankedRules.add(r);
+      }
+    }
+  }
+
+  final defaultCandidateCodes = ruleset.defaultCommonRuleCodes.isNotEmpty
+      ? ruleset.defaultCommonRuleCodes
+      : kFallbackDefaultCommonRuleCodes;
+  for (final code in defaultCandidateCodes) {
+    final r = ruleset.findRule(code);
+    if (r != null && !allRankedRules.contains(r)) {
+      allRankedRules.add(r);
+    }
+  }
+
+  for (final r in ruleset.rules) {
+    if (!allRankedRules.contains(r)) {
+      allRankedRules.add(r);
+    }
+  }
+
+  return allRankedRules;
+}
+
 /// Computes the rendered height of a [Wrap] containing the first [count]
 /// rule chips given their laid-out [chipSizes] and available [maxWidth].
 @visibleForTesting
@@ -779,6 +820,14 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
           _photoError = null;
         });
       }
+    } on PlatformException catch (e) {
+      if (mounted) {
+        setState(() {
+          _photoError = isCameraPermissionDeniedCode(e.code)
+              ? context.l10n.incidentsCameraPermissionDeniedError
+              : context.l10n.incidentsPhotoProcessingError;
+        });
+      }
     } catch (_) {
       if (mounted) {
         setState(() => _photoError = context.l10n.incidentsPhotoProcessingError);
@@ -812,6 +861,14 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
           }
           _photosDirty = true;
           _photoError = exceededLimit ? context.l10n.incidentsPhotoLimitReached(kMaxPhotosPerNote) : null;
+        });
+      }
+    } on PlatformException catch (e) {
+      if (mounted) {
+        setState(() {
+          _photoError = isPhotoLibraryPermissionDeniedCode(e.code)
+              ? context.l10n.incidentsPhotoLibraryPermissionDeniedError
+              : context.l10n.incidentsPhotoProcessingError;
         });
       }
     } catch (_) {
@@ -1000,31 +1057,10 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
         }
 
         // Calculate all candidate rules ranked by event frequency first, then default candidate rules, then full ruleset
-        final List<RuleModel> allRankedRules = [];
-        if (ruleCounts.isNotEmpty) {
-          final sortedCodes = ruleCounts.entries.toList()
-            ..sort((a, b) => b.value.compareTo(a.value));
-          for (final entry in sortedCodes) {
-            final r = ruleset.findRule(entry.key);
-            if (r != null && !allRankedRules.contains(r)) {
-              allRankedRules.add(r);
-            }
-          }
-        }
-
-        const defaultCandidateCodes = ['SG1', 'SG2', 'GG2', 'GG14', 'G1', 'S1', 'R1', 'T1'];
-        for (final code in defaultCandidateCodes) {
-          final r = ruleset.findRule(code);
-          if (r != null && !allRankedRules.contains(r)) {
-            allRankedRules.add(r);
-          }
-        }
-
-        for (final r in ruleset.rules) {
-          if (!allRankedRules.contains(r)) {
-            allRankedRules.add(r);
-          }
-        }
+        final allRankedRules = rankMostCommonRules(
+          ruleset: ruleset,
+          eventRuleCounts: ruleCounts,
+        );
 
         // Build list of all selected rule models (no limit)
         final List<RuleModel> selectedRuleModels = [];

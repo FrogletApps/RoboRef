@@ -268,6 +268,7 @@ npm run test:worker
 
 - **CalVer Scheme**: Releases follow `YYYY.M.D+<commit_count>` (e.g. `2026.8.27+1`).
 - **In-App Changelog**: RoboRef dynamically renders release notes directly from [app/assets/changeLog.md](app/assets/changeLog.md) inside the application.
+- **Fragment Workflow (`changelog.d/`)**: To avoid merge conflicts, add a `.md` fragment named `YYYY.M.D-<4chars>.md` (current unpadded CalVer date + 4 random lowercase alphanumeric characters, e.g. `changelog.d/2026.12.19-a7k3.md`, or via `npm run changelog:new -- "- **Topic**: Brief summary."`) containing `- **Topic**: Brief summary.` bullet line(s) inside [changelog.d/](changelog.d/) instead of editing `app/assets/changeLog.md` directly. Pending fragments are validated on pull requests (`npm run changelog:check`) and compiled into an `## Unreleased` section at the top of `app/assets/changeLog.md` automatically on merge to `main` (or manually via `npm run changelog:release`). Local/test builds (`scripts/build.ps1` / `scripts/build.sh` with `APP_ENV=local|dev|test|staging` or `--debug`/`--profile`, or `npm run changelog:stage`) preview pending fragments under **Unreleased**, while live/default Web and Android AAB release builds automatically replace `## Unreleased` with `YYYY.M.D+<buildNumber>` and clear staged fragments (you can also run `npm run changelog:stamp` directly). iOS builds (`ipa`/`ios`) skip changelog checks because the in-app Change Log is not present on iOS, and `AppEnvironment.production` never renders unreleased entries.
 
 ---
 
@@ -277,7 +278,7 @@ When modifying or extending RoboRef:
 
 1. **Clean-Slate Architecture**: All code is built fresh with Flutter/Dart and TypeScript/Hono. Do not use legacy referee.fyi code.
 2. **Offline-First Constraint**: All user interactions must function completely offline and sync gracefully when connectivity is re-established.
-3. **Changelog Requirement**: Any user-facing change (UI adjustments, features, bug fixes) must be documented in [app/assets/changeLog.md](app/assets/changeLog.md) under the current release/date.
+3. **Changelog Requirement**: Any user-facing change (UI adjustments, features, bug fixes) must be documented by adding a `YYYY.M.D-<4chars>.md` fragment file in [changelog.d/](changelog.d/) via `npm run changelog:new` (never editing `app/assets/changeLog.md` directly); see [changelog.d/README.md](changelog.d/README.md).
 4. **AI Guidelines**: Review [AGENTS.md](AGENTS.md) for full context and instructions when using AI coding assistants.
 
 ---

@@ -7,6 +7,7 @@ import '../../../core/state/filter_visibility_controller.dart';
 import '../../../core/utils/event_regions.dart';
 import '../../../core/utils/sku_utils.dart';
 import '../../../core/widgets/collapsible_filter_controls.dart';
+import '../../../core/widgets/roboref_app_bar.dart';
 import '../models/event_model.dart';
 import '../services/event_cache_service.dart';
 import '../state/event_controller.dart';
@@ -350,6 +351,7 @@ class _EventSelectionScreenState extends ConsumerState<EventSelectionScreen> {
   Future<void> _handleEventSelection(EventModel event) async {
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
+    final routerDelegate = AppRouter.maybeDelegateOf(context);
     final l10n = context.l10n;
 
     // 1. Instantly select event and store metadata in SQLite and Riverpod
@@ -368,9 +370,14 @@ class _EventSelectionScreenState extends ConsumerState<EventSelectionScreen> {
     } catch (_) {}
 
     // 2. Navigate immediately to the Event Workspace screen
-    navigator.pushReplacement(
-      AppRouter.routeForPath(AppRoutes.eventPath(event.sku)),
-    );
+    final eventPath = AppRoutes.eventPath(event.sku);
+    if (mounted) {
+      AppRouter.pushReplacement(context, eventPath);
+    } else if (routerDelegate != null) {
+      routerDelegate.pushReplacement(eventPath);
+    } else {
+      navigator.pushReplacement(AppRouter.routeForPath(eventPath));
+    }
 
     // 3. Show loading notification
     messenger.showSnackBar(
@@ -496,7 +503,7 @@ class _EventSelectionScreenState extends ConsumerState<EventSelectionScreen> {
         : 0.0;
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: RoboRefAppBar(
         title: Text(
           context.l10n.eventSelectionTitle,
           maxLines: 1,

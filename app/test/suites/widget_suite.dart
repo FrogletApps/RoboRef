@@ -124,12 +124,36 @@ void main() {
     expect((navBar.destinations[3] as NavigationDestination).label, 'Rules');
     expect((navBar.destinations[4] as NavigationDestination).label, 'Manage');
 
-    expect(find.text('Match Schedule'), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(AppBar), matching: find.text('Match Schedule')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: find.byType(AppBar), matching: find.text('2026 Regional Tournament')),
+      findsNothing,
+    );
+    expect(find.byTooltip('Back'), findsNothing);
 
     // Test switching to Manage tab in Event Workspace
     await tester.tap(find.text('Manage'));
     await tester.pumpAndSettle();
-    expect(find.text('Event Information'), findsOneWidget);
+    expect(find.text('Current Event'), findsOneWidget);
+    expect(find.byKey(const ValueKey('manage_connected_event_card')), findsOneWidget);
+    expect(find.text('2026 Regional Tournament'), findsOneWidget);
+    expect(find.text('RE-V5RC-26-4487'), findsOneWidget);
+    expect(find.byKey(const ValueKey('manage_switch_event_button')), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Current Event')).dy,
+      lessThan(tester.getTopLeft(find.text('Appearance')).dy),
+    );
+    expect(find.text('Event Information'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('manage_connected_event_card')),
+        matching: find.byKey(const ValueKey('manage_vex_events_button')),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('VEX Events Page'), findsOneWidget);
     expect(find.text('About RoboRef'), findsOneWidget);
     expect(find.text('Current Version'), findsOneWidget);
@@ -142,12 +166,21 @@ void main() {
     expect(find.text('Game Rules Summary'), findsOneWidget);
     expect(find.text('Version 2.2'), findsOneWidget);
 
-    // Switch back to Matches tab before navigating back
+    // Switch back to Matches tab
     await tester.tap(find.text('Matches'));
     await tester.pumpAndSettle();
 
-    // Test navigating back to Home Hub
-    await tester.pageBack();
+    // Navigate back through visited tabs using the system back gesture, then return via Switch Event
+    final router = Router.of(tester.element(find.byType(NavigationBar)));
+    await router.routerDelegate.popRoute(); // Matches -> Rules
+    await tester.pumpAndSettle();
+    expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 3);
+
+    await router.routerDelegate.popRoute(); // Rules -> Manage
+    await tester.pumpAndSettle();
+    expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 4);
+
+    await tester.tap(find.byKey(const ValueKey('manage_switch_event_button')));
     await tester.runAsync(() async {
       await Future.delayed(const Duration(milliseconds: 100));
     });

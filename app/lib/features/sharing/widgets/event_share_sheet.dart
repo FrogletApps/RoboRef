@@ -232,6 +232,7 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
                           container: true,
                           liveRegion: true,
                           child: Container(
+                            key: const ValueKey('event_share_error_banner'),
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
                               color: Colors.red.withValues(alpha: 0.1),
@@ -239,12 +240,16 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
                               border: Border.all(color: Colors.red.withValues(alpha: 0.4)),
                             ),
                             child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 ExcludeSemantics(
-                                  child: Icon(
-                                    Icons.error_outline,
-                                    color: isDark ? Colors.red.shade300 : Colors.red.shade800,
-                                    size: 20,
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(top: 1),
+                                    child: Icon(
+                                      Icons.error_outline,
+                                      color: isDark ? Colors.red.shade300 : Colors.red.shade800,
+                                      size: 20,
+                                    ),
                                   ),
                                 ),
                                 const SizedBox(width: 8),
@@ -267,6 +272,78 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
                       // Existing Share Conflict Warning Box
                       if (shareState.isConflict && shareState.existingShares.isNotEmpty) ...[
                         _buildConflictCard(context, shareState),
+                        const SizedBox(height: 16),
+                      ],
+
+                      // Timed-out session warning card above normal Local-Only view
+                      if (!shareState.isShared &&
+                          shareState.isSessionTimedOut &&
+                          !(shareState.isConflict && shareState.existingShares.isNotEmpty)) ...[
+                        Semantics(
+                          container: true,
+                          liveRegion: true,
+                          child: Container(
+                            key: const ValueKey('event_share_session_timed_out_card'),
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: Colors.red.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: Colors.red.withValues(alpha: 0.45),
+                              ),
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                ExcludeSemantics(
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(top: 2),
+                                    child: Icon(
+                                      Icons.error_outline,
+                                      color: isDark ? Colors.red.shade300 : Colors.red.shade800,
+                                      size: 22,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        context.l10n.eventShareSessionTimedOutTitle,
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 14,
+                                          color: isDark ? Colors.red.shade300 : Colors.red.shade800,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        context.l10n.eventShareSessionTimedOutMessage,
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          color: isDark ? Colors.red.shade200 : Colors.red.shade900,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                IconButton(
+                                  icon: Icon(
+                                    Icons.close,
+                                    size: 18,
+                                    color: isDark ? Colors.red.shade300 : Colors.red.shade800,
+                                  ),
+                                  tooltip: context.l10n.commonClose,
+                                  onPressed: () => ref
+                                      .read(shareControllerProvider.notifier)
+                                      .dismissSessionTimedOutNotice(widget.sku),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                         const SizedBox(height: 16),
                       ],
 
@@ -696,7 +773,12 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
       sku: widget.sku,
       serverUrl: settings.serverUrl,
     );
-    final participantCount = shareState.participants.length;
+    final participants = shareState.effectiveParticipants(
+      localDeviceId: settings.deviceId,
+      localRefereeName: settings.refereeName,
+      fallbackHostName: context.l10n.commonHeadReferee,
+    );
+    final participantCount = participants.length;
     final resolution = ref.watch(refereeNameResolutionProvider);
 
     // Build disambiguated display names for the share session participants while
@@ -715,7 +797,7 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
     if (sessionAdminId.isNotEmpty && sessionAdminName.isNotEmpty) {
       shareBaseNames[sessionAdminId] = sessionAdminName;
     }
-    for (final p in shareState.participants) {
+    for (final p in participants) {
       final pId = p.deviceId.trim();
       final pName = p.refereeName.trim();
       if (pId.isNotEmpty && pName.isNotEmpty) {
@@ -909,10 +991,10 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
           child: ListView.separated(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            itemCount: shareState.participants.length,
+            itemCount: participants.length,
             separatorBuilder: (_, __) => const Divider(height: 1),
             itemBuilder: (context, idx) {
-              final participant = shareState.participants[idx];
+              final participant = participants[idx];
               final isMe = participant.deviceId == settings.deviceId;
               final isItemAdmin = participant.role == ShareRole.admin;
               final canRename = isMe || isAdmin;

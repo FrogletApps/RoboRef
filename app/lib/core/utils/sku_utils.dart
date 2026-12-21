@@ -200,12 +200,14 @@ Color getSkuBadgeBackground(String? sku, BuildContext context) {
 String getUserLocale([BuildContext? context]) {
   if (context != null) {
     final loc = Localizations.maybeLocaleOf(context);
-    if (loc != null) {
-      if (loc.countryCode != null && loc.countryCode!.isNotEmpty) {
-        return '${loc.languageCode}_${loc.countryCode}';
-      }
-      return loc.languageCode;
+    if (loc != null && loc.countryCode != null && loc.countryCode!.isNotEmpty) {
+      return '${loc.languageCode}_${loc.countryCode}';
     }
+  }
+
+  final defaultLocale = Intl.defaultLocale;
+  if (defaultLocale != null && defaultLocale.isNotEmpty) {
+    return defaultLocale;
   }
 
   try {

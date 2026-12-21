@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +10,7 @@ import '../../../core/routing/app_router.dart';
 import '../../../core/theme/theme_controller.dart';
 import '../../../core/utils/debug_info_formatter.dart';
 import '../../../core/utils/sku_utils.dart';
+import '../../../core/widgets/roboref_app_bar.dart';
 import '../state/sync_settings_controller.dart';
 import '../../incidents/state/incident_controller.dart';
 import '../../incidents/state/referee_name_provider.dart';
@@ -23,6 +25,7 @@ class SettingsScreen extends ConsumerStatefulWidget {
   final bool? isEventManagePage;
   final String? eventSku;
   final String? overrideVersion;
+  final bool? overrideIsWeb;
 
   const SettingsScreen({
     super.key,
@@ -30,6 +33,7 @@ class SettingsScreen extends ConsumerStatefulWidget {
     this.isEventManagePage,
     this.eventSku,
     this.overrideVersion,
+    this.overrideIsWeb,
   });
 
   @override
@@ -203,89 +207,213 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           }
         }
 
+        final dateRange = event != null
+            ? formatEventDateRange(
+                event.startDate,
+                event.endDate,
+                getUserLocale(context),
+              )
+            : '';
+        final locationSummary = event != null
+            ? [event.venue, event.city, event.region]
+                .where((s) => s != null && s.isNotEmpty)
+                .join(', ')
+            : '';
+        final skuColor = currentSku.isNotEmpty ? getSkuColor(currentSku) : colorScheme.primary;
+        final skuTextColor = currentSku.isNotEmpty
+            ? getSkuForegroundColor(currentSku, Theme.of(context).brightness)
+            : colorScheme.primary;
+        final serverType = getLocalizedServerTypeDisplayName(context, settings.serverUrl);
+
         return Scaffold(
           appBar: widget.showAppBar
-              ? AppBar(
-                  title: Text(context.l10n.settingsTitle),
+              ? RoboRefAppBar(
+                  title: Text(
+                    context.l10n.settingsTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 )
               : null,
           body: ListView(
             padding: const EdgeInsets.all(16.0),
             children: [
-              // Appearance Section
-              Text(
-                context.l10n.settingsAppearanceSection,
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                context.l10n.settingsThemeDescription,
-                style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 13),
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: SegmentedButton<ThemeMode>(
-                  segments: [
-                    ButtonSegment<ThemeMode>(
-                      value: ThemeMode.system,
-                      label: Text(context.l10n.settingsThemeDevice),
-                      icon: const Icon(Icons.brightness_auto),
-                    ),
-                    ButtonSegment<ThemeMode>(
-                      value: ThemeMode.light,
-                      label: Text(context.l10n.settingsThemeLight),
-                      icon: const Icon(Icons.light_mode_outlined),
-                    ),
-                    ButtonSegment<ThemeMode>(
-                      value: ThemeMode.dark,
-                      label: Text(context.l10n.settingsThemeDark),
-                      icon: const Icon(Icons.dark_mode_outlined),
-                    ),
-                  ],
-                  selected: {themeMode},
-                  onSelectionChanged: (Set<ThemeMode> newSelection) {
-                    ref.read(themeModeProvider.notifier).setThemeMode(newSelection.first);
-                  },
+              // Current Event Banner (Event Manage Page only)
+              if (_isEventManagePage) ...[
+                Text(
+                  context.l10n.settingsCurrentEventSection,
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                 ),
-              ),
-              if ((env == AppEnvironment.local || env == AppEnvironment.test) &&
-                  settings.experimentalFeaturesEnabled) ...[
-                const SizedBox(height: 16),
-                DropdownButtonFormField<String>(
-                  key: ValueKey('language_dropdown_$selectedLocaleCode'),
-                  initialValue: selectedLocaleCode,
-                  isExpanded: true,
-                  decoration: InputDecoration(
-                    labelText: context.l10n.settingsLanguageLabel,
-                    border: const OutlineInputBorder(),
-                    isDense: true,
-                    prefixIcon: const Icon(Icons.language_outlined),
+                const SizedBox(height: 12),
+                Card(
+                  key: const ValueKey('manage_connected_event_card'),
+                  margin: EdgeInsets.zero,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    side: BorderSide(
+                      color: colorScheme.outlineVariant.withValues(alpha: 0.35),
+                    ),
                   ),
-                  items: [
-                    DropdownMenuItem<String>(
-                      value: 'system',
-                      child: Text(
-                        context.l10n.settingsLanguageSystemDefault,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14.0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (currentSku.isNotEmpty || dateRange.isNotEmpty || isEventShared)
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              if (currentSku.isNotEmpty)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: skuColor.withValues(alpha: 0.15),
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(color: skuColor.withValues(alpha: 0.4)),
+                                  ),
+                                  child: Text(
+                                    currentSku,
+                                    style: TextStyle(
+                                      color: skuTextColor,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12,
+                                      fontFamily: 'monospace',
+                                    ),
+                                  ),
+                                ),
+                              if (dateRange.isNotEmpty)
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (currentSku.isNotEmpty) ...[
+                                      ExcludeSemantics(
+                                        child: Text(
+                                          '•',
+                                          style: TextStyle(color: colorScheme.onSurfaceVariant),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                    ],
+                                    Flexible(
+                                      child: Text(
+                                        dateRange,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: colorScheme.onSurfaceVariant,
+                                        ),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              if (isEventShared)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: Colors.green.withValues(alpha: isDark ? 0.2 : 0.12),
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      ExcludeSemantics(
+                                        child: Icon(Icons.share, size: 12, color: successGreen),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Flexible(
+                                        child: Text(
+                                          context.l10n.homeSharingLabel(serverType),
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.bold,
+                                            color: successGreen,
+                                          ),
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                            ],
+                          ),
+                        if (event != null && event.name.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            event.name,
+                            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                          ),
+                        ],
+                        if (locationSummary.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              ExcludeSemantics(
+                                child: Icon(
+                                  Icons.location_on_outlined,
+                                  size: 13,
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: Text(
+                                  locationSummary,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                        const SizedBox(height: 12),
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            final textScale = MediaQuery.textScalerOf(context).scale(14.0) / 14.0;
+                            final stackButtons = constraints.maxWidth < 360 * textScale;
+                            final vexEventsButton = OutlinedButton.icon(
+                              key: const ValueKey('manage_vex_events_button'),
+                              onPressed: () => _openExternalUrl(context, vexEventsUrl),
+                              icon: const Icon(Icons.public, size: 18),
+                              label: Text(context.l10n.settingsVexEventsPage),
+                            );
+                            final switchEventButton = OutlinedButton.icon(
+                              key: const ValueKey('manage_switch_event_button'),
+                              onPressed: () => AppRouter.goHome(context),
+                              icon: const Icon(Icons.swap_horiz_rounded, size: 18),
+                              label: Text(context.l10n.settingsSwitchEventButton),
+                            );
+                            if (stackButtons) {
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  vexEventsButton,
+                                  const SizedBox(height: 8),
+                                  switchEventButton,
+                                ],
+                              );
+                            }
+                            return Row(
+                              children: [
+                                Expanded(child: vexEventsButton),
+                                const SizedBox(width: 8),
+                                Expanded(child: switchEventButton),
+                              ],
+                            );
+                          },
+                        ),
+                      ],
                     ),
-                    ...supportedLocaleOptions.map(
-                      (option) => DropdownMenuItem<String>(
-                        value: option.code,
-                        child: Text(option.nativeName),
-                      ),
-                    ),
-                  ],
-                  onChanged: (newCode) {
-                    if (newCode == null) return;
-                    ref.read(localeProvider.notifier).setLocaleByCode(newCode);
-                  },
+                  ),
                 ),
+                const SizedBox(height: 24),
+                const Divider(),
+                const SizedBox(height: 24),
               ],
-              const SizedBox(height: 24),
-              const Divider(),
-              const SizedBox(height: 24),
 
               // Referee Setup Section
               Text(
@@ -313,40 +441,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               const SizedBox(height: 24),
               const Divider(),
               const SizedBox(height: 24),
-
-
-              // Event Information Section (if on the manage page for the event)
-              if (_isEventManagePage) ...[
-                Text(
-                  context.l10n.settingsEventInfoSection,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 12),
-                Card(
-                  margin: EdgeInsets.zero,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    side: BorderSide(
-                      color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.35),
-                    ),
-                  ),
-                  child: ListTile(
-                    leading: Icon(
-                      Icons.public,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                    title: Text(
-                      context.l10n.settingsVexEventsPage,
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                    ),
-                    trailing: const Icon(Icons.chevron_right, size: 20),
-                    onTap: () => _openExternalUrl(context, vexEventsUrl),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                const Divider(),
-                const SizedBox(height: 24),
-              ],
 
 
               // Sync & Sharing Section (on Event Manage Page when sharing is NOT enabled)
@@ -728,6 +822,81 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 const SizedBox(height: 24),
               ],
 
+              // Appearance Section
+              Text(
+                context.l10n.settingsAppearanceSection,
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                context.l10n.settingsThemeDescription,
+                style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 13),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<ThemeMode>(
+                  segments: [
+                    ButtonSegment<ThemeMode>(
+                      value: ThemeMode.system,
+                      label: Text(context.l10n.settingsThemeDevice),
+                      icon: const Icon(Icons.brightness_auto),
+                    ),
+                    ButtonSegment<ThemeMode>(
+                      value: ThemeMode.light,
+                      label: Text(context.l10n.settingsThemeLight),
+                      icon: const Icon(Icons.light_mode_outlined),
+                    ),
+                    ButtonSegment<ThemeMode>(
+                      value: ThemeMode.dark,
+                      label: Text(context.l10n.settingsThemeDark),
+                      icon: const Icon(Icons.dark_mode_outlined),
+                    ),
+                  ],
+                  selected: {themeMode},
+                  onSelectionChanged: (Set<ThemeMode> newSelection) {
+                    ref.read(themeModeProvider.notifier).setThemeMode(newSelection.first);
+                  },
+                ),
+              ),
+              if ((env == AppEnvironment.local || env == AppEnvironment.test) &&
+                  settings.experimentalFeaturesEnabled) ...[
+                const SizedBox(height: 16),
+                DropdownButtonFormField<String>(
+                  key: ValueKey('language_dropdown_$selectedLocaleCode'),
+                  initialValue: selectedLocaleCode,
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    labelText: context.l10n.settingsLanguageLabel,
+                    border: const OutlineInputBorder(),
+                    isDense: true,
+                    prefixIcon: const Icon(Icons.language_outlined),
+                  ),
+                  items: [
+                    DropdownMenuItem<String>(
+                      value: 'system',
+                      child: Text(
+                        context.l10n.settingsLanguageSystemDefault,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    ...supportedLocaleOptions.map(
+                      (option) => DropdownMenuItem<String>(
+                        value: option.code,
+                        child: Text(option.nativeName),
+                      ),
+                    ),
+                  ],
+                  onChanged: (newCode) {
+                    if (newCode == null) return;
+                    ref.read(localeProvider.notifier).setLocaleByCode(newCode);
+                  },
+                ),
+              ],
+              const SizedBox(height: 24),
+              const Divider(),
+              const SizedBox(height: 24),
+
               // About RoboRef Section
               Text(
                 context.l10n.settingsAboutSection,
@@ -741,30 +910,34 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 env,
               ),
               const SizedBox(height: 10),
-              Card(
-                margin: EdgeInsets.zero,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  side: BorderSide(
-                    color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.35),
+              if (AppRouter.isChangelogAvailable(
+                isWeb: widget.overrideIsWeb ?? kIsWeb,
+              )) ...[
+                Card(
+                  margin: EdgeInsets.zero,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    side: BorderSide(
+                      color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: ListTile(
+                    leading: Icon(
+                      Icons.history_rounded,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    title: Text(
+                      context.l10n.changelogTitle,
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                    ),
+                    trailing: const Icon(Icons.chevron_right, size: 20),
+                    onTap: () {
+                      AppRouter.push(context, AppRoutes.changelog);
+                    },
                   ),
                 ),
-                child: ListTile(
-                  leading: Icon(
-                    Icons.history_rounded,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                  title: Text(
-                    context.l10n.changelogTitle,
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                  ),
-                  trailing: const Icon(Icons.chevron_right, size: 20),
-                  onTap: () {
-                    AppRouter.push(context, AppRoutes.changelog);
-                  },
-                ),
-              ),
-              const SizedBox(height: 10),
+                const SizedBox(height: 10),
+              ],
               Card(
                 margin: EdgeInsets.zero,
                 shape: RoundedRectangleBorder(

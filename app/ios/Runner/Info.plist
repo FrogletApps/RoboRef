@@ -49,5 +49,11 @@
 	<string>RoboRef uses your camera only when you choose to take a photo to attach to an incident note.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>RoboRef accesses your photo library only when you choose to attach an existing photo to an incident note.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>RoboRef accesses your local network only when you choose to connect to a tournament venue's local sync server (such as roboref.local).</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>FlutterDeepLinkingEnabled</key>
+	<true/>
 </dict>
 </plist>

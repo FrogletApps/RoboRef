@@ -2,6 +2,7 @@
 
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -179,6 +180,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get changelogReleaseNotesFallback => 'Release Notes';
 
   @override
+  String get changelogUnreleased => 'Unreleased';
+
+  @override
+  String get changelogUnreleasedBadge => 'Pending';
+
+  @override
   String get changelogSearchHint => 'Search release notes...';
 
   @override
@@ -328,7 +335,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String eventSelectionLoadedTournamentSummary(
-      String eventName, int teamsCount, int matchesCount) {
+    String eventName,
+    int teamsCount,
+    int matchesCount,
+  ) {
     String _temp0 = intl.Intl.pluralLogic(
       teamsCount,
       locale: localeName,
@@ -402,7 +412,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String eventSelectionNoDivisionsMatching(
-      String pluralLabelLower, String query) {
+    String pluralLabelLower,
+    String query,
+  ) {
     return 'No $pluralLabelLower matching \"$query\"';
   }
 
@@ -704,7 +716,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String teamListIssuePillWithRule(
-      int count, String severity, String ruleCode) {
+    int count,
+    String severity,
+    String ruleCode,
+  ) {
     return '${count}x $severity $ruleCode';
   }
 
@@ -715,7 +730,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String teamListIssuePillSemanticsWithRule(
-      String severity, String ruleCode, int count) {
+    String severity,
+    String ruleCode,
+    int count,
+  ) {
     return '$severity $ruleCode ($count)';
   }
 
@@ -935,6 +953,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not process selected photo';
 
   @override
+  String get incidentsCameraPermissionDeniedError =>
+      'Camera access is disabled. You can enable it for RoboRef in your device Settings to take photos.';
+
+  @override
+  String get incidentsPhotoLibraryPermissionDeniedError =>
+      'Photo library access is disabled. You can enable it for RoboRef in your device Settings to attach photos.';
+
+  @override
   String get incidentsPhotoRemoveTooltip => 'Remove photo';
 
   @override
@@ -1078,6 +1104,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsTitle => 'Settings';
+
+  @override
+  String get settingsCurrentEventSection => 'Current Event';
+
+  @override
+  String get settingsSwitchEventButton => 'Switch Event';
 
   @override
   String get settingsAppearanceSection => 'Appearance';
@@ -1228,9 +1260,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsBadgeChecking => 'Checking...';
 
   @override
-  String get settingsEventInfoSection => 'Event Information';
-
-  @override
   String get settingsVexEventsPage => 'VEX Events Page';
 
   @override
@@ -1361,7 +1390,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String eventShareConflictDescription(
-      String sku, String adminName, int count) {
+    String sku,
+    String adminName,
+    int count,
+  ) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
@@ -1700,7 +1732,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorCouldNotJoinShareSession =>
-      'Could not join share session. Check code or connection.';
+      'Could not join share session. Check the share code and your internet connection, or try updating to the latest version of RoboRef.';
 
   @override
   String get errorFailedToRemoveParticipant => 'Failed to remove participant';
@@ -1711,6 +1743,25 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get errorRemovedFromSharedSession =>
       'You were removed from this shared event session.';
+
+  @override
+  String get errorShareSessionExpired =>
+      'This online share session expired due to inactivity. Your local notes are still saved on this device.';
+
+  @override
+  String get errorShareSessionEnded =>
+      'This online share session has ended. Your local notes are still saved on this device.';
+
+  @override
+  String get workspaceShareSessionTimedOutTooltip =>
+      'Online share session timed out';
+
+  @override
+  String get eventShareSessionTimedOutTitle => 'Sharing Session Timed Out';
+
+  @override
+  String get eventShareSessionTimedOutMessage =>
+      'This online sharing session was inactive for over 30 days and has timed out. All data is still safely stored on referees\' devices. You can join or start a new share below.';
 
   @override
   String get filtersMinimiseTooltip => 'Minimise filters';
@@ -1815,7 +1866,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String matchScheduleViolationPillSemanticsWithRule(
-      String severity, String ruleCode, int count) {
+    String severity,
+    String ruleCode,
+    int count,
+  ) {
     return '$severity $ruleCode ($count)';
   }
 
@@ -1860,7 +1914,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String incidentsEditHistoryFieldChangeSemantics(
-      String field, String fromValue, String toValue) {
+    String field,
+    String fromValue,
+    String toValue,
+  ) {
     return '$field: changed from $fromValue to $toValue';
   }
 
@@ -1888,4 +1945,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get incidentsEditHistoryFieldForJudges => 'For Judges';
+
+  @override
+  String get headerRoboRefHomeTooltip => 'RoboRef Home';
 }

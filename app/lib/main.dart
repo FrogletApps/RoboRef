@@ -1,4 +1,5 @@
 import 'dart:ui';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
 import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;
@@ -11,8 +12,79 @@ import 'core/l10n/l10n.dart';
 import 'core/routing/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_controller.dart';
+import 'core/theme/web_theme_sync.dart';
 import 'core/utils/sku_utils.dart';
 import 'features/settings/state/sync_settings_controller.dart';
+
+/// Supported UI locales backed by actual ARB translations in `lib/l10n/`.
+///
+/// Only locales whose language is supported by [AppLocalizations] belong here
+/// so system widgets (`GlobalMaterialLocalizations`, `GlobalCupertinoLocalizations`,
+/// `GlobalWidgetsLocalizations`) never switch languages or flip to RTL while
+/// app copy remains in English.
+const List<Locale> appSupportedLocales = [
+  Locale('en'),
+  Locale('en', 'GB'),
+  Locale('en', 'US'),
+  Locale('en', 'AU'),
+  Locale('en', 'CA'),
+  Locale('en', 'NZ'),
+];
+
+/// Resolves the UI [Locale] while preserving the device's regional formatting
+/// locale via [Intl.defaultLocale].
+///
+/// Falls back to the first supported locale backed by [AppLocalizations] (e.g.
+/// `Locale('en')`) when [deviceLocale] is `null` or does not have translations.
+Locale resolveAppLocale(
+  Locale? deviceLocale,
+  Iterable<Locale> supportedLocales,
+) {
+  if (deviceLocale != null && deviceLocale.languageCode.isNotEmpty) {
+    final resolvedFormattingLocale =
+        deviceLocale.countryCode != null && deviceLocale.countryCode!.isNotEmpty
+            ? '${deviceLocale.languageCode}_${deviceLocale.countryCode}'
+            : deviceLocale.languageCode;
+    Intl.defaultLocale = resolvedFormattingLocale;
+
+    if (AppLocalizations.delegate.isSupported(deviceLocale)) {
+      final deviceCountry = deviceLocale.countryCode ?? '';
+
+      // Pass 1: exact language + country match
+      for (final supported in supportedLocales) {
+        if (AppLocalizations.delegate.isSupported(supported) &&
+            supported.languageCode == deviceLocale.languageCode &&
+            (supported.countryCode ?? '') == deviceCountry) {
+          return supported;
+        }
+      }
+
+      // Pass 2: language-only match (e.g. en_IE -> en)
+      for (final supported in supportedLocales) {
+        if (AppLocalizations.delegate.isSupported(supported) &&
+            supported.languageCode == deviceLocale.languageCode &&
+            (supported.countryCode == null || supported.countryCode!.isEmpty)) {
+          return supported;
+        }
+      }
+
+      // Pass 3: any supported locale with the same language
+      for (final supported in supportedLocales) {
+        if (AppLocalizations.delegate.isSupported(supported) &&
+            supported.languageCode == deviceLocale.languageCode) {
+          return supported;
+        }
+      }
+    }
+  }
+
+  for (final supported in supportedLocales) {
+    if (AppLocalizations.delegate.isSupported(supported)) {
+      return supported;
+    }
+  }
+  return AppLocalizations.supportedLocales.first;
+}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -71,18 +143,83 @@ Future<void> main() async {
   );
 }
 
-class RoboRefApp extends ConsumerWidget {
-  const RoboRefApp({super.key});
+class RoboRefApp extends ConsumerStatefulWidget {
+  final String? initialRoute;
+
+  const RoboRefApp({
+    super.key,
+    this.initialRoute,
+  });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<RoboRefApp> createState() => _RoboRefAppState();
+}
+
+class _RoboRefAppState extends ConsumerState<RoboRefApp>
+    with WidgetsBindingObserver {
+  late final AppRouterDelegate _routerDelegate;
+  late final RouterConfig<ParsedAppRoute> _routerConfig;
+  ThemeMode? _lastSyncedThemeMode;
+  Brightness? _lastSyncedBrightness;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _routerDelegate = AppRouterDelegate();
+    _routerConfig = AppRouter.createConfig(
+      initialPath: widget.initialRoute,
+      delegate: _routerDelegate,
+    );
+  }
+
+  @override
+  void didChangePlatformBrightness() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _routerDelegate.dispose();
+    super.dispose();
+  }
+
+  void _syncWebThemeIfNeeded(
+    ThemeMode themeMode,
+    Brightness effectiveBrightness,
+  ) {
+    if (_lastSyncedThemeMode == themeMode &&
+        _lastSyncedBrightness == effectiveBrightness) {
+      return;
+    }
+    _lastSyncedThemeMode = themeMode;
+    _lastSyncedBrightness = effectiveBrightness;
+    syncWebTheme(
+      themeMode: themeMode,
+      effectiveBrightness: effectiveBrightness,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final themeMode = ref.watch(themeModeProvider);
     final selectedLocale = ref.watch(localeProvider);
+    final platformBrightness =
+        WidgetsBinding.instance.platformDispatcher.platformBrightness;
+    final effectiveBrightness =
+        resolveEffectiveBrightness(themeMode, platformBrightness);
+    _syncWebThemeIfNeeded(themeMode, effectiveBrightness);
 
-    return MaterialApp(
+    return MaterialApp.router(
       title: getAppTitle(),
       onGenerateTitle: (ctx) => getLocalizedAppTitle(ctx),
       debugShowCheckedModeBanner: false,
+      color: kIsWeb
+          ? AppTheme.backgroundColorForBrightness(effectiveBrightness)
+          : null,
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
       themeMode: themeMode,
@@ -93,39 +230,9 @@ class RoboRefApp extends ConsumerWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      supportedLocales: const [
-        Locale('en', 'GB'),
-        Locale('en', 'US'),
-        Locale('en', 'AU'),
-        Locale('en', 'CA'),
-        Locale('en', 'NZ'),
-        Locale('en'),
-        Locale('es'),
-        Locale('fr'),
-        Locale('de'),
-        Locale('zh'),
-        Locale('ja'),
-        Locale('ko'),
-        Locale('ar'),
-        Locale('pt'),
-        Locale('it'),
-        Locale('ru'),
-        Locale('hi'),
-        Locale('vi'),
-        Locale('th'),
-      ],
-      localeResolutionCallback: (deviceLocale, supportedLocales) {
-        if (deviceLocale != null) {
-          final resolvedLocale = deviceLocale.countryCode != null && deviceLocale.countryCode!.isNotEmpty
-              ? '${deviceLocale.languageCode}_${deviceLocale.countryCode}'
-              : deviceLocale.languageCode;
-          Intl.defaultLocale = resolvedLocale;
-          return deviceLocale;
-        }
-        return supportedLocales.first;
-      },
-      onGenerateRoute: AppRouter.onGenerateRoute,
-      onGenerateInitialRoutes: AppRouter.onGenerateInitialRoutes,
+      supportedLocales: appSupportedLocales,
+      localeResolutionCallback: resolveAppLocale,
+      routerConfig: _routerConfig,
     );
   }
 }

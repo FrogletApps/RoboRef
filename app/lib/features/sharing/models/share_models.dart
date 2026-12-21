@@ -55,6 +55,7 @@ class ShareSessionModel {
   final String adminRefereeName;
   final int createdAt;
   final int updatedAt;
+  final int? expiresAt;
   final List<ShareParticipantModel> participants;
 
   ShareSessionModel({
@@ -64,6 +65,7 @@ class ShareSessionModel {
     required this.adminRefereeName,
     required this.createdAt,
     required this.updatedAt,
+    this.expiresAt,
     required this.participants,
   });
 
@@ -76,13 +78,36 @@ class ShareSessionModel {
             .toList()
         : <ShareParticipantModel>[];
 
+    final adminDeviceId = json['adminDeviceId']?.toString().trim() ?? '';
+    final rawAdminName = json['adminRefereeName']?.toString().trim() ?? '';
+    final adminRefereeName = rawAdminName.isNotEmpty ? rawAdminName : 'Head Referee';
+    final createdAt = (json['createdAt'] is num) ? (json['createdAt'] as num).toInt() : 0;
+
+    final hasHostInList = participantsList.any(
+      (p) =>
+          (adminDeviceId.isNotEmpty && p.deviceId.trim() == adminDeviceId) ||
+          p.role == ShareRole.admin,
+    );
+    if (!hasHostInList && adminDeviceId.isNotEmpty) {
+      participantsList.insert(
+        0,
+        ShareParticipantModel(
+          deviceId: adminDeviceId,
+          refereeName: adminRefereeName,
+          role: ShareRole.admin,
+          joinedAt: createdAt,
+        ),
+      );
+    }
+
     return ShareSessionModel(
       id: json['id']?.toString() ?? '',
       sku: json['sku']?.toString() ?? '',
-      adminDeviceId: json['adminDeviceId']?.toString() ?? '',
-      adminRefereeName: json['adminRefereeName']?.toString() ?? 'Head Referee',
-      createdAt: (json['createdAt'] is num) ? (json['createdAt'] as num).toInt() : 0,
+      adminDeviceId: adminDeviceId,
+      adminRefereeName: adminRefereeName,
+      createdAt: createdAt,
       updatedAt: (json['updatedAt'] is num) ? (json['updatedAt'] as num).toInt() : 0,
+      expiresAt: (json['expiresAt'] is num) ? (json['expiresAt'] as num).toInt() : null,
       participants: participantsList,
     );
   }
@@ -104,13 +129,14 @@ class ActiveShareSummary {
   });
 
   factory ActiveShareSummary.fromJson(Map<String, dynamic> json) {
+    final rawCount = (json['participantCount'] is num)
+        ? (json['participantCount'] as num).toInt()
+        : 1;
     return ActiveShareSummary(
       id: json['id']?.toString() ?? '',
       sku: json['sku']?.toString() ?? '',
       adminRefereeName: json['adminRefereeName']?.toString() ?? 'Head Referee',
-      participantCount: (json['participantCount'] is num)
-          ? (json['participantCount'] as num).toInt()
-          : 1,
+      participantCount: rawCount > 0 ? rawCount : 1,
       createdAt: (json['createdAt'] is num) ? (json['createdAt'] as num).toInt() : 0,
     );
   }

@@ -78,9 +78,11 @@ flutter:
 
   # Assets configuration
   assets:
-    - assets/icons/
+    - assets/icons/roboref-192x192.png
+    - assets/icons/roboref-512x512.png
     - assets/changeLog.md
     - assets/privacy.md
+    - assets/generated/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

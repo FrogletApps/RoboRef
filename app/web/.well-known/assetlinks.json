@@ -1,0 +1,17 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls",
+      "delegate_permission/common.get_login_creds"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.roboref",
+      "sha256_cert_fingerprints": [
+        "C9:0B:A4:46:40:19:4D:E4:8F:2B:BF:A2:5D:B9:84:A1:2E:D7:AD:6A:74:57:9F:07:D9:08:2A:0E:C0:97:3B:E9",
+        "5B:0A:6B:29:B0:CF:0B:C0:2E:91:B7:C7:E0:05:02:9A:FB:1D:14:8A:77:3E:DA:D2:A1:D6:AD:72:B2:2E:5C:9C",
+        "2B:AD:BE:6D:B9:A6:35:59:D2:35:DC:D0:F2:7F:70:15:15:78:EA:25:0C:7A:72:28:3D:08:89:7E:26:27:F2:03"
+      ]
+    }
+  }
+]

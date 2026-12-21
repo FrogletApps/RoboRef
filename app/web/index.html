@@ -58,11 +58,13 @@
   <!-- Mobile web app capable tags -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="RoboRef">
   <meta name="application-name" content="RoboRef">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#00731F">
+  <meta name="color-scheme" content="light dark">
+  <meta id="roboref-theme-color-light" name="theme-color" content="#F8FAF8" media="(prefers-color-scheme: light)">
+  <meta id="roboref-theme-color-dark" name="theme-color" content="#121212" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="favicon.ico" sizes="32x32">
   <link rel="icon" type="image/svg+xml" href="roboref.svg">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
@@ -75,6 +77,7 @@
 
   <style>
     :root {
+      color-scheme: light dark;
       --splash-bg: #F8FAF8;
       --splash-card-bg: #FFFFFF;
       --splash-text: #1E293B;
@@ -92,6 +95,26 @@
         --splash-brand: #66E07A;
         --splash-border: #2D3748;
       }
+    }
+
+    :root[data-theme="light"] {
+      color-scheme: light;
+      --splash-bg: #F8FAF8;
+      --splash-card-bg: #FFFFFF;
+      --splash-text: #1E293B;
+      --splash-subtext: #64748B;
+      --splash-brand: #00731F;
+      --splash-border: #E2E8F0;
+    }
+
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --splash-bg: #121212;
+      --splash-card-bg: #1E1E1E;
+      --splash-text: #F1F5F9;
+      --splash-subtext: #94A3B8;
+      --splash-brand: #66E07A;
+      --splash-border: #2D3748;
     }
 
     html, body {
@@ -292,6 +315,65 @@
       var manifestLink = document.querySelector('link[rel="manifest"]');
       if (manifestLink) {
         manifestLink.setAttribute("href", manifestFile);
+      }
+
+      try {
+        var rawMode = window.localStorage.getItem("flutter.theme_mode");
+        var savedMode = null;
+        if (rawMode !== null) {
+          try {
+            savedMode = JSON.parse(rawMode);
+          } catch (_) {
+            savedMode = rawMode;
+          }
+          if (typeof savedMode === "string") {
+            savedMode = savedMode.trim().toLowerCase();
+          } else {
+            savedMode = null;
+          }
+        }
+
+        var prefersDark = window.matchMedia &&
+          window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var isDark = savedMode === "dark" || (savedMode !== "light" && prefersDark);
+        var bgColor = isDark ? "#121212" : "#F8FAF8";
+
+        if (savedMode === "light" || savedMode === "dark") {
+          document.documentElement.setAttribute("data-theme", savedMode);
+          document.documentElement.style.backgroundColor = bgColor;
+          document.documentElement.style.colorScheme = savedMode;
+
+          var lightMeta = document.getElementById("roboref-theme-color-light");
+          if (lightMeta && lightMeta.parentNode) {
+            lightMeta.parentNode.removeChild(lightMeta);
+          }
+          var darkMeta = document.getElementById("roboref-theme-color-dark");
+          if (darkMeta && darkMeta.parentNode) {
+            darkMeta.parentNode.removeChild(darkMeta);
+          }
+
+          var themeMeta = document.getElementById("roboref-theme-color");
+          if (!themeMeta) {
+            themeMeta = document.createElement("meta");
+            themeMeta.id = "roboref-theme-color";
+            themeMeta.setAttribute("name", "theme-color");
+            document.head.insertBefore(themeMeta, document.head.firstChild);
+          }
+          themeMeta.removeAttribute("media");
+          themeMeta.setAttribute("content", bgColor);
+
+          var colorSchemeMeta = document.querySelector('meta[name="color-scheme"]');
+          if (colorSchemeMeta) {
+            colorSchemeMeta.setAttribute("content", savedMode);
+          }
+        }
+
+        var appleStatusBarMeta = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+        if (appleStatusBarMeta) {
+          appleStatusBarMeta.setAttribute("content", isDark ? "black" : "default");
+        }
+      } catch (_) {
+        // Ignore storage or DOM access errors and fall back to CSS media queries.
       }
     })();
   </script>

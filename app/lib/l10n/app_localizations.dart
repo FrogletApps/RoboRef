@@ -63,7 +63,7 @@ import 'app_localizations_en.dart';
 /// property.
 abstract class AppLocalizations {
   AppLocalizations(String locale)
-      : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -85,9 +85,9 @@ abstract class AppLocalizations {
   /// of delegates is preferred or required.
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
-    delegate,
-    ...GlobalMaterialLocalizations.delegates,
-  ];
+        delegate,
+        ...GlobalMaterialLocalizations.delegates,
+      ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[Locale('en')];
@@ -398,6 +398,18 @@ abstract class AppLocalizations {
   /// **'Release Notes'**
   String get changelogReleaseNotesFallback;
 
+  /// Release card title for pending local/unreleased changelog fragments
+  ///
+  /// In en, this message translates to:
+  /// **'Unreleased'**
+  String get changelogUnreleased;
+
+  /// Badge label shown next to the Unreleased changelog section heading
+  ///
+  /// In en, this message translates to:
+  /// **'Pending'**
+  String get changelogUnreleasedBadge;
+
   /// Hint text for searching the changelog
   ///
   /// In en, this message translates to:
@@ -613,7 +625,10 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Loaded \"{eventName}\" ({teamsCount, plural, =1{1 team} other{{teamsCount} teams}}, {matchesCount, plural, =1{1 match} other{{matchesCount} matches}})'**
   String eventSelectionLoadedTournamentSummary(
-      String eventName, int teamsCount, int matchesCount);
+    String eventName,
+    int teamsCount,
+    int matchesCount,
+  );
 
   /// Snackbar notice when loading tournament data returns a warning/error
   ///
@@ -698,7 +713,9 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No {pluralLabelLower} matching \"{query}\"'**
   String eventSelectionNoDivisionsMatching(
-      String pluralLabelLower, String query);
+    String pluralLabelLower,
+    String query,
+  );
 
   /// AppBar title for the Match Schedule tab
   ///
@@ -1191,7 +1208,10 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{severity} {ruleCode} ({count})'**
   String teamListIssuePillSemanticsWithRule(
-      String severity, String ruleCode, int count);
+    String severity,
+    String ruleCode,
+    int count,
+  );
 
   /// Screen reader label for a team card issue pill without a rule code
   ///
@@ -1523,6 +1543,18 @@ abstract class AppLocalizations {
   /// **'Could not process selected photo'**
   String get incidentsPhotoProcessingError;
 
+  /// Inline error message shown when camera permission is denied or restricted when taking an incident photo
+  ///
+  /// In en, this message translates to:
+  /// **'Camera access is disabled. You can enable it for RoboRef in your device Settings to take photos.'**
+  String get incidentsCameraPermissionDeniedError;
+
+  /// Inline error message shown when photo library permission is denied or restricted when choosing incident photos
+  ///
+  /// In en, this message translates to:
+  /// **'Photo library access is disabled. You can enable it for RoboRef in your device Settings to attach photos.'**
+  String get incidentsPhotoLibraryPermissionDeniedError;
+
   /// Tooltip for removing an attached photo thumbnail
   ///
   /// In en, this message translates to:
@@ -1781,6 +1813,18 @@ abstract class AppLocalizations {
   /// **'Settings'**
   String get settingsTitle;
 
+  /// Section header at the top of the Manage tab showing the active event
+  ///
+  /// In en, this message translates to:
+  /// **'Current Event'**
+  String get settingsCurrentEventSection;
+
+  /// Button label on the Manage tab to leave the current event and switch to another event
+  ///
+  /// In en, this message translates to:
+  /// **'Switch Event'**
+  String get settingsSwitchEventButton;
+
   /// Section header for theme and language settings
   ///
   /// In en, this message translates to:
@@ -2033,13 +2077,7 @@ abstract class AppLocalizations {
   /// **'Checking...'**
   String get settingsBadgeChecking;
 
-  /// Section header for event links on the manage tab
-  ///
-  /// In en, this message translates to:
-  /// **'Event Information'**
-  String get settingsEventInfoSection;
-
-  /// List tile title linking to the event's page on VEX Events
+  /// Button label linking to the event's page on VEX Events
   ///
   /// In en, this message translates to:
   /// **'VEX Events Page'**
@@ -2765,10 +2803,10 @@ abstract class AppLocalizations {
   /// **'Failed to create share'**
   String get errorFailedToCreateShare;
 
-  /// Error message when joining a share session returns null/failure
+  /// Error message when joining a share session fails, suggesting checking the code, internet connection, and updating RoboRef
   ///
   /// In en, this message translates to:
-  /// **'Could not join share session. Check code or connection.'**
+  /// **'Could not join share session. Check the share code and your internet connection, or try updating to the latest version of RoboRef.'**
   String get errorCouldNotJoinShareSession;
 
   /// Error message when removing a participant fails
@@ -2788,6 +2826,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'You were removed from this shared event session.'**
   String get errorRemovedFromSharedSession;
+
+  /// Message shown when an active online share session expired on the server due to inactivity
+  ///
+  /// In en, this message translates to:
+  /// **'This online share session expired due to inactivity. Your local notes are still saved on this device.'**
+  String get errorShareSessionExpired;
+
+  /// Message shown when an active online share session is no longer found or has ended on the server
+  ///
+  /// In en, this message translates to:
+  /// **'This online share session has ended. Your local notes are still saved on this device.'**
+  String get errorShareSessionEnded;
+
+  /// Tooltip for the workspace share icon when the event's online share session has timed out
+  ///
+  /// In en, this message translates to:
+  /// **'Online share session timed out'**
+  String get workspaceShareSessionTimedOutTooltip;
+
+  /// Heading of the warning card shown in the event sharing sheet after a session times out
+  ///
+  /// In en, this message translates to:
+  /// **'Sharing Session Timed Out'**
+  String get eventShareSessionTimedOutTitle;
+
+  /// Warning message shown when an online share session timed out after 30 days of inactivity
+  ///
+  /// In en, this message translates to:
+  /// **'This online sharing session was inactive for over 30 days and has timed out. All data is still safely stored on referees\' devices. You can join or start a new share below.'**
+  String get eventShareSessionTimedOutMessage;
 
   /// Tooltip for button that minimises the search and filter controls
   ///
@@ -2962,7 +3030,10 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{severity} {ruleCode} ({count})'**
   String matchScheduleViolationPillSemanticsWithRule(
-      String severity, String ruleCode, int count);
+    String severity,
+    String ruleCode,
+    int count,
+  );
 
   /// Screen reader label for a violation pill without a specific rule code
   ///
@@ -3023,7 +3094,10 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{field}: changed from {fromValue} to {toValue}'**
   String incidentsEditHistoryFieldChangeSemantics(
-      String field, String fromValue, String toValue);
+    String field,
+    String fromValue,
+    String toValue,
+  );
 
   /// Standard affirmative label
   ///
@@ -3072,6 +3146,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'For Judges'**
   String get incidentsEditHistoryFieldForJudges;
+
+  /// Tooltip and semantic label for the RoboRef logo button in page headers that returns to the home screen
+  ///
+  /// In en, this message translates to:
+  /// **'RoboRef Home'**
+  String get headerRoboRefHomeTooltip;
 }
 
 class _AppLocalizationsDelegate
@@ -3099,8 +3179,9 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
   }
 
   throw FlutterError(
-      'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
-      'an issue with the localizations generation tool. Please file an issue '
-      'on GitHub with a reproducible sample app and the gen-l10n configuration '
-      'that was used.');
+    'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+    'an issue with the localizations generation tool. Please file an issue '
+    'on GitHub with a reproducible sample app and the gen-l10n configuration '
+    'that was used.',
+  );
 }

@@ -234,6 +234,14 @@
   "@changelogReleaseNotesFallback": {
     "description": "Fallback release card title when markdown has no headings"
   },
+  "changelogUnreleased": "Unreleased",
+  "@changelogUnreleased": {
+    "description": "Release card title for pending local/unreleased changelog fragments"
+  },
+  "changelogUnreleasedBadge": "Pending",
+  "@changelogUnreleasedBadge": {
+    "description": "Badge label shown next to the Unreleased changelog section heading"
+  },
   "changelogSearchHint": "Search release notes...",
   "@changelogSearchHint": {
     "description": "Hint text for searching the changelog"
@@ -1382,6 +1390,14 @@
   "@incidentsPhotoProcessingError": {
     "description": "Error message when compressing or reading a photo fails"
   },
+  "incidentsCameraPermissionDeniedError": "Camera access is disabled. You can enable it for RoboRef in your device Settings to take photos.",
+  "@incidentsCameraPermissionDeniedError": {
+    "description": "Inline error message shown when camera permission is denied or restricted when taking an incident photo"
+  },
+  "incidentsPhotoLibraryPermissionDeniedError": "Photo library access is disabled. You can enable it for RoboRef in your device Settings to attach photos.",
+  "@incidentsPhotoLibraryPermissionDeniedError": {
+    "description": "Inline error message shown when photo library permission is denied or restricted when choosing incident photos"
+  },
   "incidentsPhotoRemoveTooltip": "Remove photo",
   "@incidentsPhotoRemoveTooltip": {
     "description": "Tooltip for removing an attached photo thumbnail"
@@ -1577,6 +1593,14 @@
   "settingsTitle": "Settings",
   "@settingsTitle": {
     "description": "AppBar title on the Settings screen"
+  },
+  "settingsCurrentEventSection": "Current Event",
+  "@settingsCurrentEventSection": {
+    "description": "Section header at the top of the Manage tab showing the active event"
+  },
+  "settingsSwitchEventButton": "Switch Event",
+  "@settingsSwitchEventButton": {
+    "description": "Button label on the Manage tab to leave the current event and switch to another event"
   },
   "settingsAppearanceSection": "Appearance",
   "@settingsAppearanceSection": {
@@ -1786,13 +1810,9 @@
   "@settingsBadgeChecking": {
     "description": "Connection badge text while checking server status"
   },
-  "settingsEventInfoSection": "Event Information",
-  "@settingsEventInfoSection": {
-    "description": "Section header for event links on the manage tab"
-  },
   "settingsVexEventsPage": "VEX Events Page",
   "@settingsVexEventsPage": {
-    "description": "List tile title linking to the event's page on VEX Events"
+    "description": "Button label linking to the event's page on VEX Events"
   },
   "settingsAboutSection": "About RoboRef",
   "@settingsAboutSection": {
@@ -2450,9 +2470,9 @@
   "@errorFailedToCreateShare": {
     "description": "Fallback error message when creating a share fails"
   },
-  "errorCouldNotJoinShareSession": "Could not join share session. Check code or connection.",
+  "errorCouldNotJoinShareSession": "Could not join share session. Check the share code and your internet connection, or try updating to the latest version of RoboRef.",
   "@errorCouldNotJoinShareSession": {
-    "description": "Error message when joining a share session returns null/failure"
+    "description": "Error message when joining a share session fails, suggesting checking the code, internet connection, and updating RoboRef"
   },
   "errorFailedToRemoveParticipant": "Failed to remove participant",
   "@errorFailedToRemoveParticipant": {
@@ -2465,6 +2485,26 @@
   "errorRemovedFromSharedSession": "You were removed from this shared event session.",
   "@errorRemovedFromSharedSession": {
     "description": "Message shown to a participant who was kicked/removed by the admin"
+  },
+  "errorShareSessionExpired": "This online share session expired due to inactivity. Your local notes are still saved on this device.",
+  "@errorShareSessionExpired": {
+    "description": "Message shown when an active online share session expired on the server due to inactivity"
+  },
+  "errorShareSessionEnded": "This online share session has ended. Your local notes are still saved on this device.",
+  "@errorShareSessionEnded": {
+    "description": "Message shown when an active online share session is no longer found or has ended on the server"
+  },
+  "workspaceShareSessionTimedOutTooltip": "Online share session timed out",
+  "@workspaceShareSessionTimedOutTooltip": {
+    "description": "Tooltip for the workspace share icon when the event's online share session has timed out"
+  },
+  "eventShareSessionTimedOutTitle": "Sharing Session Timed Out",
+  "@eventShareSessionTimedOutTitle": {
+    "description": "Heading of the warning card shown in the event sharing sheet after a session times out"
+  },
+  "eventShareSessionTimedOutMessage": "This online sharing session was inactive for over 30 days and has timed out. All data is still safely stored on referees' devices. You can join or start a new share below.",
+  "@eventShareSessionTimedOutMessage": {
+    "description": "Warning message shown when an online share session timed out after 30 days of inactivity"
   },
   "filtersMinimiseTooltip": "Minimise filters",
   "@filtersMinimiseTooltip": {
@@ -2760,5 +2800,9 @@
   "incidentsEditHistoryFieldForJudges": "For Judges",
   "@incidentsEditHistoryFieldForJudges": {
     "description": "Field label for For Judges flag changes in Edit History"
+  },
+  "headerRoboRefHomeTooltip": "RoboRef Home",
+  "@headerRoboRefHomeTooltip": {
+    "description": "Tooltip and semantic label for the RoboRef logo button in page headers that returns to the home screen"
   }
 }

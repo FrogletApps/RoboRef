@@ -1,0 +1,495 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:roboref/core/utils/sku_utils.dart';
+import 'package:roboref/features/home/screens/changelog_screen.dart';
+
+class _FakeAssetBundle extends CachingAssetBundle {
+  final Map<String, String> assets;
+
+  _FakeAssetBundle(this.assets);
+
+  @override
+  Future<ByteData> load(String key) async {
+    final value = assets[key];
+    if (value == null) {
+      throw FlutterError('Unable to load asset: $key');
+    }
+    final bytes = utf8.encode(value);
+    return ByteData.sublistView(Uint8List.fromList(bytes));
+  }
+}
+
+String getPubspecVersion() {
+  final pubspecFile = File('pubspec.yaml');
+  if (!pubspecFile.existsSync()) {
+    throw StateError('pubspec.yaml not found at ${Directory.current.path}');
+  }
+  final content = pubspecFile.readAsStringSync();
+  final match = RegExp(r'^version:\s*([^\s]+)', multiLine: true).firstMatch(content);
+  if (match == null) {
+    throw StateError('Could not find version in pubspec.yaml');
+  }
+  return match.group(1)!.trim();
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  final currentVersion = getPubspecVersion();
+
+  setUpAll(() {
+    PackageInfo.setMockInitialValues(
+      appName: 'RoboRef',
+      packageName: 'app.roboref',
+      version: currentVersion.split('+').first,
+      buildNumber: currentVersion.contains('+') ? currentVersion.split('+').last : '',
+      buildSignature: '',
+    );
+  });
+
+  group('ChangeLog Parsing & Version Alignment', () {
+    test('parses markdown into structured releases', () {
+      const sample = '''
+# Change Log
+
+## 2026.8.23+1
+
+- **Clean-Slate Rebuild**: Complete ground-up rebuild using Flutter.
+- **Venue LAN Sync Priority (`roboref.local`)**: Default connection.
+- Simple bullet without bold title.
+
+## 2026.8.20+1
+
+- **Initial Commit**: Project initialized.
+''';
+
+      final releases = parseChangeLogReleases(sample);
+      expect(releases.length, 2);
+      expect(releases[0].title, '2026.8.23+1');
+      expect(releases[0].itemCount, 3);
+      expect(releases[0].markdownContent.contains('Clean-Slate Rebuild'), isTrue);
+      expect(releases[0].markdownContent.contains('roboref.local'), isTrue);
+
+      expect(releases[1].title, '2026.8.20+1');
+      expect(releases[1].itemCount, 1);
+      expect(releases[1].markdownContent.contains('Initial Commit'), isTrue);
+    });
+
+    test('top changelog release title matches current version in pubspec.yaml', () async {
+      final raw = await loadChangeLogMarkdown();
+      final releases = parseChangeLogReleases(raw);
+
+      expect(releases.isNotEmpty, isTrue, reason: 'Changelog must contain at least one release');
+      expect(
+        releases.first.title,
+        equals(currentVersion),
+        reason:
+            'The most recent changelog heading at the top of changeLog.md ("${releases.first.title}") '
+            'must match the current pubspec.yaml version ("$currentVersion"). '
+            'Please update changeLog.md to include "## $currentVersion" as the top section heading.',
+      );
+    });
+
+    test('app/assets/changeLog.md exists and top release matches current pubspec.yaml version', () {
+      final assetFile = File('assets/changeLog.md');
+      expect(assetFile.existsSync(), isTrue, reason: 'assets/changeLog.md must exist as the single changelog file');
+      final content = assetFile.readAsStringSync();
+      final releases = parseChangeLogReleases(content);
+      expect(releases.isNotEmpty, isTrue, reason: 'Changelog must contain at least one release');
+      expect(
+        releases.first.title,
+        equals(currentVersion),
+        reason: 'The top release title in assets/changeLog.md must match pubspec.yaml version ($currentVersion)',
+      );
+    });
+  });
+
+  group('ChangeLogScreen Widget Tests', () {
+    testWidgets('renders release history with current version as top item', (tester) async {
+      tester.view.physicalSize = const Size(800, 6400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: ChangeLogScreen(),
+        ),
+      );
+
+      await tester.runAsync(() async {
+        await Future.delayed(const Duration(milliseconds: 100));
+      });
+      await tester.pumpAndSettle();
+
+      // 1. Check AppBar
+      expect(find.text('Change Log'), findsOneWidget);
+
+      // 2. Check Release History header and verify current version is the top release title
+      expect(find.text('Release History'), findsOneWidget);
+      expect(find.text(currentVersion), findsOneWidget);
+
+      // 3. Check markdown content is present
+      expect(find.textContaining('Experimental Features Setting', findRichText: true), findsWidgets);
+      expect(find.textContaining('Game Rules V2 Updates', findRichText: true), findsWidgets);
+    });
+
+    testWidgets('filters items when search query is entered', (tester) async {
+      tester.view.physicalSize = const Size(800, 6400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: ChangeLogScreen(),
+        ),
+      );
+
+      await tester.runAsync(() async {
+        await Future.delayed(const Duration(milliseconds: 100));
+      });
+      await tester.pumpAndSettle();
+
+      // Search for specific keyword
+      await tester.enterText(find.byType(TextField), 'Theme Improvements');
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Theme Improvements', findRichText: true), findsWidgets);
+
+      // Search for something non-existent
+      await tester.enterText(find.byType(TextField), 'xyznonexistent123');
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('No changelog entries found'), findsOneWidget);
+      expect(find.text('Clear search'), findsOneWidget);
+
+      // Clear search
+      await tester.tap(find.text('Clear search'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Experimental Features Setting', findRichText: true), findsWidgets);
+      expect(find.textContaining('Game Rules V2 Updates', findRichText: true), findsWidgets);
+    });
+
+    testWidgets('renders error view on failed asset load and allows retry', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: ChangeLogScreen(
+            changelogAssetPath: 'invalid/path/nonexistent.md',
+          ),
+        ),
+      );
+
+      await tester.runAsync(() async {
+        await Future.delayed(const Duration(milliseconds: 100));
+      });
+      await tester.pumpAndSettle();
+
+      expect(find.text('Unable to load change log'), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
+    });
+  });
+
+  group('Unreleased Changelog Fragments', () {
+    test('parseUnreleasedChangeLog returns null for blank input and parses bullets', () {
+      expect(parseUnreleasedChangeLog('   \n\n  '), isNull);
+      expect(parseUnreleasedChangeLog('# Unreleased\n\n## Pending\n'), isNull);
+
+      final parsed = parseUnreleasedChangeLog(
+        '- **Local Preview**: Shows pending entries.\n- **Search Support**: Filters unreleased items.\n',
+      );
+      expect(parsed, isNotNull);
+      expect(parsed!.title, 'Unreleased');
+      expect(parsed.isUnreleased, isTrue);
+      expect(parsed.itemCount, 2);
+      expect(parsed.markdownContent, contains('Local Preview'));
+    });
+
+    test('loadChangeLogReleases prepends Unreleased section when staged asset exists', () async {
+      const releasedMarkdown = '# Change Log\n\n## 2026.12.19+395\n\n- **Released**: Shipped item.\n';
+      const unreleasedMarkdown = '- **Pending Feature**: Not yet released.\n';
+
+      final withUnreleased = _FakeAssetBundle({
+        'assets/changeLog.md': releasedMarkdown,
+        kDefaultUnreleasedChangeLogAssetPath: unreleasedMarkdown,
+      });
+
+      final releases = await loadChangeLogReleases(bundle: withUnreleased);
+      expect(releases.length, 2);
+      expect(releases.first.title, 'Unreleased');
+      expect(releases.first.isUnreleased, isTrue);
+      expect(releases.first.markdownContent, contains('Pending Feature'));
+      expect(releases[1].title, '2026.12.19+395');
+      expect(releases[1].isUnreleased, isFalse);
+
+      final withoutUnreleased = _FakeAssetBundle({
+        'assets/changeLog.md': releasedMarkdown,
+      });
+
+      final releasedOnly = await loadChangeLogReleases(bundle: withoutUnreleased);
+      expect(releasedOnly.length, 1);
+      expect(releasedOnly.first.title, '2026.12.19+395');
+      expect(releasedOnly.first.isUnreleased, isFalse);
+    });
+
+    testWidgets('renders Unreleased card and Pending badge when staged asset is present', (tester) async {
+      final bundle = _FakeAssetBundle({
+        'assets/changeLog.md': '# Change Log\n\n## 2026.12.19+395\n\n- **Shipped Item**: Already live.\n',
+        kDefaultUnreleasedChangeLogAssetPath: '- **Draft Change**: Visible locally.\n',
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ChangeLogScreen(assetBundle: bundle),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Unreleased'), findsOneWidget);
+      expect(find.text('Pending'), findsOneWidget);
+      expect(find.text('2026.12.19+395'), findsOneWidget);
+      expect(find.textContaining('Draft Change', findRichText: true), findsWidgets);
+
+      final unreleasedY = tester.getTopLeft(find.text('Unreleased')).dy;
+      final releasedY = tester.getTopLeft(find.text('2026.12.19+395')).dy;
+      expect(unreleasedY, lessThan(releasedY));
+
+      // Search filters unreleased entries while preserving Pending badge
+      await tester.enterText(find.byType(TextField), 'Draft Change');
+      await tester.pumpAndSettle();
+      expect(find.text('Unreleased'), findsOneWidget);
+      expect(find.text('Pending'), findsOneWidget);
+      expect(find.text('2026.12.19+395'), findsNothing);
+    });
+
+    testWidgets('omits Unreleased card and Pending badge when staged asset is absent', (tester) async {
+      final bundle = _FakeAssetBundle({
+        'assets/changeLog.md': '# Change Log\n\n## 2026.12.19+395\n\n- **Shipped Item**: Already live.\n',
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ChangeLogScreen(assetBundle: bundle),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Unreleased'), findsNothing);
+      expect(find.text('Pending'), findsNothing);
+      expect(find.text('2026.12.19+395'), findsOneWidget);
+    });
+
+    test('loadChangeLogReleases omits staged unreleased fragments in production environment', () async {
+      const releasedMarkdown = '# Change Log\n\n## 2026.12.19+395\n\n- **Released**: Shipped item.\n';
+      const unreleasedMarkdown = '- **Pending Feature**: Not yet released.\n';
+      const customUnreleasedPath = 'assets/custom/unreleased.md';
+
+      final bundle = _FakeAssetBundle({
+        'assets/changeLog.md': releasedMarkdown,
+        kDefaultUnreleasedChangeLogAssetPath: unreleasedMarkdown,
+        customUnreleasedPath: unreleasedMarkdown,
+      });
+
+      final prodReleases = await loadChangeLogReleases(
+        bundle: bundle,
+        environment: AppEnvironment.production,
+      );
+      expect(prodReleases.length, 1);
+      expect(prodReleases.first.title, '2026.12.19+395');
+      expect(prodReleases.first.isUnreleased, isFalse);
+
+      final prodExplicitOverride = await loadChangeLogReleases(
+        bundle: bundle,
+        unreleasedOverridePath: customUnreleasedPath,
+        environment: AppEnvironment.production,
+      );
+      expect(prodExplicitOverride.length, 1);
+      expect(prodExplicitOverride.first.title, '2026.12.19+395');
+      expect(prodExplicitOverride.first.isUnreleased, isFalse);
+
+      final localReleases = await loadChangeLogReleases(
+        bundle: bundle,
+        environment: AppEnvironment.local,
+      );
+      expect(localReleases.length, 2);
+      expect(localReleases.first.isUnreleased, isTrue);
+
+      final testReleases = await loadChangeLogReleases(
+        bundle: bundle,
+        environment: AppEnvironment.test,
+      );
+      expect(testReleases.length, 2);
+      expect(testReleases.first.isUnreleased, isTrue);
+    });
+
+    testWidgets('hides Unreleased card in production even when staged asset exists', (tester) async {
+      final bundle = _FakeAssetBundle({
+        'assets/changeLog.md': '# Change Log\n\n## 2026.12.19+395\n\n- **Shipped Item**: Already live.\n',
+        kDefaultUnreleasedChangeLogAssetPath: '- **Draft Change**: Should not show in prod.\n',
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ChangeLogScreen(
+            key: const ValueKey('prod'),
+            assetBundle: bundle,
+            environment: AppEnvironment.production,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Unreleased'), findsNothing);
+      expect(find.text('Pending'), findsNothing);
+      expect(find.textContaining('Draft Change', findRichText: true), findsNothing);
+      expect(find.text('2026.12.19+395'), findsOneWidget);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ChangeLogScreen(
+            key: const ValueKey('test'),
+            assetBundle: bundle,
+            environment: AppEnvironment.test,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Unreleased'), findsOneWidget);
+      expect(find.text('Pending'), findsOneWidget);
+      expect(find.textContaining('Draft Change', findRichText: true), findsWidgets);
+    });
+
+    test('parseChangeLogReleases marks ## Unreleased sections as unreleased', () {
+      const sample = '''
+# Change Log
+
+## unreleased
+
+- **Queued Change**: Waiting for live build.
+
+## 2026.12.20+450
+
+- **Stamped Release**: Live now.
+''';
+
+      final releases = parseChangeLogReleases(sample);
+      expect(releases.length, 2);
+      expect(releases[0].title, 'Unreleased');
+      expect(releases[0].isUnreleased, isTrue);
+      expect(releases[0].itemCount, 1);
+      expect(releases[0].markdownContent, contains('Queued Change'));
+      expect(releases[1].title, '2026.12.20+450');
+      expect(releases[1].isUnreleased, isFalse);
+    });
+
+    test('loadChangeLogReleases shows, merges, and filters ## Unreleased from changeLog.md by environment', () async {
+      const changelogWithUnreleased = '''
+# Change Log
+
+## Unreleased
+
+- **Merged Item**: From changeLog.md.
+
+## 2026.12.20+450
+
+- **Shipped Item**: Already live.
+''';
+      const stagedFragment = '- **Local Draft**: From staged asset.\n';
+
+      final bundleWithBoth = _FakeAssetBundle({
+        'assets/changeLog.md': changelogWithUnreleased,
+        kDefaultUnreleasedChangeLogAssetPath: stagedFragment,
+      });
+
+      final localReleases = await loadChangeLogReleases(
+        bundle: bundleWithBoth,
+        environment: AppEnvironment.local,
+      );
+      expect(localReleases.length, 2);
+      expect(localReleases.first.title, 'Unreleased');
+      expect(localReleases.first.isUnreleased, isTrue);
+      expect(localReleases.first.itemCount, 2);
+      expect(localReleases.first.markdownContent, contains('Merged Item'));
+      expect(localReleases.first.markdownContent, contains('Local Draft'));
+      expect(localReleases[1].title, '2026.12.20+450');
+      expect(localReleases[1].isUnreleased, isFalse);
+
+      final testReleases = await loadChangeLogReleases(
+        bundle: _FakeAssetBundle({
+          'assets/changeLog.md': changelogWithUnreleased,
+        }),
+        environment: AppEnvironment.test,
+      );
+      expect(testReleases.length, 2);
+      expect(testReleases.first.isUnreleased, isTrue);
+      expect(testReleases.first.markdownContent, contains('Merged Item'));
+
+      final prodReleases = await loadChangeLogReleases(
+        bundle: bundleWithBoth,
+        environment: AppEnvironment.production,
+      );
+      expect(prodReleases.length, 1);
+      expect(prodReleases.first.title, '2026.12.20+450');
+      expect(prodReleases.first.isUnreleased, isFalse);
+      expect(prodReleases.first.markdownContent, contains('Shipped Item'));
+    });
+
+    testWidgets('renders ## Unreleased from changeLog.md in test and hides it in production', (tester) async {
+      final bundle = _FakeAssetBundle({
+        'assets/changeLog.md': '''
+# Change Log
+
+## Unreleased
+
+- **Queued Entry**: From changeLog.md.
+
+## 2026.12.20+450
+
+- **Shipped Entry**: Already live.
+''',
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ChangeLogScreen(
+            key: const ValueKey('test-inline-unreleased'),
+            assetBundle: bundle,
+            environment: AppEnvironment.test,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Unreleased'), findsOneWidget);
+      expect(find.text('Pending'), findsOneWidget);
+      expect(find.textContaining('Queued Entry', findRichText: true), findsWidgets);
+      expect(find.text('2026.12.20+450'), findsOneWidget);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ChangeLogScreen(
+            key: const ValueKey('prod-inline-unreleased'),
+            assetBundle: bundle,
+            environment: AppEnvironment.production,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Unreleased'), findsNothing);
+      expect(find.text('Pending'), findsNothing);
+      expect(find.textContaining('Queued Entry', findRichText: true), findsNothing);
+      expect(find.text('2026.12.20+450'), findsOneWidget);
+    });
+  });
+}

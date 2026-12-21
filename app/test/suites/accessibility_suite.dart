@@ -39,18 +39,19 @@ import 'package:roboref/features/sharing/state/share_controller.dart';
 import 'package:roboref/features/sharing/widgets/event_share_sheet.dart';
 import 'package:roboref/features/teams/screens/team_list_screen.dart';
 
-/// Runs all four built-in Flutter accessibility guidelines against the current widget tree:
+/// Runs Flutter's tap-target and semantic-label accessibility guidelines against the current widget tree:
 /// - Android tap target size (>= 48x48 dp)
 /// - iOS tap target size (>= 44x44 dp)
 /// - Labeled tap targets (non-empty semantic label on every interactive control)
-/// - WCAG 2.1 AA text contrast ratio
+///
+/// WCAG 2.1 AA text contrast across Light & Dark themes for all screens is audited
+/// in `test/suites/color_contrast_suite.dart` (avoiding duplicate full-screen rasterizations).
 Future<void> expectMeetsAllAccessibilityGuidelines(WidgetTester tester) async {
   final SemanticsHandle handle = tester.ensureSemantics();
   try {
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-    await expectLater(tester, meetsGuideline(textContrastGuideline));
   } finally {
     handle.dispose();
   }

@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:material_ui/material_ui.dart';
 
 class AppTheme {
@@ -13,6 +15,27 @@ class AppTheme {
   /// Vivid energetic green for prominent primary call-to-action buttons (#088226, >= 4.5:1 with white text)
   static const Color vividGreen = Color(0xFF088226);
 
+  /// Light theme screen background color (#F8FAF8)
+  static const Color lightBackground = Color(0xFFF8FAF8);
+
+  /// Light theme AppBar foreground color (Zinc-900)
+  static const Color lightAppBarForeground = Color(0xFF18181B);
+
+  /// Dark theme screen background color (#121212)
+  static const Color darkBackground = Color(0xFF121212);
+
+  /// Hex string for [lightBackground]
+  static const String lightBackgroundHex = '#F8FAF8';
+
+  /// Hex string for [darkBackground]
+  static const String darkBackgroundHex = '#121212';
+
+  static Color backgroundColorForBrightness(Brightness brightness) =>
+      brightness == Brightness.dark ? darkBackground : lightBackground;
+
+  static String backgroundHexForBrightness(Brightness brightness) =>
+      brightness == Brightness.dark ? darkBackgroundHex : lightBackgroundHex;
+
   static final ThemeData lightTheme = ThemeData(
     useMaterial3: true,
     brightness: Brightness.light,
@@ -24,15 +47,24 @@ class AppTheme {
       surface: Colors.white,
       surfaceContainerHighest: const Color(0xFFF1F5F2),
     ),
-    scaffoldBackgroundColor: const Color(0xFFF8FAF8),
+    scaffoldBackgroundColor: lightBackground,
     appBarTheme: const AppBarTheme(
-      centerTitle: true,
+      centerTitle: false,
       elevation: 0,
-      backgroundColor: brandGreen,
-      foregroundColor: Colors.white,
-      iconTheme: IconThemeData(color: Colors.white),
+      scrolledUnderElevation: 0,
+      surfaceTintColor: Colors.transparent,
+      backgroundColor: lightBackground,
+      foregroundColor: lightAppBarForeground,
+      iconTheme: IconThemeData(color: lightAppBarForeground),
+      systemOverlayStyle: kIsWeb
+          ? SystemUiOverlayStyle(
+              statusBarColor: lightBackground,
+              statusBarBrightness: Brightness.light,
+              statusBarIconBrightness: Brightness.dark,
+            )
+          : null,
       titleTextStyle: TextStyle(
-        color: Colors.white,
+        color: lightAppBarForeground,
         fontSize: 18,
         fontWeight: FontWeight.bold,
       ),
@@ -112,13 +144,20 @@ class AppTheme {
       surface: const Color(0xFF1E1E1E),
       surfaceContainerHighest: const Color(0xFF2A2E2B),
     ),
-    scaffoldBackgroundColor: const Color(0xFF121212),
+    scaffoldBackgroundColor: darkBackground,
     appBarTheme: const AppBarTheme(
-      centerTitle: true,
+      centerTitle: false,
       elevation: 0,
-      backgroundColor: Color(0xFF121212),
+      backgroundColor: darkBackground,
       foregroundColor: Colors.white,
       iconTheme: IconThemeData(color: Colors.white),
+      systemOverlayStyle: kIsWeb
+          ? SystemUiOverlayStyle(
+              statusBarColor: darkBackground,
+              statusBarBrightness: Brightness.dark,
+              statusBarIconBrightness: Brightness.light,
+            )
+          : null,
       titleTextStyle: TextStyle(
         color: Colors.white,
         fontSize: 18,

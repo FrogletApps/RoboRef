@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/utils/sku_utils.dart';
+import '../../../core/widgets/roboref_app_bar.dart';
 
 class ShareScreen extends StatelessWidget {
   const ShareScreen({super.key});
@@ -20,8 +21,12 @@ class ShareScreen extends StatelessWidget {
     final url = shareUrl;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(context.l10n.shareTitle),
+      appBar: RoboRefAppBar(
+        title: Text(
+          context.l10n.shareTitle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
       ),
       body: Center(
         child: SingleChildScrollView(

@@ -32,6 +32,19 @@ class RuleModel {
   String get displayLabel => '$formattedCode $title';
 }
 
+/// Fallback default "Most Common Rule Violations" codes used when a season
+/// and program does not have a season-specific configuration.
+const List<String> kFallbackDefaultCommonRuleCodes = [
+  'SG1',
+  'SG2',
+  'GG2',
+  'GG14',
+  'G1',
+  'S1',
+  'R1',
+  'T1',
+];
+
 class GameRuleset {
   final String gameTitle;
   final String season;
@@ -40,6 +53,7 @@ class GameRuleset {
   final String manualUrl;
   final String qaUrl;
   final List<RuleModel> rules;
+  final List<String> defaultCommonRuleCodes;
 
   const GameRuleset({
     required this.gameTitle,
@@ -49,7 +63,25 @@ class GameRuleset {
     required this.manualUrl,
     required this.qaUrl,
     required this.rules,
+    this.defaultCommonRuleCodes = const [],
   });
+
+  /// Return a copy of this ruleset with optional overrides.
+  GameRuleset copyWith({
+    List<String>? defaultCommonRuleCodes,
+  }) {
+    return GameRuleset(
+      gameTitle: gameTitle,
+      season: season,
+      program: program,
+      version: version,
+      manualUrl: manualUrl,
+      qaUrl: qaUrl,
+      rules: rules,
+      defaultCommonRuleCodes:
+          defaultCommonRuleCodes ?? this.defaultCommonRuleCodes,
+    );
+  }
 
   /// Look up a rule by code (e.g. `<SG1>`, `SG1`, `sg1`, or `<GG2>`).
   RuleModel? findRule(String ruleCode) {

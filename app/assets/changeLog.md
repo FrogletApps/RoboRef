@@ -1,5 +1,38 @@
 # Change Log
 
+## 2026.12.20+470
+
+- **Shared Event Links**: Scanning a shared event QR code or opening a RoboRef link now opens directly in the installed Android or iOS app, or falls back to the web app if not installed.
+- **Backend changes**: Adding iOS compatability
+
+## 2026.12.20+457
+
+- **iOS Local Network Privacy**: Added iOS Local Network permission description explaining venue LAN sync access (e.g., roboref.local).
+- **Incident Photos**: Show a clear inline message when Camera or Photo Library access is disabled in device Settings instead of a generic photo processing error.
+
+## 2026.12.20+442
+
+- **Event Sharing**: Show the host in the Connected Referees list and display a share count of 1 when the host is the only referee in a shared session.
+- **Change Log**: Prevent staged unreleased changelog entries from appearing in production iOS, Android AAB, and live Web releases.
+- **Localization**: Restrict UI localization to translated English locales to prevent mixed-language system widgets and unintended RTL layouts on non-English devices while preserving regional date and number formatting.
+- **iOS Launch Screen**: Replaced the default blank white iOS launch screen with a branded RoboRef splash screen supporting adaptive Light and Dark mode backgrounds.
+- **iOS Change Log**: Hid the in-app Change Log option on iOS builds for compliance with App Store regulations.
+- **Web App Theme Fix**: Set default to dark mode for platforms that don't support colour switching to prevent flashing
+- **Fixed bug**: Sometimes icons wouldn't load correctly
+
+## 2026.12.19+418
+
+- **Default Common Rules**: Updated default Most Common Rule Violations for 2026–2027 V5 and IQ events, configurable per season and program.
+- **Page Headers**: Unified the home header with all other pages, removed top-left back icons, and added the clickable RoboRef logo on the left to return home.
+- **Navigation History**: Added web browser forward/back and mobile native back-gesture navigation across pages and event tabs.
+- **Current Event Banner**: Added a Current Event card with VEX Events Page and Switch Event buttons at the top of the Manage tab.
+- **Settings & Manage Layout**: Moved the Appearance section below Sync & Sharing and above About RoboRef.
+- **Icon Consistency**: Updated the Notes refresh icon to match Matches and Teams, aligned list chevron icons across Matches, Teams, and Rules, and formatted Match card date/time inline.
+- **Light Theme Header & Web Bar Colour**: Matched the light theme app header and web/PWA status and navigation bars to the screen background colour across light and dark modes.
+- **Web App Bar Colour**: Matched the web browser/PWA status and navigation bar colour to the screen background in both light and dark modes.
+- **Share Join Error Guidance**: Added suggestions to check your internet connection and update to the latest version of RoboRef when joining a share fails.
+- **Expired Share Sessions & Background Sync**: Automatically disconnect online share sessions that time out after 30 days of inactivity while keeping all local notes, show a red warning indicator and timeout message on the share menu, force a final sync before leaving or closing a share, and pause sync polling when the app is hidden or paused.
+
 ## 2026.12.15+390
 
 - **Team List Display**: Moved team rank to a compact floating top-left badge and replaced the note summary with prioritized color-coded issue pills.

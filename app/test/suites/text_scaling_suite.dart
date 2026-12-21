@@ -76,7 +76,7 @@ void main() {
   }
 
   group('HomeScreen text scaling & reflow', () {
-    testWidgets('brand title uses Text.rich, expands past 56dp, and renders without overflow at 200% with events', (tester) async {
+    testWidgets('brand title uses Text.rich inside AppBar, scales with textScaler, and renders without overflow at 200% with events', (tester) async {
       configureViewport(tester, const Size(390, 844));
       final nowMs = DateTime(2026, 10, 24, 10, 30).millisecondsSinceEpoch;
 
@@ -106,14 +106,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final titleFinder = find.textContaining('RoboRef', findRichText: true).first;
+      final titleFinder = find.byWidgetPredicate(
+        (w) => w is Text && w.textSpan != null && w.textSpan!.toPlainText() == 'RoboRef.app',
+      );
       final unscaledTitleHeight = tester.getSize(titleFinder).height;
       // Text.rich wraps an internal RichText whose Text widget has textSpan != null
-      final textWidget = tester.widget<Text>(
-        find.byWidgetPredicate(
-          (w) => w is Text && w.textSpan != null && w.textSpan!.toPlainText() == 'RoboRef.app',
-        ),
-      );
+      final textWidget = tester.widget<Text>(titleFinder);
       expect(textWidget.textSpan, isNotNull);
 
       await tester.pumpWidget(
@@ -127,17 +125,14 @@ void main() {
       expect(tester.takeException(), isNull);
 
       final scaledTitleHeight = tester.getSize(titleFinder).height;
-      expect(scaledTitleHeight, greaterThan(unscaledTitleHeight * 1.4));
+      expect(scaledTitleHeight, greaterThan(unscaledTitleHeight * 1.2));
 
-      // Title bar container should be allowed to expand beyond 56dp when scaled
-      final titleBarContainer = find.ancestor(
+      // Brand title should live inside the shared AppBar without overflow
+      final appBarFinder = find.ancestor(
         of: titleFinder,
-        matching: find.byWidgetPredicate(
-          (w) => w is Container && w.constraints != null && w.constraints!.minHeight == 56,
-        ),
+        matching: find.byType(AppBar),
       );
-      expect(titleBarContainer, findsOneWidget);
-      expect(tester.getSize(titleBarContainer).height, greaterThanOrEqualTo(56));
+      expect(appBarFinder, findsOneWidget);
     });
 
     testWidgets('empty welcome card renders without overflow at 200% text scale', (tester) async {

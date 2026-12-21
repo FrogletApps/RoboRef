@@ -145,7 +145,7 @@ void main() {
     final sg1Chip = tester.widget<FilterChip>(find.widgetWithText(FilterChip, '<SG1> Starting a Match'));
     expect(sg1Chip.selected, isTrue);
 
-    // Modify fields: change team to 2056A, match to Q15, severity to Major, add <GG2>, update notes
+    // Modify fields: change team to 2056A, match to Q15, severity to Major, add <SG9>, update notes
     await tester.enterText(find.widgetWithText(TextField, '1114A'), '2056A');
     await tester.enterText(find.widgetWithText(TextField, 'Q12'), 'Q15');
     await tester.enterText(
@@ -158,9 +158,9 @@ void main() {
     await tester.tap(find.text('Major'));
     await tester.pumpAndSettle();
 
-    final gg2ChipFinder = find.widgetWithText(FilterChip, "<GG2> A Team's Robot should attend every Match");
-    await tester.ensureVisible(gg2ChipFinder);
-    await tester.tap(gg2ChipFinder);
+    final sg9ChipFinder = find.widgetWithText(FilterChip, '<SG9> Alliance Goals are protected');
+    await tester.ensureVisible(sg9ChipFinder);
+    await tester.tap(sg9ChipFinder);
     await tester.pumpAndSettle();
 
     // Save edited note
@@ -181,7 +181,7 @@ void main() {
     expect(savedNotes.first.matchId, 'Q15');
     expect(savedNotes.first.severity, 'major');
     expect(savedNotes.first.notes, 'Upgraded to major violation after replay check');
-    expect(jsonDecode(savedNotes.first.ruleCodesJson), containsAll(['<SG1>', '<GG2>']));
+    expect(jsonDecode(savedNotes.first.ruleCodesJson), containsAll(['<SG1>', '<SG9>']));
 
     // Verify UI updated with overwritten note
     expect(find.text('2056A'), findsOneWidget);
@@ -986,5 +986,41 @@ void main() {
 
     expect(find.text('Team 1114A History'), findsOneWidget);
     expect(find.text('FOR JUDGES'), findsOneWidget);
+  });
+
+  testWidgets('IncidentLoggerScreen AppBar uses Icons.refresh for Sync Notes', (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          activeTournamentNotesProvider.overrideWithValue(const AsyncValue.data([])),
+          activeEventProvider.overrideWith((ref) => Stream.value(null)),
+        ],
+        child: const MaterialApp(
+          home: IncidentLoggerScreen(showAppBar: true),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final appBarFinder = find.byType(AppBar);
+    expect(appBarFinder, findsOneWidget);
+
+    final syncButtonFinder = find.descendant(
+      of: appBarFinder,
+      matching: find.byTooltip('Sync Notes'),
+    );
+    expect(syncButtonFinder, findsOneWidget);
+    expect(
+      find.descendant(of: syncButtonFinder, matching: find.byIcon(Icons.refresh)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: appBarFinder, matching: find.byIcon(Icons.sync)),
+      findsNothing,
+    );
   });
 }

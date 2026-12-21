@@ -33,12 +33,30 @@ if (-not $SkipBuild -and -not $SkipWebBuild) {
     }
 } else {
     Write-Host ">>> Step 1/2: Skipping web build (using existing app/build/web)..." -ForegroundColor Yellow
+    if ($Environment -eq "live") {
+        $generatedAssetsDir = Join-Path $rootDir "app\build\web\assets\assets\generated"
+        if (Test-Path $generatedAssetsDir) {
+            $staleFiles = Get-ChildItem -Path $generatedAssetsDir -Filter "unreleasedChangeLog*.md" -File -ErrorAction SilentlyContinue
+            foreach ($file in $staleFiles) {
+                Remove-Item -Path $file.FullName -Force
+                Write-Host "    Removed stale unreleased changelog asset: $($file.Name)" -ForegroundColor Yellow
+            }
+        }
+    }
 }
 
 # Step 2: Cloudflare deployment (Web Assets)
 Write-Host "`n>>> Step 2/2: Deploying RoboRef Web to Cloudflare ($Environment environment)..." -ForegroundColor Cyan
 Push-Location $rootDir
 try {
+    if (-not (Test-Path "node_modules\cf") -or -not (Test-Path "node_modules\wrangler")) {
+        Write-Host "Installing root Node dependencies (cf, wrangler)..." -ForegroundColor Yellow
+        npm install --no-package-lock
+        if ($LASTEXITCODE -ne 0) {
+            Write-Error "npm install failed with exit code $LASTEXITCODE"
+            exit $LASTEXITCODE
+        }
+    }
     npx cf deploy --mode $Environment
 } finally {
     Pop-Location

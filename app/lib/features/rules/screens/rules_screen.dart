@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/utils/sku_utils.dart';
+import '../../../core/widgets/roboref_app_bar.dart';
 import '../../../core/widgets/sheet_drag_handle.dart';
 import '../../event_selection/state/event_controller.dart';
 import '../../settings/state/sync_settings_controller.dart';
@@ -205,16 +206,26 @@ class _RulesScreenState extends ConsumerState<RulesScreen> {
 
     return Scaffold(
       appBar: widget.showAppBar
-          ? AppBar(
+          ? RoboRefAppBar(
               title: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
                     context.l10n.workspaceTitleRules,
                     style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                   Text(
                     ruleset.version,
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.normal, color: Colors.white70),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.normal,
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? Colors.white70
+                          : const Color(0xFF52525B),
+                    ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -377,50 +388,60 @@ class _RulesScreenState extends ConsumerState<RulesScreen> {
                           onTap: () => _showRuleDetails(context, rule, ruleset.qaUrl),
                           child: Padding(
                             padding: const EdgeInsets.all(14.0),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
-                                Row(
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                      decoration: BoxDecoration(
-                                        color: badgeColor.withValues(alpha: 0.12),
-                                        borderRadius: BorderRadius.circular(6),
-                                        border: Border.all(color: badgeColor.withValues(alpha: 0.35)),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                            decoration: BoxDecoration(
+                                              color: badgeColor.withValues(alpha: 0.12),
+                                              borderRadius: BorderRadius.circular(6),
+                                              border: Border.all(color: badgeColor.withValues(alpha: 0.35)),
+                                            ),
+                                            child: Text(
+                                              rule.code,
+                                              style: TextStyle(
+                                                color: badgeColor,
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 13,
+                                                fontFamily: 'monospace',
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: Text(
+                                              localizeRuleGroup(context, rule.group),
+                                              style: TextStyle(
+                                                fontSize: 11.5,
+                                                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                              ),
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                      child: Text(
-                                        rule.code,
-                                        style: TextStyle(
-                                          color: badgeColor,
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 13,
-                                          fontFamily: 'monospace',
-                                        ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        rule.title,
+                                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
                                       ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        localizeRuleGroup(context, rule.group),
-                                        style: TextStyle(
-                                          fontSize: 11.5,
-                                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                        ),
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                    Icon(
-                                      Icons.chevron_right,
-                                      size: 18,
-                                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  rule.title,
-                                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                                const SizedBox(width: 8),
+                                ExcludeSemantics(
+                                  child: Icon(
+                                    Icons.chevron_right,
+                                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                  ),
                                 ),
                               ],
                             ),
