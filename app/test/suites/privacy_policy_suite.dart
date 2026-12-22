@@ -31,6 +31,8 @@ void main() {
       expect(content, contains('RoboRef cloud servers'));
       expect(content, contains('60 days'));
       expect(content, contains('EXIF metadata'));
+      expect(content, contains('random device identifier'));
+      expect(content, contains('Local Network'));
       expect(content, contains('Camera'));
       expect(content, contains('Photo Library'));
       expect(content, contains('Global Robotics & Science Foundation'));
@@ -207,11 +209,20 @@ void main() {
       );
 
       // Collected data types (aligned with privacy policy & optional cloud sync)
-      for (final dataType in [
-        'NSPrivacyCollectedDataTypeOtherUserContent',
-        'NSPrivacyCollectedDataTypePhotosorVideos',
-        'NSPrivacyCollectedDataTypeDeviceID',
-      ]) {
+      final declaredDataTypes = RegExp(
+        r'<key>NSPrivacyCollectedDataType</key>\s*<string>([^<]+)</string>',
+      ).allMatches(content).map((m) => m.group(1)!).toList();
+      expect(
+        declaredDataTypes,
+        unorderedEquals([
+          'NSPrivacyCollectedDataTypeOtherUserContent',
+          'NSPrivacyCollectedDataTypePhotosorVideos',
+          'NSPrivacyCollectedDataTypeDeviceID',
+        ]),
+        reason: 'NSPrivacyCollectedDataTypes must declare the exact Cloud Sync data types',
+      );
+
+      for (final dataType in declaredDataTypes) {
         expect(
           RegExp(
             '<key>NSPrivacyCollectedDataType</key>\\s*<string>$dataType</string>\\s*'
@@ -233,6 +244,40 @@ void main() {
         RegExp(r'<key>NSPrivacyCollectedDataTypeTracking</key>\s*<true/>').hasMatch(content),
         isFalse,
       );
+    });
+
+    test('ios/APP_STORE_PRIVACY.md documents App Store Connect nutrition labels matching PrivacyInfo.xcprivacy', () {
+      final docFile = File('ios/APP_STORE_PRIVACY.md');
+      expect(
+        docFile.existsSync(),
+        isTrue,
+        reason: 'ios/APP_STORE_PRIVACY.md must document App Store Connect App Privacy responses',
+      );
+
+      final docContent = docFile.readAsStringSync();
+      final manifestContent = File('ios/Runner/PrivacyInfo.xcprivacy').readAsStringSync();
+
+      final manifestDataTypes = RegExp(
+        r'<key>NSPrivacyCollectedDataType</key>\s*<string>([^<]+)</string>',
+      ).allMatches(manifestContent).map((m) => m.group(1)!).toList();
+
+      expect(manifestDataTypes, isNotEmpty);
+      for (final dataType in manifestDataTypes) {
+        expect(
+          docContent,
+          contains(dataType),
+          reason: 'APP_STORE_PRIVACY.md must document $dataType declared in PrivacyInfo.xcprivacy',
+        );
+      }
+
+      expect(docContent, contains('Yes, we collect data from this app'));
+      expect(docContent, contains('App Functionality'));
+      expect(docContent, contains('Data Not Linked to You'));
+      expect(docContent, contains('Not Used for Tracking'));
+      expect(docContent, contains('https://roboref.app/privacy'));
+      expect(docContent, contains('Device ID'));
+      expect(docContent, contains('Other User Content'));
+      expect(docContent, contains('Photos or Videos'));
     });
 
     test('ios/Runner.xcodeproj/project.pbxproj registers PrivacyInfo.xcprivacy in Runner target resources', () {
