@@ -912,6 +912,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               const SizedBox(height: 10),
               if (AppRouter.isChangelogAvailable(
                 isWeb: widget.overrideIsWeb ?? kIsWeb,
+                emulateIos: settings.emulateIosEnabled,
+                environment: env,
               )) ...[
                 Card(
                   margin: EdgeInsets.zero,
@@ -1005,8 +1007,64 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   onTap: () => _showContactUsDialog(context),
                 ),
               ),
-              // Experimental Features Section (only shown in local or test deployments)
+              // Debug Mode & Experimental Features (only shown in local or test deployments)
               if (env == AppEnvironment.local || env == AppEnvironment.test) ...[
+                const SizedBox(height: 24),
+                const Divider(),
+                const SizedBox(height: 24),
+                Text(
+                  context.l10n.settingsDebugModeSection,
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 6),
+                Card(
+                  margin: EdgeInsets.zero,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    side: BorderSide(
+                      color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      CheckboxListTile(
+                        key: const ValueKey('debug_emulate_ios_checkbox'),
+                        title: Text(context.l10n.settingsDebugEmulateIosLabel),
+                        subtitle: Text(context.l10n.settingsDebugEmulateIosDescription),
+                        value: settings.emulateIosEnabled,
+                        onChanged: (val) {
+                          ref
+                              .read(syncSettingsProvider.notifier)
+                              .setEmulateIosEnabled(val ?? false);
+                        },
+                      ),
+                      if (settings.emulateIosEnabled && settings.ugcTermsAccepted) ...[
+                        const Divider(height: 1),
+                        ListTile(
+                          key: const ValueKey('debug_reset_terms_tile'),
+                          dense: true,
+                          leading: Icon(
+                            Icons.restart_alt,
+                            color: colorScheme.primary,
+                          ),
+                          title: Text(context.l10n.settingsDebugResetTermsButton),
+                          onTap: () {
+                            ref
+                                .read(syncSettingsProvider.notifier)
+                                .setUgcTermsAccepted(false);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(context.l10n.settingsDebugResetTermsSnackbar),
+                                duration: const Duration(seconds: 2),
+                              ),
+                            );
+                          },
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
                 const SizedBox(height: 24),
                 const Divider(),
                 const SizedBox(height: 24),

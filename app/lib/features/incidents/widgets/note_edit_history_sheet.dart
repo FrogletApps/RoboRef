@@ -6,6 +6,7 @@ import '../../../core/utils/match_utils.dart';
 import '../../../core/utils/sku_utils.dart';
 import '../../../core/widgets/sheet_drag_handle.dart';
 import '../../../database/app_database.dart';
+import '../../sharing/state/moderation_controller.dart';
 import '../models/note_edit_entry.dart';
 import '../state/referee_name_provider.dart';
 
@@ -22,6 +23,7 @@ class NoteAttributionColumn extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = Theme.of(context).colorScheme;
+    final hiddenDeviceIds = ref.watch(hiddenParticipantsProvider);
     final refereeNames = ref.watch(refereeNameResolutionProvider).displayNamesForNote(
           note: note,
           editHistory: editHistory,
@@ -29,11 +31,13 @@ class NoteAttributionColumn extends ConsumerWidget {
     final createdTime = DateFormat('HH:mm:ss').format(
       DateTime.fromMillisecondsSinceEpoch(note.createdAt),
     );
-    final creatorName = resolveRefereeName(
-      deviceId: note.deviceId,
-      fallbackName: note.refereeName,
-      refereeNames: refereeNames,
-    );
+    final creatorName = hiddenDeviceIds.contains(note.deviceId.trim())
+        ? context.l10n.eventShareHiddenParticipantLabel
+        : resolveRefereeName(
+            deviceId: note.deviceId,
+            fallbackName: note.refereeName,
+            refereeNames: refereeNames,
+          );
     final lastEdit = editHistory.isNotEmpty ? editHistory.last : null;
     final lastEditedTime = lastEdit != null
         ? DateFormat('HH:mm:ss').format(
@@ -41,11 +45,13 @@ class NoteAttributionColumn extends ConsumerWidget {
           )
         : null;
     final lastEditorName = lastEdit != null
-        ? resolveRefereeName(
-            deviceId: lastEdit.editedByDeviceId,
-            fallbackName: lastEdit.editedBy,
-            refereeNames: refereeNames,
-          )
+        ? (hiddenDeviceIds.contains(lastEdit.editedByDeviceId.trim())
+            ? context.l10n.eventShareHiddenParticipantLabel
+            : resolveRefereeName(
+                deviceId: lastEdit.editedByDeviceId,
+                fallbackName: lastEdit.editedBy,
+                refereeNames: refereeNames,
+              ))
         : null;
 
     return Column(

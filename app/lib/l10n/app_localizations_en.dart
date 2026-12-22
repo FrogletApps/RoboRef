@@ -2,7 +2,6 @@
 
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -335,10 +334,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String eventSelectionLoadedTournamentSummary(
-    String eventName,
-    int teamsCount,
-    int matchesCount,
-  ) {
+      String eventName, int teamsCount, int matchesCount) {
     String _temp0 = intl.Intl.pluralLogic(
       teamsCount,
       locale: localeName,
@@ -412,9 +408,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String eventSelectionNoDivisionsMatching(
-    String pluralLabelLower,
-    String query,
-  ) {
+      String pluralLabelLower, String query) {
     return 'No $pluralLabelLower matching \"$query\"';
   }
 
@@ -716,10 +710,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String teamListIssuePillWithRule(
-    int count,
-    String severity,
-    String ruleCode,
-  ) {
+      int count, String severity, String ruleCode) {
     return '${count}x $severity $ruleCode';
   }
 
@@ -730,10 +721,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String teamListIssuePillSemanticsWithRule(
-    String severity,
-    String ruleCode,
-    int count,
-  ) {
+      String severity, String ruleCode, int count) {
     return '$severity $ruleCode ($count)';
   }
 
@@ -1390,10 +1378,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String eventShareConflictDescription(
-    String sku,
-    String adminName,
-    int count,
-  ) {
+      String sku, String adminName, int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
@@ -1866,10 +1851,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String matchScheduleViolationPillSemanticsWithRule(
-    String severity,
-    String ruleCode,
-    int count,
-  ) {
+      String severity, String ruleCode, int count) {
     return '$severity $ruleCode ($count)';
   }
 
@@ -1914,10 +1896,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String incidentsEditHistoryFieldChangeSemantics(
-    String field,
-    String fromValue,
-    String toValue,
-  ) {
+      String field, String fromValue, String toValue) {
     return '$field: changed from $fromValue to $toValue';
   }
 
@@ -1948,4 +1927,138 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get headerRoboRefHomeTooltip => 'RoboRef Home';
+
+  @override
+  String get settingsDebugModeSection => 'Debug Mode';
+
+  @override
+  String get settingsDebugEmulateIosLabel => 'Emulate iOS';
+
+  @override
+  String get settingsDebugEmulateIosDescription =>
+      'Test iOS-only features without an iOS device';
+
+  @override
+  String get settingsDebugResetTermsButton => 'Reset Acceptable Use Agreement';
+
+  @override
+  String get settingsDebugResetTermsSnackbar =>
+      'Acceptable Use Agreement reset.';
+
+  @override
+  String get acceptableUseTitle => 'Acceptable Use Agreement';
+
+  @override
+  String get acceptableUseIntro =>
+      'Shared event sessions allow referees to share notes, display names, and photos across devices.';
+
+  @override
+  String get acceptableUsePolicy =>
+      'RoboRef has zero tolerance for objectionable, abusive, harassing, offensive, or inappropriate content or behavior.';
+
+  @override
+  String get acceptableUseControls =>
+      'Participants can report objectionable content to the event admin and hide other participants at any time. Event admins can remove participants who violate these guidelines.';
+
+  @override
+  String get acceptableUseAgreeButton => 'I Agree';
+
+  @override
+  String get incidentsMoreOptionsTooltip => 'More options';
+
+  @override
+  String get incidentsReportContentAction => 'Report Content';
+
+  @override
+  String get incidentsReportContentTitle => 'Report Content';
+
+  @override
+  String get incidentsReportContentConfirm =>
+      'Flag this note for review by the event admin?';
+
+  @override
+  String get incidentsReportContentConfirmButton => 'Report';
+
+  @override
+  String get incidentsReportContentSuccessSnackbar =>
+      'Content reported to the event admin.';
+
+  @override
+  String get incidentsReportContentAlreadyReportedSnackbar =>
+      'You have already reported this note.';
+
+  @override
+  String incidentsReportedByAt(String name, String time) {
+    return 'Reported by $name at $time';
+  }
+
+  @override
+  String workspaceUserReportsWarningTooltip(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count new user reports',
+      one: '1 new user report',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get eventShareUserReportsButton => 'User Reports';
+
+  @override
+  String eventShareUserReportsSemantics(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count reports',
+      one: '1 report',
+    );
+    return 'User Reports, $_temp0';
+  }
+
+  @override
+  String get userReportsTitle => 'User Reports';
+
+  @override
+  String get userReportsEmpty => 'No reported notes for this event.';
+
+  @override
+  String eventShareHideParticipantTooltip(String name) {
+    return 'Hide $name';
+  }
+
+  @override
+  String eventShareUnhideParticipantTooltip(String name) {
+    return 'Show $name';
+  }
+
+  @override
+  String eventShareHideParticipantTitle(String name) {
+    return 'Hide $name?';
+  }
+
+  @override
+  String eventShareHideParticipantConfirm(String name) {
+    return 'You will no longer see notes or photos from $name in this event. You can show them again at any time from Event Sharing.';
+  }
+
+  @override
+  String get eventShareHideButton => 'Hide';
+
+  @override
+  String get eventShareBadgeHidden => 'HIDDEN';
+
+  @override
+  String get eventShareHiddenParticipantLabel => 'Hidden Referee';
+
+  @override
+  String eventShareParticipantHiddenSnackbar(String name) {
+    return 'Hid $name for this event.';
+  }
+
+  @override
+  String eventShareParticipantUnhiddenSnackbar(String name) {
+    return 'Showing $name again.';
+  }
 }

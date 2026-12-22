@@ -407,6 +407,32 @@ class _IncidentLoggerScreenState extends State<IncidentLoggerScreen> {
                                       tooltip: context.l10n.incidentsDeleteNoteTooltip,
                                       onPressed: () => _confirmDelete(context, ref, note.id),
                                     ),
+                                    PopupMenuButton<String>(
+                                      key: ValueKey('note_more_menu_${note.id}'),
+                                      icon: const Icon(Icons.more_vert, size: 18),
+                                      tooltip: context.l10n.incidentsMoreOptionsTooltip,
+                                      onSelected: (value) {
+                                        if (value == 'report') {
+                                          _confirmReport(context, ref, note);
+                                        }
+                                      },
+                                      itemBuilder: (menuContext) => [
+                                        PopupMenuItem<String>(
+                                          key: ValueKey('note_report_content_${note.id}'),
+                                          value: 'report',
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              const ExcludeSemantics(
+                                                child: Icon(Icons.flag_outlined, size: 18),
+                                              ),
+                                              const SizedBox(width: 8),
+                                              Text(menuContext.l10n.incidentsReportContentAction),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ],
                                 ),
                               ],
@@ -447,6 +473,43 @@ class _IncidentLoggerScreenState extends State<IncidentLoggerScreen> {
               Navigator.pop(ctx);
             },
             child: Text(ctx.l10n.commonDelete, style: const TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _confirmReport(BuildContext context, WidgetRef ref, IncidentNote note) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(ctx.l10n.incidentsReportContentTitle),
+        content: Text(ctx.l10n.incidentsReportContentConfirm),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(ctx.l10n.commonCancel),
+          ),
+          FilledButton(
+            key: const ValueKey('report_content_confirm_button'),
+            onPressed: () async {
+              Navigator.pop(ctx);
+              final added = await ref
+                  .read(incidentControllerProvider.notifier)
+                  .reportNote(note.id);
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    added
+                        ? context.l10n.incidentsReportContentSuccessSnackbar
+                        : context.l10n.incidentsReportContentAlreadyReportedSnackbar,
+                  ),
+                  duration: const Duration(seconds: 3),
+                ),
+              );
+            },
+            child: Text(ctx.l10n.incidentsReportContentConfirmButton),
           ),
         ],
       ),

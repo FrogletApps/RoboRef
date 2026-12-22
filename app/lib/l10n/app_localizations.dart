@@ -63,7 +63,7 @@ import 'app_localizations_en.dart';
 /// property.
 abstract class AppLocalizations {
   AppLocalizations(String locale)
-    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+      : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -85,9 +85,9 @@ abstract class AppLocalizations {
   /// of delegates is preferred or required.
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
-        delegate,
-        ...GlobalMaterialLocalizations.delegates,
-      ];
+    delegate,
+    ...GlobalMaterialLocalizations.delegates,
+  ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[Locale('en')];
@@ -625,10 +625,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Loaded \"{eventName}\" ({teamsCount, plural, =1{1 team} other{{teamsCount} teams}}, {matchesCount, plural, =1{1 match} other{{matchesCount} matches}})'**
   String eventSelectionLoadedTournamentSummary(
-    String eventName,
-    int teamsCount,
-    int matchesCount,
-  );
+      String eventName, int teamsCount, int matchesCount);
 
   /// Snackbar notice when loading tournament data returns a warning/error
   ///
@@ -713,9 +710,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No {pluralLabelLower} matching \"{query}\"'**
   String eventSelectionNoDivisionsMatching(
-    String pluralLabelLower,
-    String query,
-  );
+      String pluralLabelLower, String query);
 
   /// AppBar title for the Match Schedule tab
   ///
@@ -1208,10 +1203,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{severity} {ruleCode} ({count})'**
   String teamListIssuePillSemanticsWithRule(
-    String severity,
-    String ruleCode,
-    int count,
-  );
+      String severity, String ruleCode, int count);
 
   /// Screen reader label for a team card issue pill without a rule code
   ///
@@ -3030,10 +3022,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{severity} {ruleCode} ({count})'**
   String matchScheduleViolationPillSemanticsWithRule(
-    String severity,
-    String ruleCode,
-    int count,
-  );
+      String severity, String ruleCode, int count);
 
   /// Screen reader label for a violation pill without a specific rule code
   ///
@@ -3094,10 +3083,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{field}: changed from {fromValue} to {toValue}'**
   String incidentsEditHistoryFieldChangeSemantics(
-    String field,
-    String fromValue,
-    String toValue,
-  );
+      String field, String fromValue, String toValue);
 
   /// Standard affirmative label
   ///
@@ -3152,6 +3138,198 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'RoboRef Home'**
   String get headerRoboRefHomeTooltip;
+
+  /// Section header for debug tools shown only in local or test deployments
+  ///
+  /// In en, this message translates to:
+  /// **'Debug Mode'**
+  String get settingsDebugModeSection;
+
+  /// Checkbox label in Debug Mode to emulate iOS-only features on non-iOS devices
+  ///
+  /// In en, this message translates to:
+  /// **'Emulate iOS'**
+  String get settingsDebugEmulateIosLabel;
+
+  /// Subtitle under the Emulate iOS checkbox in Debug Mode
+  ///
+  /// In en, this message translates to:
+  /// **'Test iOS-only features without an iOS device'**
+  String get settingsDebugEmulateIosDescription;
+
+  /// Debug button to clear accepted Acceptable Use Agreement state for re-testing
+  ///
+  /// In en, this message translates to:
+  /// **'Reset Acceptable Use Agreement'**
+  String get settingsDebugResetTermsButton;
+
+  /// Snackbar confirmation after resetting the Acceptable Use Agreement in Debug Mode
+  ///
+  /// In en, this message translates to:
+  /// **'Acceptable Use Agreement reset.'**
+  String get settingsDebugResetTermsSnackbar;
+
+  /// Dialog title for the iOS-only Acceptable Use Agreement shown before creating or joining a shared event
+  ///
+  /// In en, this message translates to:
+  /// **'Acceptable Use Agreement'**
+  String get acceptableUseTitle;
+
+  /// Introductory paragraph of the Acceptable Use Agreement dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Shared event sessions allow referees to share notes, display names, and photos across devices.'**
+  String get acceptableUseIntro;
+
+  /// Zero-tolerance policy paragraph in the Acceptable Use Agreement dialog
+  ///
+  /// In en, this message translates to:
+  /// **'RoboRef has zero tolerance for objectionable, abusive, harassing, offensive, or inappropriate content or behavior.'**
+  String get acceptableUsePolicy;
+
+  /// Moderation controls paragraph in the Acceptable Use Agreement dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Participants can report objectionable content to the event admin and hide other participants at any time. Event admins can remove participants who violate these guidelines.'**
+  String get acceptableUseControls;
+
+  /// Primary confirmation button on the Acceptable Use Agreement dialog
+  ///
+  /// In en, this message translates to:
+  /// **'I Agree'**
+  String get acceptableUseAgreeButton;
+
+  /// Tooltip for the More dropdown menu button next to Edit and Delete on a note card
+  ///
+  /// In en, this message translates to:
+  /// **'More options'**
+  String get incidentsMoreOptionsTooltip;
+
+  /// Menu item label inside the note More dropdown menu to report objectionable content
+  ///
+  /// In en, this message translates to:
+  /// **'Report Content'**
+  String get incidentsReportContentAction;
+
+  /// Confirmation dialog title when reporting an incident note
+  ///
+  /// In en, this message translates to:
+  /// **'Report Content'**
+  String get incidentsReportContentTitle;
+
+  /// Confirmation dialog body when reporting an incident note
+  ///
+  /// In en, this message translates to:
+  /// **'Flag this note for review by the event admin?'**
+  String get incidentsReportContentConfirm;
+
+  /// Confirm button label in the Report Content dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Report'**
+  String get incidentsReportContentConfirmButton;
+
+  /// Snackbar confirmation after reporting an incident note
+  ///
+  /// In en, this message translates to:
+  /// **'Content reported to the event admin.'**
+  String get incidentsReportContentSuccessSnackbar;
+
+  /// Snackbar message when a referee reports a note they already reported
+  ///
+  /// In en, this message translates to:
+  /// **'You have already reported this note.'**
+  String get incidentsReportContentAlreadyReportedSnackbar;
+
+  /// Attribution line showing who reported a note and when
+  ///
+  /// In en, this message translates to:
+  /// **'Reported by {name} at {time}'**
+  String incidentsReportedByAt(String name, String time);
+
+  /// Tooltip for the admin warning icon next to the share button when unreviewed user reports exist
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 new user report} other{{count} new user reports}}'**
+  String workspaceUserReportsWarningTooltip(int count);
+
+  /// Button label on the Event Sharing sheet for admins to view reported notes
+  ///
+  /// In en, this message translates to:
+  /// **'User Reports'**
+  String get eventShareUserReportsButton;
+
+  /// Screen reader label for the User Reports button including report count
+  ///
+  /// In en, this message translates to:
+  /// **'User Reports, {count, plural, =1{1 report} other{{count} reports}}'**
+  String eventShareUserReportsSemantics(int count);
+
+  /// AppBar title for the User Reports screen
+  ///
+  /// In en, this message translates to:
+  /// **'User Reports'**
+  String get userReportsTitle;
+
+  /// Empty state message on the User Reports screen when no reported notes remain
+  ///
+  /// In en, this message translates to:
+  /// **'No reported notes for this event.'**
+  String get userReportsEmpty;
+
+  /// Tooltip for the non-admin Hide button on a participant row in Event Sharing
+  ///
+  /// In en, this message translates to:
+  /// **'Hide {name}'**
+  String eventShareHideParticipantTooltip(String name);
+
+  /// Tooltip for the non-admin Unhide/Show button on a hidden participant row in Event Sharing
+  ///
+  /// In en, this message translates to:
+  /// **'Show {name}'**
+  String eventShareUnhideParticipantTooltip(String name);
+
+  /// Confirmation dialog title when hiding a participant locally
+  ///
+  /// In en, this message translates to:
+  /// **'Hide {name}?'**
+  String eventShareHideParticipantTitle(String name);
+
+  /// Confirmation dialog message explaining local participant hiding
+  ///
+  /// In en, this message translates to:
+  /// **'You will no longer see notes or photos from {name} in this event. You can show them again at any time from Event Sharing.'**
+  String eventShareHideParticipantConfirm(String name);
+
+  /// Confirm button label in the Hide Participant dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Hide'**
+  String get eventShareHideButton;
+
+  /// Badge shown next to a locally hidden participant in Event Sharing
+  ///
+  /// In en, this message translates to:
+  /// **'HIDDEN'**
+  String get eventShareBadgeHidden;
+
+  /// Replacement display name shown for a locally hidden participant
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden Referee'**
+  String get eventShareHiddenParticipantLabel;
+
+  /// Inline confirmation notice after hiding a participant
+  ///
+  /// In en, this message translates to:
+  /// **'Hid {name} for this event.'**
+  String eventShareParticipantHiddenSnackbar(String name);
+
+  /// Inline confirmation notice after unhiding a participant
+  ///
+  /// In en, this message translates to:
+  /// **'Showing {name} again.'**
+  String eventShareParticipantUnhiddenSnackbar(String name);
 }
 
 class _AppLocalizationsDelegate
@@ -3179,9 +3357,8 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
   }
 
   throw FlutterError(
-    'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
-    'an issue with the localizations generation tool. Please file an issue '
-    'on GitHub with a reproducible sample app and the gen-l10n configuration '
-    'that was used.',
-  );
+      'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+      'an issue with the localizations generation tool. Please file an issue '
+      'on GitHub with a reproducible sample app and the gen-l10n configuration '
+      'that was used.');
 }

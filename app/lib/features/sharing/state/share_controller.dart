@@ -7,6 +7,7 @@ import '../../../core/l10n/l10n.dart';
 import '../../../database/app_database.dart';
 import '../models/share_models.dart';
 import '../services/share_client.dart';
+import 'moderation_controller.dart';
 
 class EventShareState {
   final String sku;
@@ -487,6 +488,7 @@ class ShareController extends Notifier<EventShareState> {
         );
         await _persistSessionRefereeNames(session);
         await _setSessionTimedOut(sku, false);
+        await ref.read(seenReportsProvider.notifier).clearSeenReports(sku);
         if (!ref.mounted) return result;
 
         state = EventShareState(
@@ -641,6 +643,7 @@ class ShareController extends Notifier<EventShareState> {
           adminDeviceId: null,
         );
         await _setSessionTimedOut(sku, false);
+        await ref.read(seenReportsProvider.notifier).clearSeenReports(sku);
         if (!ref.mounted) return result;
 
         state = EventShareState(
