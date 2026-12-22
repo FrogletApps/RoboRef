@@ -525,6 +525,7 @@ void main() {
             ),
           ]),
           photoIdsJson: '[]',
+          reportsJson: '[]',
           forJudges: false,
           isDeleted: false,
           version: 2,

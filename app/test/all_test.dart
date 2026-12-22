@@ -39,6 +39,7 @@ import 'suites/team_utils_suite.dart' as team_utils_suite;
 import 'suites/text_scaling_suite.dart' as text_scaling_suite;
 import 'suites/theme_suite.dart' as theme_suite;
 import 'suites/touch_target_sizes_suite.dart' as touch_target_sizes_suite;
+import 'suites/ugc_safeguards_suite.dart' as ugc_safeguards_suite;
 import 'suites/vex_events_client_suite.dart' as vex_events_client_suite;
 import 'suites/widget_suite.dart' as widget_suite;
 
@@ -89,6 +90,7 @@ void main() {
   group('text_scaling_suite', text_scaling_suite.main);
   group('theme_suite', theme_suite.main);
   group('touch_target_sizes_suite', touch_target_sizes_suite.main);
+  group('ugc_safeguards_suite', ugc_safeguards_suite.main);
   group('vex_events_client_suite', vex_events_client_suite.main);
   group('widget_suite', widget_suite.main);
 }
