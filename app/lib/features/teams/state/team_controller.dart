@@ -101,18 +101,20 @@ final teamSortProvider =
     NotifierProvider<TeamSortController, TeamSortState>(TeamSortController.new);
 
 // Stream of registered tournament teams for the active SKU
-final activeTournamentTeamsProvider = StreamProvider.autoDispose<List<Team>>((ref) {
-  try {
-    final db = ref.watch(databaseProvider);
-    final settings = ref.watch(syncSettingsProvider);
-    return db
-        .watchTeamsForSku(settings.currentSku)
-        .map((teams) => List<Team>.from(teams)..sort(compareTeams))
-        .handleError((_) => <Team>[]);
-  } catch (_) {
-    return Stream.value(<Team>[]);
-  }
-});
+final activeTournamentTeamsProvider = StreamProvider.autoDispose<List<Team>>(
+  (ref) {
+    try {
+      final db = ref.watch(databaseProvider);
+      final currentSku = ref.watch(syncSettingsProvider.select((s) => s.currentSku));
+      return db
+          .watchTeamsForSku(currentSku)
+          .map((teams) => List<Team>.from(teams)..sort(compareTeams));
+    } catch (_) {
+      return Stream.value(<Team>[]);
+    }
+  },
+  retry: (_, __) => null,
+);
 
 class TeamListController extends Notifier<bool> {
   @override

@@ -36,45 +36,50 @@ final databaseProvider = Provider<AppDatabase>((ref) {
 // Unfiltered stream of all non-deleted notes for the currently active tournament SKU.
 // Used by referee name resolution and admin User Reports so hiding a participant locally
 // never breaks disambiguation or hides reported content from admins.
-final rawActiveTournamentNotesProvider = StreamProvider.autoDispose<List<IncidentNote>>((ref) {
-  try {
-    final db = ref.watch(databaseProvider);
-    final settings = ref.watch(syncSettingsProvider);
-    return db.watchNotesForSku(settings.currentSku).handleError((_) => <IncidentNote>[]);
-  } catch (_) {
-    return Stream.value(<IncidentNote>[]);
-  }
-});
+final rawActiveTournamentNotesProvider = StreamProvider.autoDispose<List<IncidentNote>>(
+  (ref) {
+    try {
+      final db = ref.watch(databaseProvider);
+      final currentSku = ref.watch(syncSettingsProvider.select((s) => s.currentSku));
+      return db.watchNotesForSku(currentSku);
+    } catch (_) {
+      return Stream.value(<IncidentNote>[]);
+    }
+  },
+  retry: (_, __) => null,
+);
 
 // Stream of visible notes for the currently active tournament SKU (excludes locally hidden participants).
-final activeTournamentNotesProvider = StreamProvider.autoDispose<List<IncidentNote>>((ref) {
-  try {
-    final db = ref.watch(databaseProvider);
-    final settings = ref.watch(syncSettingsProvider);
-    final hiddenDeviceIds = ref.watch(hiddenParticipantsProvider);
-    return db
-        .watchNotesForSku(settings.currentSku)
-        .map((notes) => hiddenDeviceIds.isEmpty
-            ? notes
-            : notes
-                .where((note) => !hiddenDeviceIds.contains(note.deviceId.trim()))
-                .toList())
-        .handleError((_) => <IncidentNote>[]);
-  } catch (_) {
-    return Stream.value(<IncidentNote>[]);
-  }
-});
+final activeTournamentNotesProvider = StreamProvider.autoDispose<List<IncidentNote>>(
+  (ref) {
+    try {
+      final db = ref.watch(databaseProvider);
+      final currentSku = ref.watch(syncSettingsProvider.select((s) => s.currentSku));
+      final hiddenDeviceIds = ref.watch(hiddenParticipantsProvider);
+      return db.watchNotesForSku(currentSku).map((notes) => hiddenDeviceIds.isEmpty
+          ? notes
+          : notes
+              .where((note) => !hiddenDeviceIds.contains(note.deviceId.trim()))
+              .toList());
+    } catch (_) {
+      return Stream.value(<IncidentNote>[]);
+    }
+  },
+  retry: (_, __) => null,
+);
 
 // Stream of active (non-deleted) photos for a single incident note
-final notePhotosProvider =
-    StreamProvider.autoDispose.family<List<NotePhoto>, String>((ref, noteId) {
-  try {
-    final db = ref.watch(databaseProvider);
-    return db.watchPhotosForNote(noteId).handleError((_) => <NotePhoto>[]);
-  } catch (_) {
-    return Stream.value(<NotePhoto>[]);
-  }
-});
+final notePhotosProvider = StreamProvider.autoDispose.family<List<NotePhoto>, String>(
+  (ref, noteId) {
+    try {
+      final db = ref.watch(databaseProvider);
+      return db.watchPhotosForNote(noteId);
+    } catch (_) {
+      return Stream.value(<NotePhoto>[]);
+    }
+  },
+  retry: (_, __) => null,
+);
 
 class IncidentController extends Notifier<AsyncValue<void>> {
   @override
@@ -398,12 +403,18 @@ class IncidentController extends Notifier<AsyncValue<void>> {
       return;
     }
 
-    final future = _performSync(quiet: quiet);
+    final future = () async {
+      do {
+        _pendingSync = false;
+        await _performSync(quiet: quiet);
+      } while (_pendingSync && ref.mounted);
+    }();
     _activeSyncFuture = future;
     try {
       await future;
     } finally {
       _activeSyncFuture = null;
+      _pendingSync = false;
     }
   }
 
@@ -412,25 +423,28 @@ class IncidentController extends Notifier<AsyncValue<void>> {
     final settings = ref.read(syncSettingsProvider);
     final notifier = ref.read(syncSettingsProvider.notifier);
 
-    // Only sync if the current event is shared online with an active share session
-    final event = await _db.getEventBySku(settings.currentSku);
-    if (!ref.mounted) return;
-    final shareId = event?.shareId?.trim().toUpperCase();
-    if (event == null || !event.isShared || shareId == null || shareId.isEmpty) {
-      notifier.setSyncing(false);
-      return;
-    }
-
-    notifier.setSyncing(true);
-
-    final client = SyncClient(
-      baseUrl: settings.serverUrl,
-      deviceId: settings.deviceId,
-      httpClient: ref.read(syncClientHttpClientProvider) ??
-          ref.read(syncSettingsHttpClientProvider),
-    );
-
+    var syncingStarted = false;
+    String? syncError;
     try {
+      // Only sync if the current event is shared online with an active share session
+      final event = await _db.getEventBySku(settings.currentSku);
+      if (!ref.mounted) return;
+      final shareId = event?.shareId?.trim().toUpperCase();
+      if (event == null || !event.isShared || shareId == null || shareId.isEmpty) {
+        notifier.setSyncing(false);
+        return;
+      }
+
+      notifier.setSyncing(true);
+      syncingStarted = true;
+
+      final client = SyncClient(
+        baseUrl: settings.serverUrl,
+        deviceId: settings.deviceId,
+        httpClient: ref.read(syncClientHttpClientProvider) ??
+            ref.read(syncSettingsHttpClientProvider),
+      );
+
       // 1. Upload locally added photos first so peers can download them immediately upon pulling notes
       await _uploadUnsyncedPhotosForSku(
         client: client,
@@ -548,18 +562,11 @@ class IncidentController extends Notifier<AsyncValue<void>> {
         sku: settings.currentSku,
         shareId: shareId,
       );
-
-      if (ref.mounted) {
-        notifier.setSyncing(false);
-      }
     } catch (e) {
-      if (ref.mounted) {
-        notifier.setSyncing(false, error: e.toString());
-      }
+      syncError = e.toString();
     } finally {
-      if (_pendingSync && ref.mounted) {
-        _pendingSync = false;
-        await _performSync(quiet: quiet);
+      if (syncingStarted && ref.mounted) {
+        notifier.setSyncing(false, error: syncError);
       }
     }
   }
