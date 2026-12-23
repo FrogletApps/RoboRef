@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'package:drift/drift.dart' hide isNotNull, isNull;
+import 'package:drift/native.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +10,7 @@ import 'package:roboref/core/utils/team_utils.dart';
 import 'package:roboref/database/app_database.dart';
 import 'package:roboref/features/teams/screens/team_list_screen.dart';
 import 'package:roboref/features/teams/state/team_controller.dart';
+import 'package:roboref/features/matches/state/match_controller.dart';
 import 'package:roboref/features/event_selection/state/event_controller.dart';
 import 'package:roboref/features/incidents/state/incident_controller.dart';
 import 'package:roboref/features/settings/state/sync_settings_controller.dart';
@@ -360,6 +363,7 @@ void main() {
           activeEventProvider.overrideWith((ref) => Stream.value(null)),
           activeTournamentTeamsProvider.overrideWith((ref) => Stream.value(teams)),
           activeTournamentNotesProvider.overrideWith((ref) => Stream.value([])),
+          activeTournamentMatchesProvider.overrideWith((ref) => Stream.value(const [])),
         ],
         child: const MaterialApp(
           home: TeamListScreen(),
@@ -372,12 +376,189 @@ void main() {
     expect(find.text('Northside High School'), findsOneWidget);
     expect(find.byIcon(Icons.group_outlined), findsOneWidget);
 
-    // Open team history bottom sheet and verify school is displayed there too
+    // Open team details bottom sheet and verify school and segment tabs are displayed
     await tester.tap(find.text('1A'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Team 1A History'), findsOneWidget);
+    expect(find.text('Team 1A'), findsOneWidget);
     expect(find.text('Alpha Robotics • Northside High School'), findsOneWidget);
+    expect(find.text('Notes'), findsOneWidget);
+    expect(find.text('Schedule'), findsOneWidget);
+  });
+
+  testWidgets('TeamDetailsSheet Schedule tab shows only selected team matches chronologically with highlight and opens MatchDetailsSheet', (tester) async {
+    const teams = [
+      Team(sku: 'RE-V5RC-26-4487', teamNumber: '1A', teamName: 'Alpha Robotics', rank: 1),
+      Team(sku: 'RE-V5RC-26-4487', teamNumber: '11A', teamName: 'Eleven A', rank: 2),
+    ];
+
+    final matches = [
+      Matche(
+        matchId: 'm_finals',
+        sku: 'RE-V5RC-26-4487',
+        divisionId: 1,
+        name: 'Finals 1-1',
+        field: 'Field 3',
+        scheduledTime: '2026-10-24T15:00:00Z',
+        redTeamsJson: jsonEncode(['1A', '2056A']),
+        blueTeamsJson: jsonEncode(['1114A', '148A']),
+      ),
+      Matche(
+        matchId: 'm_trap',
+        sku: 'RE-V5RC-26-4487',
+        divisionId: 1,
+        name: 'Qualification 5',
+        field: 'Field 2',
+        scheduledTime: '2026-10-24T10:30:00Z',
+        redTeamsJson: jsonEncode(['11A', '21A']),
+        blueTeamsJson: jsonEncode(['101A', '99A']),
+      ),
+      Matche(
+        matchId: 'm_q2_old',
+        sku: 'RE-V5RC-26-4487',
+        divisionId: 1,
+        name: 'Qualification 2 (Old schedule)',
+        field: 'Field 1',
+        scheduledTime: '2026-10-24T09:30:00Z',
+        redTeamsJson: jsonEncode(['1A', '224A']),
+        blueTeamsJson: jsonEncode(['96F', '217A']),
+      ),
+      Matche(
+        matchId: 'm_single',
+        sku: 'RE-V5RC-26-4487',
+        divisionId: 1,
+        name: 'Practice 1',
+        field: 'IQ Field 1',
+        scheduledTime: '08:15 AM',
+        redTeamsJson: jsonEncode(['1A', '555A']),
+        blueTeamsJson: jsonEncode([]),
+      ),
+    ];
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          activeEventProvider.overrideWith((ref) => Stream.value(null)),
+          activeTournamentTeamsProvider.overrideWith((ref) => Stream.value(teams)),
+          activeTournamentNotesProvider.overrideWith((ref) => Stream.value([])),
+          activeTournamentMatchesProvider.overrideWith((ref) => Stream.value(matches)),
+        ],
+        child: const MaterialApp(
+          home: TeamListScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('1A'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Schedule'));
+    await tester.pumpAndSettle();
+
+    // Exact match filtering: P 1, Q 2 (Old schedule), F 1-1 shown; Q 5 (only 11A) excluded
+    final p1 = find.text('P 1');
+    final q2Old = find.text('Q 2 (Old schedule)');
+    final f1 = find.text('F 1-1');
+    expect(p1, findsOneWidget);
+    expect(q2Old, findsOneWidget);
+    expect(f1, findsOneWidget);
+    expect(find.text('Q 5'), findsNothing);
+
+    // Chronological order: P 1 < Q 2 (Old schedule) < F 1-1
+    expect(tester.getTopLeft(p1).dy, lessThan(tester.getTopLeft(q2Old).dy));
+    expect(tester.getTopLeft(q2Old).dy, lessThan(tester.getTopLeft(f1).dy));
+
+    // Field and time shown (intl may emit a narrow no-break space before AM/PM)
+    expect(find.text('IQ Field 1'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is Text && w.data != null && RegExp(r'^8:15\s+AM$').hasMatch(w.data!),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Field 1'), findsOneWidget);
+
+    // Highlighted team pill shown for 1A on each match card
+    expect(find.byKey(const ValueKey('highlighted_team_pill_1A')), findsNWidgets(3));
+
+    // Tapping a match card opens MatchDetailsSheet with teams and Add Note buttons
+    await tester.tap(q2Old);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Qualification 2 (Old schedule)'), findsOneWidget);
+    expect(find.byKey(const ValueKey('add_note_1A')), findsOneWidget);
+    expect(find.byKey(const ValueKey('add_note_224A')), findsOneWidget);
+    expect(find.byKey(const ValueKey('add_note_96F')), findsOneWidget);
+    expect(find.byKey(const ValueKey('add_note_217A')), findsOneWidget);
+  });
+
+  testWidgets('TeamDetailsSheet Schedule tab shows appropriate empty states', (tester) async {
+    const teams = [
+      Team(sku: 'RE-V5RC-26-4487', teamNumber: '1A', teamName: 'Alpha Robotics'),
+    ];
+
+    // Case 1: No matches loaded for event
+    await tester.pumpWidget(
+      ProviderScope(
+        key: UniqueKey(),
+        overrides: [
+          activeEventProvider.overrideWith((ref) => Stream.value(null)),
+          activeTournamentTeamsProvider.overrideWith((ref) => Stream.value(teams)),
+          activeTournamentNotesProvider.overrideWith((ref) => Stream.value([])),
+          activeTournamentMatchesProvider.overrideWith((ref) => Stream.value(const [])),
+        ],
+        child: const MaterialApp(
+          home: TeamListScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('1A'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Schedule'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('No match schedule has been loaded yet.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('team_schedule_check_button')), findsOneWidget);
+
+    // Case 2: Matches loaded for event, none include team 1A
+    final otherMatches = [
+      Matche(
+        matchId: 'm_other',
+        sku: 'RE-V5RC-26-4487',
+        divisionId: 1,
+        name: 'Qualification 1',
+        field: 'Field 1',
+        redTeamsJson: jsonEncode(['11A', '21A']),
+        blueTeamsJson: jsonEncode(['31A', '41A']),
+      ),
+    ];
+
+    await tester.pumpWidget(
+      ProviderScope(
+        key: UniqueKey(),
+        overrides: [
+          activeEventProvider.overrideWith((ref) => Stream.value(null)),
+          activeTournamentTeamsProvider.overrideWith((ref) => Stream.value(teams)),
+          activeTournamentNotesProvider.overrideWith((ref) => Stream.value([])),
+          activeTournamentMatchesProvider.overrideWith((ref) => Stream.value(otherMatches)),
+        ],
+        child: const MaterialApp(
+          home: TeamListScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('1A'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Schedule'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('No matches scheduled for this team yet.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('team_schedule_check_button')), findsNothing);
   });
 
   testWidgets('TeamListScreen supports searching by school and team name', (tester) async {
@@ -581,15 +762,36 @@ void main() {
       _buildTestNote(id: 'n5', teamNumber: '1114A', severity: 'general'),
     ];
 
+    final matches = [
+      Matche(
+        matchId: 'm1',
+        sku: 'RE-V5RC-26-4487',
+        divisionId: 1,
+        name: 'Qualification 12',
+        field: 'Field 1',
+        scheduledTime: '2026-10-24T09:30:00Z',
+        redTeamsJson: jsonEncode(['1114A', '2056A']),
+        blueTeamsJson: jsonEncode(['217A', '148A']),
+      ),
+    ];
+
+    final testDb = AppDatabase.forTesting(
+      DatabaseConnection(NativeDatabase.memory()),
+    );
+    addTearDown(testDb.close);
+
     for (final theme in [AppTheme.lightTheme, AppTheme.darkTheme]) {
       final handle = tester.ensureSemantics();
       try {
         await tester.pumpWidget(
           ProviderScope(
+            key: UniqueKey(),
             overrides: [
+              databaseProvider.overrideWithValue(testDb),
               activeEventProvider.overrideWith((ref) => Stream.value(null)),
               activeTournamentTeamsProvider.overrideWith((ref) => Stream.value(teams)),
               activeTournamentNotesProvider.overrideWith((ref) => Stream.value(notes)),
+              activeTournamentMatchesProvider.overrideWith((ref) => Stream.value(matches)),
             ],
             child: MaterialApp(
               theme: theme,
@@ -599,6 +801,24 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+
+        // Open TeamDetailsSheet and verify both Notes and Schedule tabs
+        await tester.tap(find.byKey(const ValueKey('team_card_number_1114A')));
+        await tester.pumpAndSettle();
+
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+
+        await tester.tap(find.text('Schedule'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Q 12'), findsOneWidget);
         await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
         await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
         await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
@@ -618,10 +838,13 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
+        key: UniqueKey(),
         overrides: [
+          databaseProvider.overrideWithValue(testDb),
           activeEventProvider.overrideWith((ref) => Stream.value(null)),
           activeTournamentTeamsProvider.overrideWith((ref) => Stream.value(teams)),
           activeTournamentNotesProvider.overrideWith((ref) => Stream.value(notes)),
+          activeTournamentMatchesProvider.overrideWith((ref) => Stream.value(matches)),
         ],
         child: MaterialApp(
           theme: AppTheme.lightTheme,
@@ -635,6 +858,16 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(tester.takeException(), isNull);
+
+    // Also verify TeamDetailsSheet Notes and Schedule tabs at 200% text scale
+    await tester.tap(find.byKey(const ValueKey('team_card_number_1114A')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('Schedule'));
+    await tester.pumpAndSettle();
+    expect(find.text('Q 12'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

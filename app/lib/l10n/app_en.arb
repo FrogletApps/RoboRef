@@ -1081,14 +1081,26 @@
       }
     }
   },
-  "teamListTeamHistoryTitle": "Team {teamNumber} History",
-  "@teamListTeamHistoryTitle": {
-    "description": "Title of the team incident history bottom sheet",
+  "teamListTeamDetailsTitle": "Team {teamNumber}",
+  "@teamListTeamDetailsTitle": {
+    "description": "Title of the team details bottom sheet showing notes and schedule",
     "placeholders": {
       "teamNumber": {
         "type": "String"
       }
     }
+  },
+  "teamListDetailsTabNotes": "Notes",
+  "@teamListDetailsTabNotes": {
+    "description": "Segment label for viewing a team's incident notes in the team details sheet"
+  },
+  "teamListDetailsTabSchedule": "Schedule",
+  "@teamListDetailsTabSchedule": {
+    "description": "Segment label for viewing a team's match schedule in the team details sheet"
+  },
+  "teamListNoMatchesForTeam": "No matches scheduled for this team yet.",
+  "@teamListNoMatchesForTeam": {
+    "description": "Empty state message when the event schedule is loaded but a team has no scheduled matches"
   },
   "teamListNoNotesForTeam": "No notes logged for this team yet.",
   "@teamListNoNotesForTeam": {
