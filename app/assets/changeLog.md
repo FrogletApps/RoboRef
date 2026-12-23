@@ -1,5 +1,9 @@
 # Change Log
 
+## Unreleased
+
+- **Event Sharing Safety**: Added options to report notes to the event admin, review reported notes, and hide other participants in shared events.
+
 ## 2026.12.20+470
 
 - **Shared Event Links**: Scanning a shared event QR code or opening a RoboRef link now opens directly in the installed Android or iOS app, or falls back to the web app if not installed.
