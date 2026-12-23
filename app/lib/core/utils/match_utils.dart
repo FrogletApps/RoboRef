@@ -1,8 +1,10 @@
+import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import '../../database/app_database.dart';
 import '../l10n/l10n.dart';
 import 'sku_utils.dart';
+import 'team_utils.dart';
 
 // Pre-compiled regular expression constants to optimize performance.
 // Reusing compiled RegExp instances avoids repeated runtime compilation and memory allocations
@@ -752,5 +754,41 @@ String localizeMatchName(BuildContext context, String rawMatchName) {
     }
   }
   return isOld ? l10n.matchScheduleOldSchedule(localized) : localized;
+}
+
+/// Safely decodes a match alliance JSON array into trimmed, naturally sorted team numbers.
+List<String> parseMatchTeams(String teamsJson) {
+  try {
+    final decoded = jsonDecode(teamsJson);
+    if (decoded is List) {
+      return decoded
+          .map((e) => e.toString().trim())
+          .where((s) => s.isNotEmpty)
+          .toList()
+        ..sort(compareTeamNumbers);
+    }
+  } catch (_) {}
+  return const [];
+}
+
+/// Returns true if [teamNumber] appears as an exact (case-insensitive, trimmed)
+/// entry on either alliance of [match].
+bool matchIncludesTeam(Matche match, String teamNumber) {
+  final target = teamNumber.trim().toUpperCase();
+  if (target.isEmpty) return false;
+
+  final redTeams = parseMatchTeams(match.redTeamsJson);
+  if (redTeams.any((t) => t.toUpperCase() == target)) {
+    return true;
+  }
+
+  final blueTeams = parseMatchTeams(match.blueTeamsJson);
+  return blueTeams.any((t) => t.toUpperCase() == target);
+}
+
+/// Returns all matches containing [teamNumber], sorted chronologically via [compareMatches].
+List<Matche> filterMatchesForTeam(Iterable<Matche> matches, String teamNumber) {
+  return matches.where((m) => matchIncludesTeam(m, teamNumber)).toList()
+    ..sort(compareMatches);
 }
 

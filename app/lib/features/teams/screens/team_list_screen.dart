@@ -1,16 +1,10 @@
-import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../database/app_database.dart';
-import '../../incidents/models/note_edit_entry.dart';
 import '../../incidents/state/incident_controller.dart';
-import '../../incidents/screens/incident_logger_screen.dart';
-import '../../incidents/widgets/for_judges_badge.dart';
-import '../../incidents/widgets/note_edit_history_sheet.dart';
-import '../../incidents/widgets/note_photo_strip.dart';
-import '../../incidents/widgets/severity_badge.dart';
 import '../state/team_controller.dart';
+import '../widgets/team_details_sheet.dart';
 import '../../event_data/screens/event_import_sheet.dart';
 import '../../event_selection/state/event_controller.dart';
 import '../../rules/data/default_rules.dart';
@@ -18,10 +12,8 @@ import '../../rules/models/rule_model.dart';
 import '../../settings/state/sync_settings_controller.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/utils/team_utils.dart';
-import '../../../core/utils/match_utils.dart';
 import '../../../core/utils/sku_utils.dart';
 import '../../../core/widgets/roboref_app_bar.dart';
-import '../../../core/widgets/sheet_drag_handle.dart';
 
 class TeamListScreen extends StatefulWidget {
   final bool showAppBar;
@@ -315,10 +307,10 @@ class _TeamListScreenState extends State<TeamListScreen> {
                                   child: InkWell(
                                     borderRadius: BorderRadius.circular(12),
                                     onTap: () {
-                                      _showTeamHistory(
+                                      showTeamDetailsSheet(
                                         context,
-                                        team,
-                                        list,
+                                        teamNumber: team,
+                                        initialNotes: list,
                                         teamName: teamName,
                                         school: school,
                                       );
@@ -681,191 +673,6 @@ class _TeamListScreenState extends State<TeamListScreen> {
           ),
         ),
       ),
-    );
-  }
-
-  void _showTeamHistory(
-    BuildContext context,
-    String teamNumber,
-    List<IncidentNote> notes, {
-    String? teamName,
-    String? school,
-  }) {
-    final subtitleParts = <String>[
-      if (teamName != null && teamName.isNotEmpty) teamName,
-      if (school != null && school.isNotEmpty) school,
-    ];
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) {
-        return Container(
-          padding: const EdgeInsets.all(16),
-          constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.75),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SheetDragHandle(color: Colors.grey.shade300),
-              const SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          ctx.l10n.teamListTeamHistoryTitle(teamNumber),
-                          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                        ),
-                        if (subtitleParts.isNotEmpty) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            subtitleParts.join(' • '),
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: Theme.of(ctx).colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  TextButton.icon(
-                    onPressed: () {
-                      Navigator.pop(ctx);
-                      showModalBottomSheet(
-                        context: context,
-                        isScrollControlled: true,
-                        useSafeArea: true,
-                        shape: const RoundedRectangleBorder(
-                          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-                        ),
-                        builder: (c) => AddIncidentSheet(initialTeam: teamNumber),
-                      );
-                    },
-                    icon: const Icon(Symbols.note_stack_add, size: 18),
-                    label: Text(ctx.l10n.commonAddNote),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              if (notes.isEmpty)
-                Expanded(
-                  child: Center(
-                    child: Text(ctx.l10n.teamListNoNotesForTeam),
-                  ),
-                )
-              else
-                Expanded(
-                  child: ListView.separated(
-                    itemCount: notes.length,
-                    separatorBuilder: (c, i) => const Divider(),
-                    itemBuilder: (c, i) {
-                      final note = notes[i];
-                      List<dynamic> ruleCodes = [];
-                      try {
-                        ruleCodes = jsonDecode(note.ruleCodesJson);
-                      } catch (_) {}
-                      final editHistory = parseNoteEditHistory(note.editHistoryJson);
-
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4.0),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            SizedBox(
-                              width: double.infinity,
-                              child: Wrap(
-                                alignment: WrapAlignment.spaceBetween,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                spacing: 8,
-                                runSpacing: 4,
-                                children: [
-                                  Text(
-                                    note.matchId != null && note.matchId!.isNotEmpty
-                                        ? formatMatchShortName(note.matchId!)
-                                        : c.l10n.teamListGeneralNote,
-                                    style: const TextStyle(fontWeight: FontWeight.bold),
-                                  ),
-                                  Wrap(
-                                    spacing: 6,
-                                    runSpacing: 4,
-                                    crossAxisAlignment: WrapCrossAlignment.center,
-                                    children: [
-                                      if (note.forJudges) const ForJudgesBadge(),
-                                      SeverityBadge(severity: note.severity),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                            if (ruleCodes.isNotEmpty) ...[
-                              const SizedBox(height: 4),
-                              Text(
-                                c.l10n.teamListRulesList(ruleCodes.join(', ')),
-                                style: TextStyle(color: Theme.of(context).colorScheme.primary, fontSize: 12, fontWeight: FontWeight.w600),
-                              ),
-                            ],
-                            if (note.notes.isNotEmpty) ...[
-                              const SizedBox(height: 4),
-                              Text(note.notes),
-                            ],
-                            NotePhotoStrip(note: note, thumbnailSize: 56),
-                            const SizedBox(height: 4),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Expanded(
-                                  child: NoteAttributionColumn(
-                                    note: note,
-                                    editHistory: editHistory,
-                                  ),
-                                ),
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    if (editHistory.isNotEmpty)
-                                      IconButton(
-                                        icon: const Icon(Icons.history, size: 18),
-                                        tooltip: c.l10n.incidentsEditHistoryTooltip,
-                                        onPressed: () => NoteEditHistorySheet.show(c, note: note),
-                                      ),
-                                    IconButton(
-                                      icon: const Icon(Icons.edit_outlined, size: 18),
-                                      tooltip: c.l10n.incidentsEditNoteTooltip,
-                                      onPressed: () {
-                                        Navigator.pop(ctx);
-                                        showModalBottomSheet(
-                                          context: context,
-                                          isScrollControlled: true,
-                                          useSafeArea: true,
-                                          shape: const RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-                                          ),
-                                          builder: (sheetCtx) => AddIncidentSheet(existingNote: note),
-                                        );
-                                      },
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-                ),
-            ],
-          ),
-        );
-      },
     );
   }
 }

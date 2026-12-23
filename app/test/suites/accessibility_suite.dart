@@ -350,11 +350,18 @@ void main() {
 
         await expectMeetsAllAccessibilityGuidelines(tester);
 
-        // Open Team History Modal Sheet
+        // Open Team Details Modal Sheet
         await tester.tap(find.text('1114A'));
         await tester.pumpAndSettle();
 
-        expect(find.text('Team 1114A History'), findsOneWidget);
+        expect(find.text('Team 1114A'), findsOneWidget);
+        await expectMeetsAllAccessibilityGuidelines(tester);
+
+        // Switch to Schedule tab and audit guidelines
+        await tester.tap(find.text('Schedule'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Q 12'), findsOneWidget);
         await expectMeetsAllAccessibilityGuidelines(tester);
       });
 

@@ -956,6 +956,10 @@ void main() {
         await tester.tap(find.text('1114A'));
         await tester.pumpAndSettle();
         await expectPassesScreenReaderTreeAudit(tester, screenName: 'TeamHistorySheet');
+        await tester.tap(find.text('Schedule'));
+        await tester.pumpAndSettle();
+        expect(find.bySemanticsLabel(RegExp('Match Q 12')), findsOneWidget);
+        await expectPassesScreenReaderTreeAudit(tester, screenName: 'TeamDetailsSheet (Schedule)');
 
         // 6. IncidentLoggerScreen + AddIncidentSheet + RuleSelectionSheet
         await tester.pumpWidget(const SizedBox());

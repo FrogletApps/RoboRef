@@ -474,6 +474,10 @@ void main() {
         await tester.pumpAndSettle();
         await expectMeetsTextContrastGuideline(tester);
 
+        await tester.tap(find.text('Schedule'));
+        await tester.pumpAndSettle();
+        await expectMeetsTextContrastGuideline(tester);
+
         await tester.pumpWidget(
           buildTestableScreen(theme: themeData, child: const IncidentLoggerScreen()),
         );
