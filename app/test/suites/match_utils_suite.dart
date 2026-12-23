@@ -566,4 +566,84 @@ void main() {
       ]);
     });
   });
+
+  group('Team schedule match utilities', () {
+    Matche buildMatch({
+      required String matchId,
+      required String name,
+      List<String>? red,
+      List<String>? blue,
+      String? redJson,
+      String? blueJson,
+      int divisionId = 1,
+    }) {
+      return Matche(
+        matchId: matchId,
+        sku: 'RE-V5RC-26-4487',
+        divisionId: divisionId,
+        name: name,
+        redTeamsJson: redJson ?? (red != null ? '[${red.map((t) => '"$t"').join(',')}]' : '[]'),
+        blueTeamsJson: blueJson ?? (blue != null ? '[${blue.map((t) => '"$t"').join(',')}]' : '[]'),
+      );
+    }
+
+    test('parseMatchTeams decodes, trims, filters empty entries, sorts naturally, and handles malformed JSON', () {
+      expect(parseMatchTeams('["1016X", " 96F ", "", "1A"]'), ['1A', '96F', '1016X']);
+      expect(parseMatchTeams('not json'), isEmpty);
+      expect(parseMatchTeams('{"team": "1A"}'), isEmpty);
+      expect(parseMatchTeams('[]'), isEmpty);
+    });
+
+    test('matchIncludesTeam matches exact trimmed case-insensitive team numbers without substring false positives', () {
+      final match = buildMatch(
+        matchId: 'm1',
+        name: 'Qualification 1',
+        red: ['11A', ' 21A '],
+        blue: ['101A', '1A'],
+      );
+      expect(matchIncludesTeam(match, '1A'), isTrue);
+      expect(matchIncludesTeam(match, ' 1a '), isTrue);
+      expect(matchIncludesTeam(match, '21a'), isTrue);
+      expect(matchIncludesTeam(match, '999Z'), isFalse);
+      expect(matchIncludesTeam(match, ''), isFalse);
+
+      final substringTrap = buildMatch(
+        matchId: 'm2',
+        name: 'Qualification 2',
+        red: ['11A', '21A'],
+        blue: ['1AB', '101A'],
+      );
+      expect(matchIncludesTeam(substringTrap, '1A'), isFalse);
+
+      final singleAlliance = buildMatch(
+        matchId: 'm3',
+        name: 'Teamwork 1',
+        red: ['555A', '777B'],
+        blue: [],
+      );
+      expect(matchIncludesTeam(singleAlliance, '555A'), isTrue);
+      expect(matchIncludesTeam(singleAlliance, '999C'), isFalse);
+
+      final malformed = buildMatch(
+        matchId: 'm4',
+        name: 'Qualification 4',
+        redJson: 'corrupt',
+        blueJson: 'corrupt',
+      );
+      expect(matchIncludesTeam(malformed, '1A'), isFalse);
+    });
+
+    test('filterMatchesForTeam returns only matching matches sorted chronologically', () {
+      final matches = [
+        buildMatch(matchId: 'f1', name: 'Finals 1-1', red: ['1A', '2A'], blue: ['3A', '4A']),
+        buildMatch(matchId: 'other', name: 'Qualification 1', red: ['11A', '21A'], blue: ['3A', '4A']),
+        buildMatch(matchId: 'q10', name: 'Qualification 10', red: ['5A', '6A'], blue: ['1a', '8A']),
+        buildMatch(matchId: 'q2', name: 'Qualification 2', red: ['1A', '9A'], blue: ['10A', '11A']),
+        buildMatch(matchId: 'p1', name: 'Practice 1', red: ['12A', '13A'], blue: ['14A', '1A']),
+      ];
+
+      final result = filterMatchesForTeam(matches, '1A');
+      expect(result.map((m) => m.matchId).toList(), ['p1', 'q2', 'q10', 'f1']);
+    });
+  });
 }

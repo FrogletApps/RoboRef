@@ -245,7 +245,7 @@ void main() {
     await tester.tap(find.text('1114A'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Team 1114A History'), findsOneWidget);
+    expect(find.text('Team 1114A'), findsOneWidget);
     expect(find.text('Original team history note'), findsOneWidget);
     expect(find.byTooltip('Edit Note'), findsOneWidget);
 
@@ -678,7 +678,7 @@ void main() {
     await tester.tap(find.text('1114A'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Team 1114A History'), findsOneWidget);
+    expect(find.text('Team 1114A'), findsOneWidget);
     expect(find.text('Created by Creator Alice at 09:15:00'), findsOneWidget);
     expect(find.text('Last edited by Editor Bob at 09:25:00'), findsOneWidget);
     expect(find.byTooltip('View Edit History'), findsOneWidget);
@@ -994,7 +994,7 @@ void main() {
     await tester.tap(find.text('1114A'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Team 1114A History'), findsOneWidget);
+    expect(find.text('Team 1114A'), findsOneWidget);
     expect(find.text('FOR JUDGES'), findsOneWidget);
   });
 
