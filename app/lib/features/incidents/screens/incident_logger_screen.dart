@@ -93,7 +93,7 @@ class _IncidentLoggerScreenState extends State<IncidentLoggerScreen> {
                       onPressed: settings.isSyncing
                           ? null
                           : () {
-                              ref.read(incidentControllerProvider.notifier).triggerSync();
+                              ref.read(incidentControllerProvider.notifier).triggerSync(fullResync: true);
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(content: Text(context.l10n.incidentsSyncingNetwork), duration: const Duration(seconds: 1)),
                               );
@@ -210,7 +210,7 @@ class _IncidentLoggerScreenState extends State<IncidentLoggerScreen> {
           Expanded(
             child: RefreshIndicator(
               onRefresh: () async {
-                await ref.read(incidentControllerProvider.notifier).triggerSync();
+                await ref.read(incidentControllerProvider.notifier).triggerSync(fullResync: true);
               },
               child: notesAsync.when(
                 skipLoadingOnReload: true,

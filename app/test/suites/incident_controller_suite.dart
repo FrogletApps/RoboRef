@@ -1012,6 +1012,378 @@ void main() {
       expect(state.error.toString(), contains('reports_json'));
     });
   });
+
+  group('Full resync, reconciliation, and error surfacing', () {
+    test('fullResync pulls with since=0 and backfills reports, forJudges, and photos for high-version local notes', () async {
+      const sku = 'RE-V5RC-24-1234';
+      await db.updateEventShareState(sku, isShared: true, shareId: 'BF001', shareRole: 'member');
+
+      await db.into(db.incidentNotes).insert(
+        IncidentNotesCompanion.insert(
+          id: 'note-backfill',
+          sku: sku,
+          teamNumber: '1114A',
+          ruleCodesJson: jsonEncode(['<G1>']),
+          severity: 'minor',
+          notes: 'Existing note missing new fields',
+          refereeName: 'Ref Alice',
+          deviceId: 'device-alice',
+          createdAt: 1000,
+          updatedAt: 2000,
+          forJudges: const Value(false),
+          photoIdsJson: Value(jsonEncode([])),
+          reportsJson: Value(jsonEncode([])),
+          version: const Value(15),
+          isSynced: const Value(true),
+        ),
+      );
+
+      final pullSinceValues = <String?>[];
+      final downloadedPhotoIds = <String>[];
+      final fakeBytes = Uint8List.fromList([1, 2, 3, 4]);
+
+      final mockClient = MockClient((request) async {
+        if (request.url.path == '/api/sync/pull') {
+          pullSinceValues.add(request.url.queryParameters['since']);
+          return http.Response(
+            jsonEncode({
+              'sku': sku,
+              'latestVersion': 15,
+              'changes': [
+                {
+                  'id': 'note-backfill',
+                  'sku': sku,
+                  'teamNumber': '1114A',
+                  'ruleCodes': ['<G1>'],
+                  'severity': 'minor',
+                  'notes': 'Existing note missing new fields',
+                  'refereeName': 'Ref Alice',
+                  'deviceId': 'device-alice',
+                  'createdAt': 1000,
+                  'updatedAt': 2000,
+                  'forJudges': true,
+                  'photoIds': ['photo-bf-1'],
+                  'reports': [
+                    {
+                      'reportedBy': 'Ref Bob',
+                      'reportedByDeviceId': 'device-bob',
+                      'reportedAt': 2001,
+                    }
+                  ],
+                  'isDeleted': false,
+                  'version': 15,
+                }
+              ],
+            }),
+            200,
+          );
+        }
+        if (request.url.path == '/api/photos/photo-bf-1' && request.method == 'GET') {
+          downloadedPhotoIds.add('photo-bf-1');
+          return http.Response.bytes(
+            fakeBytes,
+            200,
+            headers: {'content-type': 'image/jpeg'},
+          );
+        }
+        return http.Response('{}', 200);
+      });
+
+      final container = createContainer(syncHttpClient: mockClient);
+      addTearDown(container.dispose);
+      final controller = container.read(incidentControllerProvider.notifier);
+
+      await controller.triggerSync(fullResync: true);
+
+      expect(pullSinceValues.first, '0');
+      final note = (await db.getNotesByIds(['note-backfill'])).single;
+      expect(note.forJudges, isTrue);
+      expect(jsonDecode(note.photoIdsJson), ['photo-bf-1']);
+      expect((jsonDecode(note.reportsJson) as List).length, 1);
+      expect(downloadedPhotoIds, ['photo-bf-1']);
+      final photos = await db.getPhotosForNote('note-backfill');
+      expect(photos.length, 1);
+      expect(photos.first.bytes, fakeBytes);
+    });
+
+    test('fullResync re-pushes local synced note and cached photo missing from server without deleting local notes', () async {
+      const sku = 'RE-V5RC-24-1234';
+      await db.updateEventShareState(sku, isShared: true, shareId: 'REUP1', shareRole: 'admin');
+
+      final photoBytes = Uint8List.fromList([9, 8, 7, 6]);
+      await db.into(db.incidentNotes).insert(
+        IncidentNotesCompanion.insert(
+          id: 'stranded-note',
+          sku: sku,
+          teamNumber: '2056A',
+          ruleCodesJson: jsonEncode(['<SG1>']),
+          severity: 'general',
+          notes: 'Only exists locally',
+          refereeName: 'Ref Alice',
+          deviceId: 'device-test-123',
+          createdAt: 1000,
+          updatedAt: 2000,
+          photoIdsJson: Value(jsonEncode(['cached-photo-1'])),
+          version: const Value(10),
+          isSynced: const Value(true),
+        ),
+      );
+      await db.insertLocalPhotos([
+        NotePhotosCompanion.insert(
+          id: 'cached-photo-1',
+          noteId: 'stranded-note',
+          sku: sku,
+          bytes: Value(photoBytes),
+          sizeBytes: Value(photoBytes.length),
+          createdAt: 1000,
+          isSynced: const Value(true),
+          isDeleted: const Value(false),
+        ),
+      ]);
+
+      final serverNotesById = <String, Map<String, dynamic>>{};
+      final uploadedPhotoIds = <String>[];
+      final pushedNoteIds = <String>[];
+      var serverVersion = 0;
+
+      final mockClient = MockClient((request) async {
+        if (request.url.path == '/api/photos/upload' && request.method == 'POST') {
+          uploadedPhotoIds.add(request.url.queryParameters['id'] ?? '');
+          return http.Response(jsonEncode({'success': true}), 200);
+        }
+        if (request.url.path == '/api/sync/push' && request.method == 'POST') {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          final changes = (body['changes'] as List).cast<Map<String, dynamic>>();
+          for (final c in changes) {
+            serverVersion++;
+            final id = c['id'] as String;
+            pushedNoteIds.add(id);
+            serverNotesById[id] = {...c, 'version': serverVersion};
+          }
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'latestVersion': serverVersion,
+              'appliedCount': changes.length,
+              'appliedIds': changes.map((c) => c['id']).toList(),
+            }),
+            200,
+          );
+        }
+        if (request.url.path == '/api/sync/pull' && request.method == 'GET') {
+          final since = int.tryParse(request.url.queryParameters['since'] ?? '0') ?? 0;
+          final matching = serverNotesById.values
+              .where((n) => (n['version'] as int) > since)
+              .toList();
+          return http.Response(
+            jsonEncode({
+              'sku': sku,
+              'latestVersion': serverVersion,
+              'changes': matching,
+            }),
+            200,
+          );
+        }
+        return http.Response('{}', 200);
+      });
+
+      final container = createContainer(syncHttpClient: mockClient);
+      addTearDown(container.dispose);
+
+      await container.read(incidentControllerProvider.notifier).triggerSync(fullResync: true);
+
+      expect(uploadedPhotoIds, ['cached-photo-1']);
+      expect(pushedNoteIds, ['stranded-note']);
+      final note = (await db.getNotesByIds(['stranded-note'])).single;
+      expect(note.notes, 'Only exists locally');
+      expect(note.isSynced, isTrue);
+      expect(serverNotesById.containsKey('stranded-note'), isTrue);
+    });
+
+    test('stale remote soft-delete does not delete newer local note or wipe its cached photos', () async {
+      const sku = 'RE-V5RC-24-1234';
+      await db.updateEventShareState(sku, isShared: true, shareId: 'SAFE1', shareRole: 'admin');
+
+      final photoBytes = Uint8List.fromList([5, 4, 3, 2]);
+      await db.into(db.incidentNotes).insert(
+        IncidentNotesCompanion.insert(
+          id: 'newer-local-note',
+          sku: sku,
+          teamNumber: '9999A',
+          ruleCodesJson: jsonEncode(['<G1>']),
+          severity: 'major',
+          notes: 'Newer local note with photo',
+          refereeName: 'Ref Alice',
+          deviceId: 'device-test-123',
+          createdAt: 1000,
+          updatedAt: 5000,
+          photoIdsJson: Value(jsonEncode(['keep-photo-1'])),
+          isDeleted: const Value(false),
+          version: const Value(2),
+          isSynced: const Value(true),
+        ),
+      );
+      await db.insertLocalPhotos([
+        NotePhotosCompanion.insert(
+          id: 'keep-photo-1',
+          noteId: 'newer-local-note',
+          sku: sku,
+          bytes: Value(photoBytes),
+          sizeBytes: Value(photoBytes.length),
+          createdAt: 1000,
+          isSynced: const Value(true),
+          isDeleted: const Value(false),
+        ),
+      ]);
+
+      final mockClient = MockClient((request) async {
+        if (request.url.path == '/api/sync/pull') {
+          return http.Response(
+            jsonEncode({
+              'sku': sku,
+              'latestVersion': 3,
+              'changes': [
+                {
+                  'id': 'newer-local-note',
+                  'sku': sku,
+                  'teamNumber': '9999A',
+                  'ruleCodes': ['<G1>'],
+                  'severity': 'major',
+                  'notes': 'Older deleted copy',
+                  'refereeName': 'Ref Alice',
+                  'deviceId': 'device-test-123',
+                  'createdAt': 1000,
+                  'updatedAt': 3000,
+                  'photoIds': ['keep-photo-1'],
+                  'isDeleted': true,
+                  'version': 3,
+                }
+              ],
+            }),
+            200,
+          );
+        }
+        return http.Response('{}', 200);
+      });
+
+      final container = createContainer(syncHttpClient: mockClient);
+      addTearDown(container.dispose);
+
+      await container.read(incidentControllerProvider.notifier).triggerSync();
+
+      final note = (await db.getNotesByIds(['newer-local-note'])).single;
+      expect(note.isDeleted, isFalse);
+      expect(note.notes, 'Newer local note with photo');
+      expect(note.isSynced, isFalse);
+
+      final photos = await db.getPhotosForNote('newer-local-note');
+      expect(photos.length, 1);
+      expect(photos.first.id, 'keep-photo-1');
+      expect(photos.first.isDeleted, isFalse);
+      expect(photos.first.bytes, photoBytes);
+    });
+
+    test('surfaces push and pull HTTP 500 errors in syncSettingsProvider.lastError and leaves failed pushes unsynced', () async {
+      const sku = 'RE-V5RC-24-1234';
+      await db.updateEventShareState(sku, isShared: true, shareId: 'ERR01', shareRole: 'admin');
+
+      await db.into(db.incidentNotes).insert(
+        IncidentNotesCompanion.insert(
+          id: 'unsynced-err-note',
+          sku: sku,
+          teamNumber: '1234A',
+          ruleCodesJson: jsonEncode([]),
+          severity: 'general',
+          notes: 'Should stay unsynced on 500',
+          refereeName: 'Ref Alice',
+          deviceId: 'device-test-123',
+          createdAt: 1000,
+          updatedAt: 1000,
+          isSynced: const Value(false),
+        ),
+      );
+
+      var pushStatus = 500;
+      var pullStatus = 200;
+      final mockClient = MockClient((request) async {
+        if (request.url.path == '/api/sync/push') {
+          if (pushStatus != 200) {
+            return http.Response('Internal Server Error', pushStatus);
+          }
+          return http.Response(
+            jsonEncode({'success': true, 'latestVersion': 1, 'appliedCount': 1}),
+            200,
+          );
+        }
+        if (request.url.path == '/api/sync/pull') {
+          if (pullStatus != 200) {
+            return http.Response('Pull Error', pullStatus);
+          }
+          return http.Response(jsonEncode({'sku': sku, 'latestVersion': 0, 'changes': []}), 200);
+        }
+        return http.Response('{}', 200);
+      });
+
+      final container = createContainer(syncHttpClient: mockClient);
+      addTearDown(container.dispose);
+
+      // Push failure
+      await container.read(incidentControllerProvider.notifier).triggerSync();
+      expect(container.read(syncSettingsProvider).lastError, contains('500'));
+      final afterPushFail = (await db.getNotesByIds(['unsynced-err-note'])).single;
+      expect(afterPushFail.isSynced, isFalse);
+
+      // Pull failure (even after push succeeds)
+      pushStatus = 200;
+      pullStatus = 500;
+      await container.read(incidentControllerProvider.notifier).triggerSync();
+      expect(container.read(syncSettingsProvider).lastError, contains('500'));
+    });
+
+    test('partial appliedCount without appliedIds does not blindly mark all pushed notes synced', () async {
+      const sku = 'RE-V5RC-24-1234';
+      await db.updateEventShareState(sku, isShared: true, shareId: 'PART1', shareRole: 'admin');
+
+      for (final id in ['part-note-1', 'part-note-2']) {
+        await db.into(db.incidentNotes).insert(
+          IncidentNotesCompanion.insert(
+            id: id,
+            sku: sku,
+            teamNumber: '1234A',
+            ruleCodesJson: jsonEncode([]),
+            severity: 'general',
+            notes: 'Note $id',
+            refereeName: 'Ref Alice',
+            deviceId: 'device-test-123',
+            createdAt: 1000,
+            updatedAt: 1000,
+            isSynced: const Value(false),
+          ),
+        );
+      }
+
+      final mockClient = MockClient((request) async {
+        if (request.url.path == '/api/sync/push') {
+          return http.Response(
+            jsonEncode({'success': true, 'latestVersion': 1, 'appliedCount': 1}),
+            200,
+          );
+        }
+        if (request.url.path == '/api/sync/pull') {
+          return http.Response(jsonEncode({'sku': sku, 'latestVersion': 1, 'changes': []}), 200);
+        }
+        return http.Response('{}', 200);
+      });
+
+      final container = createContainer(syncHttpClient: mockClient);
+      addTearDown(container.dispose);
+
+      await container.read(incidentControllerProvider.notifier).triggerSync();
+
+      final unsynced = await db.getUnsyncedNotes();
+      expect(unsynced.map((n) => n.id).toSet(), {'part-note-1', 'part-note-2'});
+    });
+  });
 }
 
 class _ThrowingNotesAppDatabase extends AppDatabase {

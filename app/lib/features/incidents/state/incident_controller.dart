@@ -394,19 +394,27 @@ class IncidentController extends Notifier<AsyncValue<void>> {
 
   Future<void>? _activeSyncFuture;
   bool _pendingSync = false;
+  bool _pendingFullResync = false;
 
   // Sync with remote server (push local changes, pull remote changes, then sync photos)
-  Future<void> triggerSync({bool quiet = false}) async {
+  Future<void> triggerSync({bool quiet = false, bool fullResync = false}) async {
     if (_activeSyncFuture != null) {
       _pendingSync = true;
+      if (fullResync) {
+        _pendingFullResync = true;
+      }
       await _activeSyncFuture;
       return;
     }
 
+    var nextFullResync = fullResync;
     final future = () async {
       do {
         _pendingSync = false;
-        await _performSync(quiet: quiet);
+        final runFull = nextFullResync || _pendingFullResync;
+        _pendingFullResync = false;
+        nextFullResync = false;
+        await _performSync(quiet: quiet, fullResync: runFull);
       } while (_pendingSync && ref.mounted);
     }();
     _activeSyncFuture = future;
@@ -415,10 +423,119 @@ class IncidentController extends Notifier<AsyncValue<void>> {
     } finally {
       _activeSyncFuture = null;
       _pendingSync = false;
+      _pendingFullResync = false;
     }
   }
 
-  Future<void> _performSync({bool quiet = false}) async {
+  bool _parseDynamicBool(dynamic raw) {
+    if (raw is bool) return raw;
+    if (raw is num) return raw != 0;
+    return raw?.toString().toLowerCase() == 'true';
+  }
+
+  Future<Map<String, Map<String, dynamic>>> _applyPulledChanges(
+    List<Map<String, dynamic>> remoteNotes,
+  ) async {
+    final remoteById = <String, Map<String, dynamic>>{};
+    if (remoteNotes.isEmpty) return remoteById;
+
+    final companions = <IncidentNotesCompanion>[];
+    final affectedNoteIds = <String>{};
+
+    for (final r in remoteNotes) {
+      final hasEditHistory = r.containsKey('editHistory') && r['editHistory'] != null;
+      final parsedEditHistory = hasEditHistory
+          ? encodeNoteEditHistory(parseNoteEditHistoryDynamic(r['editHistory']))
+          : null;
+      final hasPhotoIds = r.containsKey('photoIds') && r['photoIds'] != null;
+      final parsedPhotoIds = hasPhotoIds ? parsePhotoIdsDynamic(r['photoIds']) : null;
+      final hasReports = r.containsKey('reports') && r['reports'] != null;
+      final parsedReports = hasReports
+          ? encodeNoteReports(parseNoteReportsDynamic(r['reports']))
+          : null;
+      final hasForJudges = r.containsKey('forJudges') && r['forJudges'] != null;
+      final parsedForJudges = _parseDynamicBool(r['forJudges']);
+      final noteId = r['id'] as String;
+      final noteSku = r['sku'] as String;
+      final createdAt = r['createdAt'] as int;
+      final isDeleted = _parseDynamicBool(r['isDeleted']);
+
+      remoteById[noteId] = r;
+      affectedNoteIds.add(noteId);
+
+      companions.add(
+        IncidentNotesCompanion(
+          id: Value(noteId),
+          sku: Value(noteSku),
+          teamNumber: Value(r['teamNumber'] as String),
+          matchId: Value(r['matchId'] as String?),
+          ruleCodesJson: Value(jsonEncode(r['ruleCodes'] ?? [])),
+          severity: Value(r['severity'] as String),
+          notes: Value(r['notes'] as String),
+          refereeName: Value(r['refereeName'] as String),
+          deviceId: Value(r['deviceId'] as String),
+          createdAt: Value(createdAt),
+          updatedAt: Value(r['updatedAt'] as int),
+          editHistoryJson: parsedEditHistory != null
+              ? Value(parsedEditHistory)
+              : const Value.absent(),
+          photoIdsJson: parsedPhotoIds != null
+              ? Value(jsonEncode(parsedPhotoIds))
+              : const Value.absent(),
+          reportsJson: parsedReports != null
+              ? Value(parsedReports)
+              : const Value.absent(),
+          forJudges: hasForJudges ? Value(parsedForJudges) : const Value.absent(),
+          isDeleted: Value(isDeleted),
+          version: Value(r['version'] as int? ?? 0),
+          isSynced: const Value(true),
+        ),
+      );
+    }
+
+    await _db.upsertRemoteNotes(companions);
+
+    // Reconcile photos from the final merged DB state so stale remote tombstones
+    // never wipe cached photos for newer local notes.
+    final mergedNotes = await _db.getNotesByIds(affectedNoteIds.toList());
+    for (final note in mergedNotes) {
+      await _db.reconcileRemoteNotePhotos(
+        noteId: note.id,
+        sku: note.sku,
+        photoIds: parsePhotoIdsList(note.photoIdsJson),
+        createdAt: note.createdAt,
+        noteIsDeleted: note.isDeleted,
+      );
+    }
+
+    return remoteById;
+  }
+
+  Future<Set<String>> _markConfirmedPushedNotes(
+    List<IncidentNote> pushedNotes,
+    SyncResult pushResult,
+  ) async {
+    final confirmedIds = <String>{};
+    if (!pushResult.success) return confirmedIds;
+
+    if (pushResult.appliedIds != null) {
+      final allowed = pushedNotes.map((n) => n.id).toSet();
+      final idsToMark = pushResult.appliedIds!
+          .where((id) => allowed.contains(id))
+          .toList();
+      if (idsToMark.isNotEmpty) {
+        await _db.markNotesAsSynced(idsToMark);
+        confirmedIds.addAll(idsToMark);
+      }
+    } else if (pushResult.syncedCount >= pushedNotes.length) {
+      final idsToMark = pushedNotes.map((n) => n.id).toList();
+      await _db.markNotesAsSynced(idsToMark);
+      confirmedIds.addAll(idsToMark);
+    }
+    return confirmedIds;
+  }
+
+  Future<void> _performSync({bool quiet = false, bool fullResync = false}) async {
     if (!ref.mounted) return;
     final settings = ref.read(syncSettingsProvider);
     final notifier = ref.read(syncSettingsProvider.notifier);
@@ -453,6 +570,7 @@ class IncidentController extends Notifier<AsyncValue<void>> {
       );
 
       // 2. Push dirty local records for the active shared event SKU only
+      final justPushedIds = <String>{};
       final unsynced = (await _db.getUnsyncedNotes())
           .where((n) => n.sku == settings.currentSku)
           .toList();
@@ -463,96 +581,138 @@ class IncidentController extends Notifier<AsyncValue<void>> {
           shareId: shareId,
         );
 
-        if (pushResult.success) {
-          await _db.markNotesAsSynced(unsynced.map((n) => n.id).toList());
+        if (!pushResult.success) {
+          syncError ??= pushResult.errorMessage;
+        } else {
+          justPushedIds.addAll(await _markConfirmedPushedNotes(unsynced, pushResult));
         }
       }
 
-      // 3. Pull remote records since local latest version
+      // 3. Pull remote records since local latest version (or since 0 on full resync)
       final latestLocalVersion = await _db.getLatestNoteVersion(settings.currentSku);
-      final remoteNotes = await client.pullChanges(
+      final isFullPull = fullResync || latestLocalVersion == 0;
+      final sinceVersion = fullResync ? 0 : latestLocalVersion;
+      final pullResult = await client.pullChangesResult(
         sku: settings.currentSku,
-        sinceVersion: latestLocalVersion,
+        sinceVersion: sinceVersion,
         shareId: shareId,
       );
 
-      if (remoteNotes.isNotEmpty) {
-        final companions = <IncidentNotesCompanion>[];
-        final photoReconciles = <({String noteId, String sku, List<String> photoIds, int createdAt, bool isDeleted})>[];
+      if (!pullResult.success) {
+        syncError ??= pullResult.errorMessage;
+      } else {
+        final remoteById = await _applyPulledChanges(pullResult.changes);
 
-        for (final r in remoteNotes) {
-          final hasEditHistory = r.containsKey('editHistory') && r['editHistory'] != null;
-          final parsedEditHistory = hasEditHistory
-              ? encodeNoteEditHistory(parseNoteEditHistoryDynamic(r['editHistory']))
-              : null;
-          final hasPhotoIds = r.containsKey('photoIds') && r['photoIds'] != null;
-          final parsedPhotoIds = hasPhotoIds ? parsePhotoIdsDynamic(r['photoIds']) : null;
-          final hasReports = r.containsKey('reports') && r['reports'] != null;
-          final parsedReports = hasReports
-              ? encodeNoteReports(parseNoteReportsDynamic(r['reports']))
-              : null;
-          final hasForJudges = r.containsKey('forJudges') && r['forJudges'] != null;
-          final rawForJudges = r['forJudges'];
-          final parsedForJudges = rawForJudges is bool
-              ? rawForJudges
-              : (rawForJudges is num
-                  ? rawForJudges != 0
-                  : rawForJudges?.toString().toLowerCase() == 'true');
-          final noteId = r['id'] as String;
-          final noteSku = r['sku'] as String;
-          final createdAt = r['createdAt'] as int;
-          final isDeleted = r['isDeleted'] as bool? ?? false;
+        // 3b. Reconcile any local notes missing from or ahead of the server on a full pull
+        if (isFullPull && ref.mounted) {
+          final allLocalNotes = await _db.getAllNotesForSku(settings.currentSku);
+          final notesNeedingPush = <IncidentNote>[];
+          final photoIdsToReupload = <String>{};
 
-          companions.add(
-            IncidentNotesCompanion(
-              id: Value(noteId),
-              sku: Value(noteSku),
-              teamNumber: Value(r['teamNumber'] as String),
-              matchId: Value(r['matchId'] as String?),
-              ruleCodesJson: Value(jsonEncode(r['ruleCodes'] ?? [])),
-              severity: Value(r['severity'] as String),
-              notes: Value(r['notes'] as String),
-              refereeName: Value(r['refereeName'] as String),
-              deviceId: Value(r['deviceId'] as String),
-              createdAt: Value(createdAt),
-              updatedAt: Value(r['updatedAt'] as int),
-              editHistoryJson: parsedEditHistory != null
-                  ? Value(parsedEditHistory)
-                  : const Value.absent(),
-              photoIdsJson: parsedPhotoIds != null
-                  ? Value(jsonEncode(parsedPhotoIds))
-                  : const Value.absent(),
-              reportsJson: parsedReports != null
-                  ? Value(parsedReports)
-                  : const Value.absent(),
-              forJudges: hasForJudges ? Value(parsedForJudges) : const Value.absent(),
-              isDeleted: Value(isDeleted),
-              version: Value(r['version'] as int? ?? 0),
-              isSynced: const Value(true),
-            ),
-          );
-
-          if (parsedPhotoIds != null || isDeleted) {
-            photoReconciles.add((
-              noteId: noteId,
-              sku: noteSku,
-              photoIds: parsedPhotoIds ?? const [],
-              createdAt: createdAt,
-              isDeleted: isDeleted,
-            ));
+          String reportKey(NoteReportEntry e) {
+            final deviceId = e.reportedByDeviceId.trim();
+            if (deviceId.isNotEmpty) {
+              return '$deviceId|${e.reportedAt}';
+            }
+            return '${e.reportedBy.trim()}|${e.reportedAt}';
           }
-        }
 
-        await _db.upsertRemoteNotes(companions);
+          String historyKey(NoteEditEntry e) =>
+              '${e.editedAt}|${e.editedByDeviceId}|${e.editedBy}';
 
-        for (final item in photoReconciles) {
-          await _db.reconcileRemoteNotePhotos(
-            noteId: item.noteId,
-            sku: item.sku,
-            photoIds: item.photoIds,
-            createdAt: item.createdAt,
-            noteIsDeleted: item.isDeleted,
-          );
+          for (final local in allLocalNotes) {
+            if (justPushedIds.contains(local.id) && local.isSynced) {
+              continue;
+            }
+            final remote = remoteById[local.id];
+            if (remote == null) {
+              notesNeedingPush.add(local);
+              if (!local.isDeleted) {
+                photoIdsToReupload.addAll(parsePhotoIdsList(local.photoIdsJson));
+              }
+              continue;
+            }
+
+            final remoteUpdatedAt = (remote['updatedAt'] is num)
+                ? (remote['updatedAt'] as num).toInt()
+                : 0;
+            var needsPush = !local.isSynced || local.updatedAt > remoteUpdatedAt;
+
+            if (!needsPush && local.updatedAt == remoteUpdatedAt) {
+              final remoteIsDeleted = _parseDynamicBool(remote['isDeleted']);
+              if (local.isDeleted && !remoteIsDeleted) {
+                needsPush = true;
+              }
+              if (local.forJudges &&
+                  remote.containsKey('forJudges') &&
+                  !_parseDynamicBool(remote['forJudges'])) {
+                needsPush = true;
+              }
+              if (!local.isDeleted && remote.containsKey('photoIds')) {
+                final localPhotoIds = parsePhotoIdsList(local.photoIdsJson);
+                final remotePhotoIds = parsePhotoIdsDynamic(remote['photoIds']).toSet();
+                final missingPhotoIds =
+                    localPhotoIds.where((id) => !remotePhotoIds.contains(id)).toList();
+                if (missingPhotoIds.isNotEmpty) {
+                  needsPush = true;
+                  photoIdsToReupload.addAll(missingPhotoIds);
+                }
+              }
+              if (remote.containsKey('reports')) {
+                final localReports = parseNoteReports(local.reportsJson);
+                final remoteReportKeys = parseNoteReportsDynamic(remote['reports'])
+                    .map(reportKey)
+                    .toSet();
+                if (localReports.any((r) => !remoteReportKeys.contains(reportKey(r)))) {
+                  needsPush = true;
+                }
+              }
+              if (remote.containsKey('editHistory')) {
+                final localHistory = parseNoteEditHistory(local.editHistoryJson);
+                final remoteHistoryKeys = parseNoteEditHistoryDynamic(remote['editHistory'])
+                    .map(historyKey)
+                    .toSet();
+                if (localHistory.any((h) => !remoteHistoryKeys.contains(historyKey(h)))) {
+                  needsPush = true;
+                }
+              }
+            }
+
+            if (needsPush) {
+              notesNeedingPush.add(local);
+            }
+          }
+
+          if (notesNeedingPush.isNotEmpty && ref.mounted) {
+            if (photoIdsToReupload.isNotEmpty) {
+              await _db.markCachedPhotosUnsynced(photoIdsToReupload.toList());
+              await _uploadUnsyncedPhotosForSku(
+                client: client,
+                sku: settings.currentSku,
+                shareId: shareId,
+              );
+            }
+            await _db.markNotesAsUnsynced(notesNeedingPush.map((n) => n.id).toList());
+            final reconcilePush = await client.pushChanges(
+              sku: settings.currentSku,
+              localNotes: notesNeedingPush,
+              shareId: shareId,
+            );
+            if (!reconcilePush.success) {
+              syncError ??= reconcilePush.errorMessage;
+            } else {
+              await _markConfirmedPushedNotes(notesNeedingPush, reconcilePush);
+              final postPushVersion = await _db.getLatestNoteVersion(settings.currentSku);
+              final followUpPull = await client.pullChangesResult(
+                sku: settings.currentSku,
+                sinceVersion: postPushVersion,
+                shareId: shareId,
+              );
+              if (followUpPull.success && followUpPull.changes.isNotEmpty) {
+                await _applyPulledChanges(followUpPull.changes);
+              }
+            }
+          }
         }
       }
 

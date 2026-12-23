@@ -444,7 +444,7 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
               onPressed: settings.isSyncing
                   ? null
                   : () {
-                      ref.read(incidentControllerProvider.notifier).triggerSync();
+                      ref.read(incidentControllerProvider.notifier).triggerSync(fullResync: true);
                       if (shareState.isShared) {
                         ref.read(shareControllerProvider.notifier).refreshShareStatus(shareState.sku);
                       }

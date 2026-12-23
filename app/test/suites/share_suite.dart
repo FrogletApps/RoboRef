@@ -3354,6 +3354,212 @@ void main() {
       container.dispose();
       await tester.pump(Duration.zero);
     });
+
+    test('createShare and joinShare reset SKU sync cursor and run full resync on changed shareId', () async {
+      const sku = 'RE-VRC-24-9999';
+      await db.upsertEvent(
+        EventsCompanion.insert(
+          sku: sku,
+          name: 'Share Reset Event',
+          program: 'VRC',
+          season: '2026-2027',
+          startDate: '2026-12-23',
+          endDate: '2026-12-24',
+          isShared: const Value(true),
+          shareId: const Value('OLD001'),
+          shareRole: const Value('admin'),
+          updatedAt: 1000,
+        ),
+      );
+      await db.into(db.incidentNotes).insert(
+        IncidentNotesCompanion.insert(
+          id: 'pre-existing-local',
+          sku: sku,
+          teamNumber: '1114A',
+          ruleCodesJson: jsonEncode(['<G1>']),
+          severity: 'minor',
+          notes: 'Pre-existing local note from OLD001',
+          refereeName: 'Alice Host',
+          deviceId: 'device-host-1',
+          createdAt: 1000,
+          updatedAt: 2000,
+          version: const Value(50),
+          isSynced: const Value(true),
+        ),
+      );
+
+      final serverNotes = <String, Map<String, dynamic>>{
+        'remote-low-ver': {
+          'id': 'remote-low-ver',
+          'sku': sku,
+          'teamNumber': '2056A',
+          'ruleCodes': ['<SG1>'],
+          'severity': 'general',
+          'notes': 'Remote note in new share with low version',
+          'refereeName': 'Bob Member',
+          'deviceId': 'device-member-2',
+          'createdAt': 1500,
+          'updatedAt': 1500,
+          'isDeleted': false,
+          'version': 2,
+        },
+      };
+      var serverVersion = 2;
+      final pullSinceValues = <String?>[];
+      final pushedIds = <String>[];
+
+      final mockClient = MockClient((request) async {
+        if (request.url.path == '/api/share/create') {
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'session': {
+                'id': 'NEW001',
+                'sku': sku,
+                'adminDeviceId': 'device-host-1',
+                'adminRefereeName': 'Alice Host',
+                'createdAt': 2000,
+                'updatedAt': 2000,
+                'participants': [
+                  {
+                    'deviceId': 'device-host-1',
+                    'refereeName': 'Alice Host',
+                    'role': 'admin',
+                    'joinedAt': 2000,
+                  }
+                ],
+              },
+            }),
+            200,
+          );
+        }
+        if (request.url.path == '/api/share/join') {
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'session': {
+                'id': 'JOIN02',
+                'sku': sku,
+                'adminDeviceId': 'device-member-2',
+                'adminRefereeName': 'Bob Member',
+                'createdAt': 3000,
+                'updatedAt': 3000,
+                'participants': [
+                  {
+                    'deviceId': 'device-member-2',
+                    'refereeName': 'Bob Member',
+                    'role': 'admin',
+                    'joinedAt': 3000,
+                  },
+                  {
+                    'deviceId': 'device-host-1',
+                    'refereeName': 'Alice Host',
+                    'role': 'member',
+                    'joinedAt': 3000,
+                  },
+                ],
+              },
+            }),
+            200,
+          );
+        }
+        if (request.url.path == '/api/sync/pull') {
+          final since = request.url.queryParameters['since'];
+          pullSinceValues.add(since);
+          final sinceInt = int.tryParse(since ?? '0') ?? 0;
+          final matching = serverNotes.values
+              .where((n) => (n['version'] as int) > sinceInt)
+              .toList();
+          return http.Response(
+            jsonEncode({
+              'sku': sku,
+              'latestVersion': serverVersion,
+              'changes': matching,
+            }),
+            200,
+          );
+        }
+        if (request.url.path == '/api/sync/push') {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          final changes = (body['changes'] as List).cast<Map<String, dynamic>>();
+          for (final c in changes) {
+            serverVersion++;
+            final id = c['id'] as String;
+            pushedIds.add(id);
+            serverNotes[id] = {...c, 'version': serverVersion};
+          }
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'latestVersion': serverVersion,
+              'appliedCount': changes.length,
+              'appliedIds': changes.map((c) => c['id']).toList(),
+            }),
+            200,
+          );
+        }
+        return http.Response('{}', 200);
+      });
+
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(db),
+          syncSettingsHttpClientProvider.overrideWithValue(mockClient),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      // createShare onto NEW001
+      final createRes = await container.read(shareControllerProvider.notifier).createShare(sku);
+      expect(createRes.success, isTrue);
+      // Wait for triggered background full resync to settle
+      for (var i = 0; i < 20; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        if (pushedIds.contains('pre-existing-local') &&
+            (await db.getNotesByIds(['remote-low-ver'])).isNotEmpty) {
+          break;
+        }
+      }
+      expect(pullSinceValues, contains('0'));
+      expect(pushedIds, contains('pre-existing-local'));
+      expect((await db.getNotesByIds(['remote-low-ver'])).length, 1);
+
+      // joinShare onto JOIN02 where server has a brand-new note at version 1
+      serverNotes.clear();
+      serverNotes['join-remote-v1'] = {
+        'id': 'join-remote-v1',
+        'sku': sku,
+        'teamNumber': '3333C',
+        'ruleCodes': ['<G2>'],
+        'severity': 'general',
+        'notes': 'Note in JOIN02 at version 1',
+        'refereeName': 'Bob Member',
+        'deviceId': 'device-member-2',
+        'createdAt': 4000,
+        'updatedAt': 4000,
+        'isDeleted': false,
+        'version': 1,
+      };
+      serverVersion = 1;
+      pullSinceValues.clear();
+      pushedIds.clear();
+
+      final joined = await container
+          .read(shareControllerProvider.notifier)
+          .joinShare(shareId: 'JOIN02', sku: sku);
+      expect(joined, isTrue);
+      for (var i = 0; i < 20; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        if (pushedIds.contains('pre-existing-local') &&
+            (await db.getNotesByIds(['join-remote-v1'])).isNotEmpty) {
+          break;
+        }
+      }
+      expect(pullSinceValues, contains('0'));
+      expect(pushedIds, contains('pre-existing-local'));
+      expect((await db.getNotesByIds(['join-remote-v1'])).length, 1);
+    });
   });
 }
 

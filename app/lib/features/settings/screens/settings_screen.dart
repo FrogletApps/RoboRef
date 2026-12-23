@@ -724,7 +724,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         onPressed: (settings.isSyncing || _isTestingConnection)
                             ? null
                             : () {
-                                ref.read(incidentControllerProvider.notifier).triggerSync();
+                                ref.read(incidentControllerProvider.notifier).triggerSync(fullResync: true);
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(content: Text(context.l10n.settingsTriggeredSyncSnackbar)),
                                 );

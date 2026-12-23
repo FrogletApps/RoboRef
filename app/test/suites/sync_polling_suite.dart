@@ -579,5 +579,115 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
     });
+
+    testWidgets(
+        'manual Notes refresh button triggers full resync (since=0) while 60s polling stays incremental',
+        (WidgetTester tester) async {
+      await db.into(db.incidentNotes).insert(
+        IncidentNotesCompanion(
+          id: const drift.Value('ver-note-1'),
+          sku: const drift.Value('RE-V5RC-24-9999'),
+          teamNumber: const drift.Value('1234A'),
+          ruleCodesJson: drift.Value(jsonEncode(['G1'])),
+          severity: const drift.Value('minor'),
+          notes: const drift.Value('Synced high version note'),
+          refereeName: const drift.Value('Head Ref Bob'),
+          deviceId: const drift.Value('test-device-uuid'),
+          createdAt: const drift.Value(1000),
+          updatedAt: const drift.Value(1000),
+          isDeleted: const drift.Value(false),
+          version: const drift.Value(12),
+          isSynced: const drift.Value(true),
+        ),
+      );
+
+      final pullSinceValues = <String?>[];
+      final mockClient = MockClient((request) async {
+        if (request.url.path == '/api/share/status') {
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'session': {
+                'id': 'SHARE1',
+                'sku': 'RE-V5RC-24-9999',
+                'adminDeviceId': 'test-device-uuid',
+                'adminRefereeName': 'Head Ref Bob',
+                'createdAt': 1000,
+                'updatedAt': 1000,
+                'participants': [
+                  {
+                    'deviceId': 'test-device-uuid',
+                    'refereeName': 'Head Ref Bob',
+                    'role': 'admin',
+                    'joinedAt': 1000,
+                  }
+                ],
+              },
+            }),
+            200,
+          );
+        }
+        if (request.url.path == '/api/sync/pull') {
+          final since = request.url.queryParameters['since'];
+          pullSinceValues.add(since);
+          final changes = since == '0'
+              ? [
+                  {
+                    'id': 'ver-note-1',
+                    'sku': 'RE-V5RC-24-9999',
+                    'teamNumber': '1234A',
+                    'ruleCodes': ['G1'],
+                    'severity': 'minor',
+                    'notes': 'Synced high version note',
+                    'refereeName': 'Head Ref Bob',
+                    'deviceId': 'test-device-uuid',
+                    'createdAt': 1000,
+                    'updatedAt': 1000,
+                    'isDeleted': false,
+                    'version': 12,
+                  }
+                ]
+              : <Map<String, dynamic>>[];
+          return http.Response(
+            jsonEncode({
+              'sku': 'RE-V5RC-24-9999',
+              'latestVersion': 12,
+              'changes': changes,
+            }),
+            200,
+          );
+        }
+        return http.Response('{}', 200);
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            databaseProvider.overrideWithValue(db),
+            syncSettingsHttpClientProvider.overrideWithValue(mockClient),
+          ],
+          child: const MaterialApp(
+            home: EventWorkspaceScreen(initialTabIndex: 2),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Background 60s polling must stay incremental (since=12)
+      pullSinceValues.clear();
+      await tester.pump(const Duration(seconds: 60));
+      await tester.pumpAndSettle();
+      expect(pullSinceValues, ['12']);
+
+      // Manual Notes refresh button must perform a full resync (since=0)
+      pullSinceValues.clear();
+      await tester.tap(find.byTooltip('Sync Notes'));
+      await tester.pumpAndSettle();
+      expect(pullSinceValues, contains('0'));
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+    });
   });
 }

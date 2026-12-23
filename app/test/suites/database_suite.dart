@@ -1220,5 +1220,270 @@ Q2,Field 1,09:10 AM,1002B,1004D
     expect(repairedNotes.length, 1);
     expect(repairedNotes.first.id, 'broken-v9-note-1');
     expect(repairedNotes.first.reportsJson, '[]');
+    expect(repairedNotes.first.version, 0);
+  });
+
+  test('migrates schema v10 to v11 and resets incident_notes.version to 0 while preserving data', () async {
+    final v10Db = AppDatabase.forTesting(
+      DatabaseConnection(
+        NativeDatabase.memory(
+          setup: (rawDb) {
+            rawDb.execute('PRAGMA user_version = 10');
+            rawDb.execute('''
+              CREATE TABLE events (
+                sku TEXT NOT NULL PRIMARY KEY,
+                name TEXT NOT NULL,
+                program TEXT NOT NULL,
+                season TEXT NOT NULL,
+                start_date TEXT NOT NULL,
+                end_date TEXT NOT NULL,
+                venue TEXT,
+                city TEXT,
+                region TEXT,
+                is_hidden INTEGER NOT NULL DEFAULT 0,
+                is_shared INTEGER NOT NULL DEFAULT 0,
+                share_id TEXT,
+                share_role TEXT,
+                admin_referee_name TEXT,
+                admin_device_id TEXT,
+                updated_at INTEGER NOT NULL
+              )
+            ''');
+            rawDb.execute('''
+              CREATE TABLE teams (
+                team_number TEXT NOT NULL,
+                sku TEXT NOT NULL,
+                team_name TEXT,
+                organization TEXT,
+                city TEXT,
+                region TEXT,
+                country TEXT,
+                rank INTEGER,
+                PRIMARY KEY (team_number, sku)
+              )
+            ''');
+            rawDb.execute('''
+              CREATE TABLE matches (
+                match_id TEXT NOT NULL,
+                sku TEXT NOT NULL,
+                division_id INTEGER NOT NULL DEFAULT 1,
+                name TEXT NOT NULL,
+                field TEXT,
+                scheduled_time TEXT,
+                red_teams_json TEXT NOT NULL,
+                blue_teams_json TEXT NOT NULL,
+                red_score INTEGER,
+                blue_score INTEGER,
+                PRIMARY KEY (match_id, sku)
+              )
+            ''');
+            rawDb.execute('''
+              CREATE TABLE incident_notes (
+                id TEXT NOT NULL PRIMARY KEY,
+                sku TEXT NOT NULL,
+                team_number TEXT NOT NULL,
+                match_id TEXT,
+                rule_codes_json TEXT NOT NULL,
+                severity TEXT NOT NULL,
+                notes TEXT NOT NULL,
+                referee_name TEXT NOT NULL,
+                device_id TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL,
+                edit_history_json TEXT NOT NULL DEFAULT '[]',
+                photo_ids_json TEXT NOT NULL DEFAULT '[]',
+                reports_json TEXT NOT NULL DEFAULT '[]',
+                for_judges INTEGER NOT NULL DEFAULT 0,
+                is_deleted INTEGER NOT NULL DEFAULT 0,
+                version INTEGER NOT NULL DEFAULT 0,
+                is_synced INTEGER NOT NULL DEFAULT 0
+              )
+            ''');
+            rawDb.execute('''
+              INSERT INTO incident_notes (id, sku, team_number, match_id, rule_codes_json, severity, notes, referee_name, device_id, created_at, updated_at, for_judges, version, is_synced)
+              VALUES ('v10-note-a', 'RE-V5RC-26-4000', '1114A', 'Q1', '["<G1>"]', 'minor', 'Keep me', 'Ref Alice', 'dev-1', 1000, 1500, 1, 42, 1)
+            ''');
+          },
+        ),
+      ),
+    );
+    addTearDown(v10Db.close);
+
+    final migratedNotes = await v10Db.watchNotesForSku('RE-V5RC-26-4000').first;
+    expect(migratedNotes.length, 1);
+    expect(migratedNotes.first.id, 'v10-note-a');
+    expect(migratedNotes.first.notes, 'Keep me');
+    expect(migratedNotes.first.forJudges, isTrue);
+    expect(migratedNotes.first.isSynced, isTrue);
+    expect(migratedNotes.first.version, 0);
+    expect(await v10Db.getLatestNoteVersion('RE-V5RC-26-4000'), 0);
+  });
+
+  test('upsertRemoteNotes does not overwrite strictly newer local note, merges history/reports, and marks unsynced', () async {
+    const sku = 'RE-V5RC-26-SAFE';
+    const noteId = 'safe-note-1';
+    final localHistory = jsonEncode([
+      {
+        'editedBy': 'Ref Alice',
+        'editedByDeviceId': 'dev-a',
+        'editedAt': 2000,
+        'changes': {
+          'notes': {'from': 'Original', 'to': 'Local newer text'},
+        },
+      }
+    ]);
+    final localReports = jsonEncode([
+      {'reportedBy': 'Ref Alice', 'reportedByDeviceId': 'dev-a', 'reportedAt': 2100},
+    ]);
+
+    await db.into(db.incidentNotes).insert(
+      IncidentNotesCompanion.insert(
+        id: noteId,
+        sku: sku,
+        teamNumber: '1114A',
+        ruleCodesJson: jsonEncode(['<SG1>']),
+        severity: 'major',
+        notes: 'Local newer text',
+        refereeName: 'Ref Alice',
+        deviceId: 'dev-a',
+        createdAt: 1000,
+        updatedAt: 2500,
+        editHistoryJson: Value(localHistory),
+        reportsJson: Value(localReports),
+        photoIdsJson: Value(jsonEncode(['photo-local-1'])),
+        forJudges: const Value(true),
+        isDeleted: const Value(false),
+        version: const Value(5),
+        isSynced: const Value(true),
+      ),
+    );
+
+    final remoteHistory = jsonEncode([
+      {
+        'editedBy': 'Ref Bob',
+        'editedByDeviceId': 'dev-b',
+        'editedAt': 1500,
+        'changes': {
+          'severity': {'from': 'minor', 'to': 'major'},
+        },
+      }
+    ]);
+    final remoteReports = jsonEncode([
+      {'reportedBy': 'Ref Bob', 'reportedByDeviceId': 'dev-b', 'reportedAt': 1600},
+    ]);
+
+    await db.upsertRemoteNotes([
+      IncidentNotesCompanion(
+        id: const Value(noteId),
+        sku: const Value(sku),
+        teamNumber: const Value('1114A'),
+        ruleCodesJson: Value(jsonEncode(['<G1>'])),
+        severity: const Value('minor'),
+        notes: const Value('Stale server text'),
+        refereeName: const Value('Ref Alice'),
+        deviceId: const Value('dev-a'),
+        createdAt: const Value(1000),
+        updatedAt: const Value(1800),
+        editHistoryJson: Value(remoteHistory),
+        reportsJson: Value(remoteReports),
+        photoIdsJson: Value(jsonEncode([])),
+        forJudges: const Value(false),
+        isDeleted: const Value(true),
+        version: const Value(99),
+        isSynced: const Value(true),
+      ),
+    ]);
+
+    final saved = (await db.getNotesByIds([noteId])).single;
+    expect(saved.notes, 'Local newer text');
+    expect(saved.severity, 'major');
+    expect(saved.forJudges, isTrue);
+    expect(saved.isDeleted, isFalse);
+    expect(saved.updatedAt, 2500);
+    expect(saved.version, 5);
+    expect(jsonDecode(saved.photoIdsJson), ['photo-local-1']);
+    expect(saved.isSynced, isFalse);
+    expect((jsonDecode(saved.editHistoryJson) as List).length, 2);
+    expect((jsonDecode(saved.reportsJson) as List).length, 2);
+  });
+
+  test('upsertRemoteNotes merges additive fields non-destructively at equal updatedAt', () async {
+    const sku = 'RE-V5RC-26-EQUAL';
+    const noteId = 'equal-note-1';
+    await db.into(db.incidentNotes).insert(
+      IncidentNotesCompanion.insert(
+        id: noteId,
+        sku: sku,
+        teamNumber: '2056A',
+        ruleCodesJson: jsonEncode(['<G1>']),
+        severity: 'minor',
+        notes: 'Same timestamp note',
+        refereeName: 'Ref Alice',
+        deviceId: 'dev-a',
+        createdAt: 1000,
+        updatedAt: 2000,
+        editHistoryJson: Value(jsonEncode([
+          {
+            'editedBy': 'Ref Alice',
+            'editedByDeviceId': 'dev-a',
+            'editedAt': 1500,
+            'changes': {
+              'notes': {'from': 'Init', 'to': 'Same timestamp note'},
+            },
+          }
+        ])),
+        reportsJson: Value(jsonEncode([
+          {'reportedBy': 'Ref Alice', 'reportedByDeviceId': 'dev-a', 'reportedAt': 1800},
+        ])),
+        photoIdsJson: Value(jsonEncode(['photo-a'])),
+        forJudges: const Value(true),
+        isDeleted: const Value(false),
+        version: const Value(2),
+        isSynced: const Value(false),
+      ),
+    );
+
+    await db.upsertRemoteNotes([
+      IncidentNotesCompanion(
+        id: const Value(noteId),
+        sku: const Value(sku),
+        teamNumber: const Value('2056A'),
+        ruleCodesJson: Value(jsonEncode(['<G1>'])),
+        severity: const Value('general'),
+        notes: const Value('Older default copy'),
+        refereeName: const Value('Ref Alice'),
+        deviceId: const Value('dev-a'),
+        createdAt: const Value(1000),
+        updatedAt: const Value(2000),
+        editHistoryJson: Value(jsonEncode([
+          {
+            'editedBy': 'Ref Bob',
+            'editedByDeviceId': 'dev-b',
+            'editedAt': 1600,
+            'changes': {
+              'severity': {'from': 'general', 'to': 'minor'},
+            },
+          }
+        ])),
+        reportsJson: Value(jsonEncode([
+          {'reportedBy': 'Ref Bob', 'reportedByDeviceId': 'dev-b', 'reportedAt': 1900},
+        ])),
+        photoIdsJson: Value(jsonEncode(['photo-b', 'photo-a'])),
+        forJudges: const Value(false),
+        isDeleted: const Value(false),
+        version: const Value(8),
+        isSynced: const Value(true),
+      ),
+    ]);
+
+    final saved = (await db.getNotesByIds([noteId])).single;
+    expect(saved.notes, 'Same timestamp note');
+    expect(saved.severity, 'minor');
+    expect(saved.forJudges, isTrue);
+    expect(jsonDecode(saved.photoIdsJson), ['photo-a', 'photo-b']);
+    expect((jsonDecode(saved.editHistoryJson) as List).length, 2);
+    expect((jsonDecode(saved.reportsJson) as List).length, 2);
+    expect(saved.version, 8);
+    expect(saved.isSynced, isFalse);
   });
 }

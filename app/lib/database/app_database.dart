@@ -37,7 +37,7 @@ class AppDatabase extends _$AppDatabase {
         );
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   Future<Set<String>> _getTableColumns(String tableName) async {
     final rows = await customSelect('PRAGMA table_info("$tableName")').get();
@@ -201,6 +201,9 @@ class AppDatabase extends _$AppDatabase {
         onUpgrade: (m, from, to) async {
           if (from < schemaVersion) {
             await _migrateAndRepairSchema(m);
+            await customStatement(
+              'UPDATE "${incidentNotes.actualTableName}" SET "version" = 0',
+            );
           }
         },
       );
@@ -394,6 +397,17 @@ class AppDatabase extends _$AppDatabase {
         .watch();
   }
 
+  // Get all local notes for a tournament SKU (including soft-deleted tombstones)
+  Future<List<IncidentNote>> getAllNotesForSku(String sku) {
+    return (select(incidentNotes)..where((tbl) => tbl.sku.equals(sku))).get();
+  }
+
+  // Get specific notes by ID (including soft-deleted tombstones)
+  Future<List<IncidentNote>> getNotesByIds(List<String> ids) {
+    if (ids.isEmpty) return Future.value(const <IncidentNote>[]);
+    return (select(incidentNotes)..where((tbl) => tbl.id.isIn(ids))).get();
+  }
+
   // Get unsynced local changes to push to sync server
   Future<List<IncidentNote>> getUnsyncedNotes() {
     return (select(incidentNotes)..where((tbl) => tbl.isSynced.equals(false)))
@@ -402,8 +416,37 @@ class AppDatabase extends _$AppDatabase {
 
   // Mark a batch of notes as synced
   Future<void> markNotesAsSynced(List<String> ids) async {
+    if (ids.isEmpty) return;
     await (update(incidentNotes)..where((tbl) => tbl.id.isIn(ids))).write(
       const IncidentNotesCompanion(isSynced: Value(true)),
+    );
+  }
+
+  // Mark a batch of notes as unsynced so they are pushed on the next sync
+  Future<void> markNotesAsUnsynced(List<String> ids) async {
+    if (ids.isEmpty) return;
+    await (update(incidentNotes)..where((tbl) => tbl.id.isIn(ids))).write(
+      const IncidentNotesCompanion(isSynced: Value(false)),
+    );
+  }
+
+  // Reset the pull version cursor for all notes of a tournament SKU
+  Future<void> resetSyncCursorForSku(String sku) async {
+    await (update(incidentNotes)..where((tbl) => tbl.sku.equals(sku))).write(
+      const IncidentNotesCompanion(version: Value(0)),
+    );
+  }
+
+  // Mark cached non-deleted photos as unsynced so they re-upload during reconciliation
+  Future<void> markCachedPhotosUnsynced(List<String> photoIds) async {
+    if (photoIds.isEmpty) return;
+    await (update(notePhotos)
+          ..where((tbl) =>
+              tbl.id.isIn(photoIds) &
+              tbl.isDeleted.equals(false) &
+              tbl.bytes.isNotNull()))
+        .write(
+      const NotePhotosCompanion(isSynced: Value(false)),
     );
   }
 
@@ -490,17 +533,68 @@ class AppDatabase extends _$AppDatabase {
           continue;
         }
 
-        final canUpdate = !entry.updatedAt.present ||
-            existing.isSynced ||
-            existing.updatedAt <= entry.updatedAt.value;
-        if (!canUpdate) {
-          continue;
-        }
-
         final localHistory = parseNoteEditHistory(existing.editHistoryJson);
         final mergedHistory = mergeNoteEditHistories(localHistory, incomingHistory);
         final localReports = parseNoteReports(existing.reportsJson);
         final mergedReports = mergeNoteReports(localReports, incomingReports);
+        final incomingUpdatedAt =
+            entry.updatedAt.present ? entry.updatedAt.value : existing.updatedAt;
+        final incomingVersion =
+            entry.version.present ? entry.version.value : existing.version;
+
+        if (incomingUpdatedAt < existing.updatedAt) {
+          // Remote is strictly older than local: never overwrite newer local fields.
+          // Preserve any additive edit history or reports and ensure local note re-pushes.
+          final encodedMergedHistory = encodeNoteEditHistory(mergedHistory);
+          final encodedMergedReports = encodeNoteReports(mergedReports);
+          final historyChanged = mergedHistory.length != localHistory.length;
+          final reportsChanged = mergedReports.length != localReports.length;
+          if (historyChanged || reportsChanged || existing.isSynced) {
+            await (update(incidentNotes)..where((t) => t.id.equals(existing.id))).write(
+              IncidentNotesCompanion(
+                editHistoryJson:
+                    historyChanged ? Value(encodedMergedHistory) : const Value.absent(),
+                reportsJson:
+                    reportsChanged ? Value(encodedMergedReports) : const Value.absent(),
+                isSynced: const Value(false),
+              ),
+            );
+          }
+          continue;
+        }
+
+        if (incomingUpdatedAt == existing.updatedAt) {
+          // Equal timestamp: perform a non-destructive additive/backfill merge.
+          Value<String> mergedPhotoIds = const Value.absent();
+          if (entry.photoIdsJson.present) {
+            final localIds = parsePhotoIdsList(existing.photoIdsJson);
+            final incomingIds = parsePhotoIdsList(entry.photoIdsJson.value);
+            final unionIds = <String>[
+              ...localIds,
+              ...incomingIds.where((id) => !localIds.contains(id)),
+            ].take(kMaxPhotosPerNote).toList();
+            mergedPhotoIds = Value(jsonEncode(unionIds));
+          }
+          final mergedIsDeleted =
+              existing.isDeleted || (entry.isDeleted.present && entry.isDeleted.value);
+          final nextVersion =
+              incomingVersion > existing.version ? incomingVersion : existing.version;
+          await (update(incidentNotes)..where((t) => t.id.equals(existing.id))).write(
+            IncidentNotesCompanion(
+              editHistoryJson: Value(encodeNoteEditHistory(mergedHistory)),
+              reportsJson: Value(encodeNoteReports(mergedReports)),
+              forJudges: entry.forJudges.present
+                  ? Value(existing.forJudges || entry.forJudges.value)
+                  : const Value.absent(),
+              photoIdsJson: mergedPhotoIds,
+              isDeleted: Value(mergedIsDeleted),
+              version: Value(nextVersion),
+              isSynced: Value(existing.isSynced),
+            ),
+          );
+          continue;
+        }
+
         final mergedEntry = entry.copyWith(
           editHistoryJson: Value(encodeNoteEditHistory(mergedHistory)),
           reportsJson: Value(encodeNoteReports(mergedReports)),

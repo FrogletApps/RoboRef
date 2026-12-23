@@ -478,6 +478,12 @@ class ShareController extends Notifier<EventShareState> {
 
       final session = result.session;
       if (result.success && session != null) {
+        final existingEvent = await _db.getEventBySku(sku);
+        final previousShareId = existingEvent?.shareId?.trim().toUpperCase();
+        final newShareId = session.id.trim().toUpperCase();
+        if (previousShareId != newShareId) {
+          await _db.resetSyncCursorForSku(sku);
+        }
         await _db.updateEventShareState(
           sku,
           isShared: true,
@@ -504,8 +510,8 @@ class ShareController extends Notifier<EventShareState> {
           isSessionTimedOut: false,
         );
 
-        // Trigger initial push to sync server
-        ref.read(incidentControllerProvider.notifier).triggerSync();
+        // Trigger initial full resync to sync server
+        ref.read(incidentControllerProvider.notifier).triggerSync(fullResync: true);
       } else if (result.isConflict) {
         state = state.copyWith(
           isLoading: false,
@@ -554,6 +560,12 @@ class ShareController extends Notifier<EventShareState> {
 
       if (session != null) {
         final role = session.adminDeviceId == _settings.deviceId ? ShareRole.admin : ShareRole.member;
+        final existingEvent = await _db.getEventBySku(sku);
+        final previousShareId = existingEvent?.shareId?.trim().toUpperCase();
+        final newShareId = session.id.trim().toUpperCase();
+        if (previousShareId != newShareId) {
+          await _db.resetSyncCursorForSku(sku);
+        }
         await _db.updateEventShareState(
           sku,
           isShared: true,
@@ -579,8 +591,8 @@ class ShareController extends Notifier<EventShareState> {
           isSessionTimedOut: false,
         );
 
-        // Sync notes from server
-        ref.read(incidentControllerProvider.notifier).triggerSync();
+        // Perform full resync with server for the joined session
+        ref.read(incidentControllerProvider.notifier).triggerSync(fullResync: true);
         return true;
       } else {
         state = state.copyWith(

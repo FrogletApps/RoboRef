@@ -24,16 +24,34 @@ class PhotoDownloadResult {
   });
 }
 
+class PullResult {
+  final bool success;
+  final List<Map<String, dynamic>> changes;
+  final int latestVersion;
+  final int? statusCode;
+  final String? errorMessage;
+
+  const PullResult({
+    required this.success,
+    this.changes = const [],
+    this.latestVersion = 0,
+    this.statusCode,
+    this.errorMessage,
+  });
+}
+
 class SyncResult {
   final bool success;
   final int latestVersion;
   final int syncedCount;
+  final List<String>? appliedIds;
   final String? errorMessage;
 
   SyncResult({
     required this.success,
     required this.latestVersion,
     required this.syncedCount,
+    this.appliedIds,
     this.errorMessage,
   });
 }
@@ -50,13 +68,18 @@ class SyncClient {
   })  : baseUrl = normalizeServerBaseUrl(baseUrl),
         _httpClient = httpClient;
 
-  // Pull new notes updated on server since localVersion
-  Future<List<Map<String, dynamic>>> pullChanges({
+  // Pull new notes updated on server since localVersion with structured error reporting
+  Future<PullResult> pullChangesResult({
     required String sku,
     required int sinceVersion,
     String? shareId,
   }) async {
-    if (baseUrl.isEmpty) return [];
+    if (baseUrl.isEmpty) {
+      return PullResult(
+        success: false,
+        errorMessage: lookupL10n().errorSyncServerUrlNotConfigured,
+      );
+    }
     try {
       final cleanShareId = shareId?.trim().toUpperCase();
       final cleanDeviceId = deviceId.trim();
@@ -73,17 +96,55 @@ class SyncClient {
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
-        if (data is Map && data['changes'] is List) {
-          return (data['changes'] as List)
-              .whereType<Map>()
-              .map((e) => Map<String, dynamic>.from(e))
-              .toList();
+        if (data is Map) {
+          final changes = data['changes'] is List
+              ? (data['changes'] as List)
+                  .whereType<Map>()
+                  .map((e) => Map<String, dynamic>.from(e))
+                  .toList()
+              : const <Map<String, dynamic>>[];
+          final latestVersion = (data['latestVersion'] is num)
+              ? (data['latestVersion'] as num).toInt()
+              : 0;
+          return PullResult(
+            success: true,
+            changes: changes,
+            latestVersion: latestVersion,
+            statusCode: 200,
+          );
         }
+        return PullResult(
+          success: false,
+          statusCode: 200,
+          errorMessage: lookupL10n().errorServerRespondedWithStatus(response.statusCode),
+        );
       }
+
+      return PullResult(
+        success: false,
+        statusCode: response.statusCode,
+        errorMessage: lookupL10n().errorServerRespondedWithStatus(response.statusCode),
+      );
     } catch (e) {
-      // Offline / server unreachable - gracefully return empty list
+      return PullResult(
+        success: false,
+        errorMessage: e.toString(),
+      );
     }
-    return [];
+  }
+
+  // Pull new notes updated on server since localVersion
+  Future<List<Map<String, dynamic>>> pullChanges({
+    required String sku,
+    required int sinceVersion,
+    String? shareId,
+  }) async {
+    return (await pullChangesResult(
+      sku: sku,
+      sinceVersion: sinceVersion,
+      shareId: shareId,
+    ))
+        .changes;
   }
 
   // Push local dirty/unsynced incident notes to server
@@ -148,10 +209,26 @@ class SyncClient {
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         final map = data is Map ? data : const {};
+        if (map['success'] == false) {
+          return SyncResult(
+            success: false,
+            latestVersion: 0,
+            syncedCount: 0,
+            errorMessage: map['error']?.toString() ??
+                lookupL10n().errorServerRespondedWithStatus(response.statusCode),
+          );
+        }
+        final appliedIds = map['appliedIds'] is List
+            ? (map['appliedIds'] as List)
+                .where((e) => e != null)
+                .map((e) => e.toString())
+                .toList()
+            : null;
         return SyncResult(
           success: true,
           latestVersion: (map['latestVersion'] is num) ? (map['latestVersion'] as num).toInt() : 0,
           syncedCount: (map['appliedCount'] is num) ? (map['appliedCount'] as num).toInt() : localNotes.length,
+          appliedIds: appliedIds,
         );
       } else {
         return SyncResult(
