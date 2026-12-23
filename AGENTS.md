@@ -45,7 +45,7 @@ All new UI features, screens, modal sheets, and refactors **MUST** preserve and 
 - **TTS-Friendly Formatting**: Replace symbols, abbreviations, or diffs that text-to-speech engines mispronounce (`×2`, `-`, `1st`, `→`) with spoken semantic labels via `Semantics(label: ..., excludeSemantics: true)` (and `excludeFromSemantics: true` on `Tooltip` when its message repeats raw symbols).
 - **Decorative Elements, Images & Icon Buttons**: Exclude decorative logos, icons, bullet separators, and bottom-sheet drag handles from semantics (`excludeFromSemantics: true`, `ExcludeSemantics`, or the shared `SheetDragHandle` widget). Wrap `QrImageView` and meaningful images in `Semantics(container: true, image: true, label: ..., excludeSemantics: true)` (or set `semanticLabel`), and give every `IconButton` a localized `tooltip`.
 - **Live Regions**: Wrap dynamic status summaries, search result counts, inline errors, and progress indicators in `Semantics(container: true, liveRegion: true)`.
-- **Localization & Verification**: Define all semantic labels and tooltips in `app/lib/l10n/app_en.arb` (regenerate via `flutter gen-l10n`) and verify changes pass `flutter test test/screen_reader_semantics_test.dart`.
+- **Localization & Verification**: Define all semantic labels and tooltips in `app/lib/l10n/app_en.arb` (regenerate via `flutter gen-l10n`; generated `app_localizations*.dart` files are gitignored) and verify changes pass `flutter test test/screen_reader_semantics_test.dart`.
 
 ### G. Environment & Deployment Guardrails
 - **Test Environment Only**: AI agents may build, test, and deploy ONLY to the **Test** environment (e.g. `npm run deploy:test`, `npx cf deploy --mode test`, `.\scripts\deploy.ps1 test`, or `test.roboref.app`).
