@@ -2670,6 +2670,10 @@
       }
     }
   },
+  "matchScheduleTeamCardSemanticsHint": "Double tap to view team notes and schedule.",
+  "@matchScheduleTeamCardSemanticsHint": {
+    "description": "Screen reader action hint for a tappable team card inside the match details bottom sheet"
+  },
   "matchScheduleViolationPillSemanticsWithRule": "{severity} {ruleCode} ({count})",
   "@matchScheduleViolationPillSemanticsWithRule": {
     "description": "Screen reader label for a violation pill that includes a rule code",

@@ -900,8 +900,12 @@ void main() {
         expect(redTeamCard, findsOneWidget);
         expect(blueTeamCard, findsOneWidget);
 
-        final redCardSemantics = tester.getSemantics(redTeamCard);
-        final blueCardSemantics = tester.getSemantics(blueTeamCard);
+        final redCardSemantics = tester.getSemantics(
+          find.descendant(of: redTeamCard, matching: find.byType(InkWell)).first,
+        );
+        final blueCardSemantics = tester.getSemantics(
+          find.descendant(of: blueTeamCard, matching: find.byType(InkWell)).first,
+        );
 
         expect(redCardSemantics.label.toUpperCase().contains('RED'), isTrue);
         expect(blueCardSemantics.label.toUpperCase().contains('BLUE'), isTrue);
