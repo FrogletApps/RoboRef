@@ -133,3 +133,6 @@ app.*.symbols
 
 # Staged local unreleased changelog preview (generated from changelog.d/)
 app/assets/generated/unreleasedChangeLog.md
+
+# Generated Flutter localization files (auto-generated from app/lib/l10n/*.arb by flutter pub get / gen-l10n / build / test)
+app/lib/l10n/app_localizations*.dart
