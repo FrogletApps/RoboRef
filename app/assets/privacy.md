@@ -1,6 +1,6 @@
 # RoboRef Privacy Policy
 
-**Last Updated:** November 2026
+**Last Updated:** December 2026
 
 RoboRef ("we", "our", or "the app") is an independent, offline-first match anomaly log and referee companion designed for Head Referees and tournament staff at robotics competitions. We believe your data belongs to you, and we design our software with privacy, minimal data collection, and local-first principles.
 
@@ -19,7 +19,7 @@ RoboRef offers optional multi-device peer synchronization to allow tournament re
 * **Local Venue LAN Mode (`roboref.local`):**  
   When connected to a tournament's local field server (such as a venue Raspberry Pi), data and photos synchronize entirely within the local venue network. No event data, notes, or photos transit over the public internet.
 * **Cloud Sync Mode (`roboref.app`):**  
-  When cloud synchronization is selected, event anomaly logs, field notes, and compressed incident photos are transmitted using industry-standard TLS encryption (HTTPS) and stored in secured cloud database and object storage instances.
+  When cloud synchronization is selected, event anomaly logs, field notes, compressed incident photos, and a locally generated random device identifier (used solely to coordinate sync participants and note attribution) are transmitted using industry-standard TLS encryption (HTTPS) and stored in secured cloud database and object storage instances.
 * **Photo Compression & Metadata Stripping:**  
   Before an attached photo is stored or synchronized, RoboRef downscales and compresses it into a low-resolution JPEG and strips embedded EXIF metadata (this removes GPS location and camera details from the photo).
 * **Access Isolation:** Data and photos synchronized for a specific event are segregated by event code and share session tokens; only participants actively joined to that event share session can upload, view, or receive that session's notes and photos.
@@ -29,7 +29,7 @@ RoboRef offers optional multi-device peer synchronization to allow tournament re
 ### 3. What We Do NOT Collect & Device Permissions
 * **No Personal Identifiable Information (PII):** We do not collect names, email addresses, phone numbers, or physical addresses. An optional referee display name or initials can be entered strictly for attribution on the field; this name is stored locally and shared only with referees on the same event sync session.
 * **No Advertising or Tracking:** RoboRef contains zero third-party advertising SDKs, ad trackers, telemetry beacons, or commercial data brokers.
-* **Minimal, Optional Device Permissions:** RoboRef does **not** access your location, microphone, contacts, or SMS. Standard network access (`INTERNET`) is used to fetch public match schedules and provide optional peer synchronization. **Camera** and **Photo Library** access are strictly optional and requested only when you choose to take or attach a photo to an incident note; RoboRef accesses only the specific photos you capture or select.
+* **Minimal, Optional Device Permissions:** RoboRef does **not** access your location, microphone, contacts, or SMS. Standard network access (`INTERNET`) is used to fetch public match schedules and provide optional peer synchronization; **Local Network** access is requested only if you choose to connect to a tournament venue's local sync server. **Camera** and **Photo Library** access are strictly optional and requested only when you choose to take or attach a photo to an incident note; RoboRef accesses only the specific photos you capture or select.
 
 ---
 
