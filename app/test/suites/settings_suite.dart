@@ -902,7 +902,7 @@ void main() {
     });
 
     testWidgets('toggling Experimental Features prompts confirmation warning and gates Import Event Data', (tester) async {
-      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.physicalSize = const Size(800, 1800);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
         tester.view.resetPhysicalSize();
@@ -933,7 +933,10 @@ void main() {
       await tester.pumpAndSettle();
 
       // Checkbox is present and unchecked
-      final checkboxFinder = find.byType(CheckboxListTile);
+      final checkboxFinder = find.widgetWithText(
+        CheckboxListTile,
+        'Enable extra features that may not work as intended',
+      );
       expect(checkboxFinder, findsOneWidget);
       final checkboxWidget = tester.widget<CheckboxListTile>(checkboxFinder);
       expect(checkboxWidget.value, isFalse);
@@ -1634,26 +1637,32 @@ void main() {
       expect(find.text('Sync Server Configuration'), findsNothing);
       expect(find.text('Sync & Sharing'), findsNothing);
       expect(find.text('Event Information'), findsNothing);
+      expect(find.text('Debug Mode'), findsOneWidget);
       expect(find.text('Experimental Features'), findsOneWidget);
 
       // On main settings page in test env:
-      // Dividers between: Referee Setup & Appearance, Appearance & About RoboRef, About RoboRef & Experimental Features
-      expect(find.byType(Divider), findsNWidgets(3));
+      // Dividers between: Referee Setup & Appearance, Appearance & About RoboRef,
+      // About RoboRef & Debug Mode, Debug Mode & Experimental Features
+      expect(find.byType(Divider), findsNWidgets(4));
       final refereePos = tester.getTopLeft(find.text('Referee Setup')).dy;
       final appearancePos = tester.getTopLeft(find.text('Appearance')).dy;
       final aboutPos = tester.getTopLeft(find.text('About RoboRef')).dy;
+      final debugPos = tester.getTopLeft(find.text('Debug Mode')).dy;
       final experimentalPos = tester.getTopLeft(find.text('Experimental Features')).dy;
 
       final divider0Pos = tester.getTopLeft(find.byType(Divider).at(0)).dy;
       final divider1Pos = tester.getTopLeft(find.byType(Divider).at(1)).dy;
       final divider2Pos = tester.getTopLeft(find.byType(Divider).at(2)).dy;
+      final divider3Pos = tester.getTopLeft(find.byType(Divider).at(3)).dy;
 
       expect(refereePos, lessThan(divider0Pos));
       expect(divider0Pos, lessThan(appearancePos));
       expect(appearancePos, lessThan(divider1Pos));
       expect(divider1Pos, lessThan(aboutPos));
       expect(aboutPos, lessThan(divider2Pos));
-      expect(divider2Pos, lessThan(experimentalPos));
+      expect(divider2Pos, lessThan(debugPos));
+      expect(debugPos, lessThan(divider3Pos));
+      expect(divider3Pos, lessThan(experimentalPos));
     });
 
     testWidgets('displays dividers between all sections on event manage page when shared', (tester) async {
