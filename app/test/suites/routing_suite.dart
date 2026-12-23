@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -721,6 +722,15 @@ void main() {
 
         expect(find.byType(EventWorkspaceScreen), findsOneWidget);
         expect(delegate.currentConfiguration.canonicalPath, '/event/RE-V5RC-26-0042');
+        if (defaultTargetPlatform == TargetPlatform.iOS) {
+          expect(find.byKey(const ValueKey('acceptable_use_agreement_dialog')), findsOneWidget);
+          expect(joinBodies, isEmpty);
+          await tester.tap(find.byKey(const ValueKey('acceptable_use_agree_button')));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 200));
+        } else {
+          expect(find.byKey(const ValueKey('acceptable_use_agreement_dialog')), findsNothing);
+        }
         expect(joinBodies.length, 1);
         expect(joinBodies.single['shareId'], 'ABC123');
         expect(joinBodies.single['sku'], 'RE-V5RC-26-0042');

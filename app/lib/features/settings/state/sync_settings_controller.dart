@@ -129,6 +129,8 @@ class SyncSettingsState {
   final String? lastConnectionMessage;
   final bool? lastConnectionSuccess;
   final bool experimentalFeaturesEnabled;
+  final bool emulateIosEnabled;
+  final bool ugcTermsAccepted;
   final String? serverName;
   final String? serverVersion;
   final String? serverEnvironment;
@@ -145,6 +147,8 @@ class SyncSettingsState {
     this.lastConnectionMessage,
     this.lastConnectionSuccess,
     this.experimentalFeaturesEnabled = false,
+    this.emulateIosEnabled = false,
+    this.ugcTermsAccepted = false,
     this.serverName,
     this.serverVersion,
     this.serverEnvironment,
@@ -162,6 +166,8 @@ class SyncSettingsState {
     String? lastConnectionMessage,
     bool? lastConnectionSuccess,
     bool? experimentalFeaturesEnabled,
+    bool? emulateIosEnabled,
+    bool? ugcTermsAccepted,
     Object? serverName = _unset,
     Object? serverVersion = _unset,
     Object? serverEnvironment = _unset,
@@ -179,6 +185,8 @@ class SyncSettingsState {
       lastConnectionSuccess: lastConnectionSuccess ?? this.lastConnectionSuccess,
       experimentalFeaturesEnabled:
           experimentalFeaturesEnabled ?? this.experimentalFeaturesEnabled,
+      emulateIosEnabled: emulateIosEnabled ?? this.emulateIosEnabled,
+      ugcTermsAccepted: ugcTermsAccepted ?? this.ugcTermsAccepted,
       serverName: identical(serverName, _unset)
           ? this.serverName
           : serverName as String?,
@@ -225,6 +233,8 @@ class SyncSettingsNotifier extends Notifier<SyncSettingsState> {
       deviceId: prefs?.getString('device_id') ?? const Uuid().v4(),
       serverUrl: resolveDefaultServerUrl(prefs: prefs, environment: env, sku: currentSku),
       experimentalFeaturesEnabled: prefs?.getBool('experimental_features_enabled') ?? false,
+      emulateIosEnabled: prefs?.getBool('debug_emulate_ios') ?? false,
+      ugcTermsAccepted: prefs?.getBool('ugc_terms_accepted') ?? false,
     );
     if (prefs != null && !prefs.containsKey('device_id')) {
       prefs.setString('device_id', initialState.deviceId);
@@ -240,6 +250,16 @@ class SyncSettingsNotifier extends Notifier<SyncSettingsState> {
   void setExperimentalFeaturesEnabled(bool enabled) {
     _prefs?.setBool('experimental_features_enabled', enabled);
     state = state.copyWith(experimentalFeaturesEnabled: enabled);
+  }
+
+  void setEmulateIosEnabled(bool enabled) {
+    _prefs?.setBool('debug_emulate_ios', enabled);
+    state = state.copyWith(emulateIosEnabled: enabled);
+  }
+
+  void setUgcTermsAccepted(bool accepted) {
+    _prefs?.setBool('ugc_terms_accepted', accepted);
+    state = state.copyWith(ugcTermsAccepted: accepted);
   }
 
   void setSku(String sku) {

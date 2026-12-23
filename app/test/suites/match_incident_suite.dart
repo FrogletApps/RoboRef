@@ -786,6 +786,7 @@ void main() {
       updatedAt: now,
       editHistoryJson: '[]',
       photoIdsJson: '[]',
+      reportsJson: '[]',
       forJudges: false,
       isDeleted: false,
       version: 1,

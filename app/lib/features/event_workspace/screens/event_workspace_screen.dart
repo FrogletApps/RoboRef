@@ -20,7 +20,9 @@ import '../../settings/screens/settings_screen.dart';
 import '../../settings/state/sync_settings_controller.dart';
 import '../../../core/utils/sku_utils.dart';
 
+import '../../sharing/widgets/acceptable_use_dialog.dart';
 import '../../sharing/widgets/event_share_sheet.dart';
+import '../../sharing/state/moderation_controller.dart';
 import '../../sharing/state/share_controller.dart';
 import '../../sharing/models/share_models.dart';
 
@@ -113,23 +115,26 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
 
         final cleanJoinShare = joinShare?.trim().toUpperCase();
         if (cleanJoinShare != null && cleanJoinShare.isNotEmpty && mounted) {
-          final joined = await ref.read(shareControllerProvider.notifier).joinShare(
-                shareId: cleanJoinShare,
-                sku: requestedSku,
-              );
-          if (!joined && mounted) {
-            final errorMessage = ref.read(shareControllerProvider).errorMessage ??
-                context.l10n.errorCouldNotJoinShareSession;
-            ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-              SnackBar(
-                content: Text(
-                  errorMessage,
-                  style: TextStyle(color: Theme.of(context).colorScheme.onError),
+          final agreed = await ensureAcceptableUseAgreed(context, ref);
+          if (agreed && mounted) {
+            final joined = await ref.read(shareControllerProvider.notifier).joinShare(
+                  shareId: cleanJoinShare,
+                  sku: requestedSku,
+                );
+            if (!joined && mounted) {
+              final errorMessage = ref.read(shareControllerProvider).errorMessage ??
+                  context.l10n.errorCouldNotJoinShareSession;
+              ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                SnackBar(
+                  content: Text(
+                    errorMessage,
+                    style: TextStyle(color: Theme.of(context).colorScheme.onError),
+                  ),
+                  backgroundColor: Theme.of(context).colorScheme.error,
+                  duration: const Duration(seconds: 6),
                 ),
-                backgroundColor: Theme.of(context).colorScheme.error,
-                duration: const Duration(seconds: 6),
-              ),
-            );
+              );
+            }
           }
         }
       } catch (_) {}
@@ -298,6 +303,7 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
 
     final isReloadingMatches = ref.watch(matchScheduleControllerProvider);
     final isReloadingTeams = ref.watch(teamListControllerProvider);
+    final unreadReportCount = ref.watch(unreadReportCountProvider);
 
     List<Widget> buildActions() {
       final List<Widget> list = [];
@@ -504,6 +510,20 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
             ),
           ),
           child: shareIcon,
+        );
+      }
+
+      if (isEventShared && role == ShareRole.admin && unreadReportCount > 0) {
+        list.add(
+          IconButton(
+            key: const ValueKey('workspace_share_reports_warning_button'),
+            icon: Icon(
+              Icons.warning_amber_rounded,
+              color: isDark ? Colors.amber.shade300 : Colors.amber.shade800,
+            ),
+            tooltip: context.l10n.workspaceUserReportsWarningTooltip(unreadReportCount),
+            onPressed: () => _showShareSheet(context, settings.currentSku),
+          ),
         );
       }
 

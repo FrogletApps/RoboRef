@@ -4,6 +4,7 @@ import '../../event_selection/state/event_controller.dart';
 import '../../settings/state/sync_settings_controller.dart';
 import '../../sharing/state/share_controller.dart';
 import '../models/note_edit_entry.dart';
+import '../models/note_report_entry.dart';
 import 'incident_controller.dart';
 
 /// Streams the persisted `RefereeNames` rows (display name + share join order) from Drift.
@@ -148,12 +149,13 @@ class RefereeNameResolutionState {
     return null;
   }
 
-  /// Resolves display names ensuring that all device UUIDs referenced by [note]
-  /// and [editHistory] are included in disambiguation (even when rendered standalone
-  /// outside an active event note stream).
+  /// Resolves display names ensuring that all device UUIDs referenced by [note],
+  /// [editHistory], and [reports] are included in disambiguation (even when rendered
+  /// standalone outside an active event note stream).
   Map<String, String> displayNamesForNote({
     required IncidentNote note,
     required List<NoteEditEntry> editHistory,
+    List<NoteReportEntry> reports = const [],
   }) {
     final missingIds = <String, String>{};
     final extraOrderHints = <String, int>{};
@@ -178,6 +180,9 @@ class RefereeNameResolutionState {
     checkActor(note.deviceId, note.refereeName, note.createdAt);
     for (final edit in editHistory) {
       checkActor(edit.editedByDeviceId, edit.editedBy, edit.editedAt);
+    }
+    for (final report in reports) {
+      checkActor(report.reportedByDeviceId, report.reportedBy, report.reportedAt);
     }
 
     if (missingIds.isEmpty) {
@@ -255,10 +260,10 @@ final refereeNameResolutionProvider =
     }
   } catch (_) {}
 
-  // 3. Active tournament notes (all creators & editors in the current event)
+  // 3. Active tournament notes (all creators, editors, and reporters in the current event)
   final noteFirstActivity = <String, int>{};
   try {
-    final notes = ref.watch(activeTournamentNotesProvider).value;
+    final notes = ref.watch(rawActiveTournamentNotesProvider).value;
     if (notes != null) {
       for (final note in notes) {
         final creatorId = note.deviceId.trim();
@@ -287,6 +292,22 @@ final refereeNameResolutionProvider =
               final prev = noteFirstActivity[editorId];
               if (prev == null || edit.editedAt < prev) {
                 noteFirstActivity[editorId] = edit.editedAt;
+              }
+            }
+          }
+        }
+        for (final report in parseNoteReports(note.reportsJson)) {
+          final reporterId = report.reportedByDeviceId.trim();
+          final reporterName = report.reportedBy.trim();
+          if (reporterId.isNotEmpty) {
+            activeEventDeviceIds.add(reporterId);
+            if (reporterName.isNotEmpty && !baseNames.containsKey(reporterId)) {
+              baseNames[reporterId] = reporterName;
+            }
+            if (report.reportedAt > 0) {
+              final prev = noteFirstActivity[reporterId];
+              if (prev == null || report.reportedAt < prev) {
+                noteFirstActivity[reporterId] = report.reportedAt;
               }
             }
           }

@@ -11,6 +11,7 @@ import '../core/utils/sku_utils.dart';
 import '../core/utils/team_utils.dart';
 import '../core/utils/match_utils.dart';
 import '../features/incidents/models/note_edit_entry.dart';
+import '../features/incidents/models/note_report_entry.dart';
 import '../features/incidents/services/photo_constants.dart';
 
 part 'app_database.g.dart';
@@ -36,7 +37,7 @@ class AppDatabase extends _$AppDatabase {
         );
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   Future<Set<String>> _getTableColumns(String tableName) async {
     final rows = await customSelect('PRAGMA table_info("$tableName")').get();
@@ -91,6 +92,12 @@ class AppDatabase extends _$AppDatabase {
       }
       await customStatement(
         'UPDATE "${incidentNotes.actualTableName}" SET "photo_ids_json" = \'[]\' WHERE "photo_ids_json" IS NULL',
+      );
+      if (!noteCols.contains('reports_json')) {
+        await m.addColumn(incidentNotes, incidentNotes.reportsJson);
+      }
+      await customStatement(
+        'UPDATE "${incidentNotes.actualTableName}" SET "reports_json" = \'[]\' WHERE "reports_json" IS NULL',
       );
       if (!noteCols.contains('for_judges')) {
         await m.addColumn(incidentNotes, incidentNotes.forJudges);
@@ -421,6 +428,7 @@ class AppDatabase extends _$AppDatabase {
         String? refereeName,
         int createdAt,
         List<NoteEditEntry> history,
+        List<NoteReportEntry> reports,
       ) {
         final cleanId = deviceId?.trim() ?? '';
         final cleanName = refereeName?.trim() ?? '';
@@ -446,17 +454,34 @@ class AppDatabase extends _$AppDatabase {
             ));
           }
         }
+        for (final report in reports) {
+          final reporterId = report.reportedByDeviceId.trim();
+          final reporterName = report.reportedBy.trim();
+          if (reporterId.isNotEmpty && reporterName.isNotEmpty) {
+            nameObservations.add((
+              deviceId: reporterId,
+              refereeName: reporterName,
+              updatedAt: report.reportedAt,
+              isAuthoritative: false,
+              joinedAt: null,
+            ));
+          }
+        }
       }
 
       for (final entry in entries) {
         final incomingHistory = entry.editHistoryJson.present
             ? parseNoteEditHistory(entry.editHistoryJson.value)
             : const <NoteEditEntry>[];
+        final incomingReports = entry.reportsJson.present
+            ? parseNoteReports(entry.reportsJson.value)
+            : const <NoteReportEntry>[];
         collectObservations(
           entry.deviceId.present ? entry.deviceId.value : null,
           entry.refereeName.present ? entry.refereeName.value : null,
           entry.createdAt.present ? entry.createdAt.value : 0,
           incomingHistory,
+          incomingReports,
         );
 
         final existing = entry.id.present ? existingById[entry.id.value] : null;
@@ -474,8 +499,11 @@ class AppDatabase extends _$AppDatabase {
 
         final localHistory = parseNoteEditHistory(existing.editHistoryJson);
         final mergedHistory = mergeNoteEditHistories(localHistory, incomingHistory);
+        final localReports = parseNoteReports(existing.reportsJson);
+        final mergedReports = mergeNoteReports(localReports, incomingReports);
         final mergedEntry = entry.copyWith(
           editHistoryJson: Value(encodeNoteEditHistory(mergedHistory)),
+          reportsJson: Value(encodeNoteReports(mergedReports)),
         );
 
         await (update(incidentNotes)..where((t) => t.id.equals(existing.id)))

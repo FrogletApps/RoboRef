@@ -30,6 +30,7 @@ import 'package:roboref/features/home/screens/changelog_screen.dart';
 import 'package:roboref/features/home/screens/home_screen.dart';
 import 'package:roboref/features/home/screens/share_screen.dart';
 import 'package:roboref/features/incidents/models/note_edit_entry.dart';
+import 'package:roboref/features/incidents/models/note_report_entry.dart';
 import 'package:roboref/features/incidents/screens/incident_logger_screen.dart';
 import 'package:roboref/features/incidents/state/incident_controller.dart';
 import 'package:roboref/features/incidents/widgets/note_edit_history_sheet.dart';
@@ -43,6 +44,7 @@ import 'package:roboref/features/settings/state/sync_settings_controller.dart';
 import 'package:roboref/features/sharing/models/share_models.dart';
 import 'package:roboref/features/sharing/state/share_controller.dart';
 import 'package:roboref/features/sharing/widgets/event_share_sheet.dart';
+import 'package:roboref/features/sharing/widgets/user_reports_screen.dart';
 import 'package:roboref/features/teams/screens/team_list_screen.dart';
 import 'package:roboref/l10n/app_localizations.dart';
 
@@ -642,6 +644,7 @@ void main() {
           updatedAt: nowMs,
           editHistoryJson: '[]',
           photoIdsJson: jsonEncode(['p-ok', 'p-exp', 'p-pend']),
+          reportsJson: '[]',
           forJudges: false,
           isDeleted: false,
           version: 1,
@@ -751,6 +754,7 @@ void main() {
             ),
           ]),
           photoIdsJson: '[]',
+          reportsJson: '[]',
           forJudges: false,
           isDeleted: false,
           version: 2,
@@ -1002,6 +1006,89 @@ void main() {
         );
         await tester.pumpAndSettle();
         await expectPassesScreenReaderTreeAudit(tester, screenName: 'EventShareSheet');
+
+        // 8b. EventShareSheet (Member with Hide button) & UserReportsScreen
+        final sharedMemberState = EventShareState(
+          sku: 'RE-V5RC-26-4487',
+          isShared: true,
+          shareId: 'ABC123',
+          role: ShareRole.member,
+          adminDeviceId: 'dev-host',
+          adminRefereeName: 'Head Referee Jane',
+          participants: [
+            ShareParticipantModel(
+              deviceId: 'dev-host',
+              refereeName: 'Head Referee Jane',
+              role: ShareRole.admin,
+              joinedAt: 1000,
+            ),
+            ShareParticipantModel(
+              deviceId: 'test-device-uuid',
+              refereeName: 'Member Ref',
+              role: ShareRole.member,
+              joinedAt: 2000,
+            ),
+          ],
+        );
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump();
+        await tester.pumpWidget(
+          buildTestableScreen(
+            extraOverrides: [
+              shareControllerProvider.overrideWith(() => _FakeShareController(sharedMemberState)),
+            ],
+            child: const Scaffold(body: EventShareSheet(sku: 'RE-V5RC-26-4487')),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await expectPassesScreenReaderTreeAudit(tester, screenName: 'EventShareSheet (Member)');
+
+        await testDb.into(testDb.incidentNotes).insert(
+          IncidentNotesCompanion.insert(
+            id: 'sr-reported-note',
+            sku: 'RE-V5RC-26-4487',
+            teamNumber: '1114A',
+            matchId: const Value('Q 12'),
+            ruleCodesJson: '["SG1"]',
+            severity: 'minor',
+            notes: 'Reported note for semantics audit',
+            refereeName: 'Ref Alice',
+            deviceId: 'dev-alice',
+            createdAt: nowMs,
+            updatedAt: nowMs + 1000,
+            reportsJson: Value(
+              encodeNoteReports([
+                NoteReportEntry(
+                  reportedBy: 'Ref Bob',
+                  reportedByDeviceId: 'dev-bob',
+                  reportedAt: nowMs + 1000,
+                ),
+              ]),
+            ),
+          ),
+        );
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump();
+        await tester.pumpWidget(
+          buildTestableScreen(
+            extraOverrides: [
+              shareControllerProvider.overrideWith(() => _FakeShareController(sharedAdminState)),
+            ],
+            child: const Scaffold(body: EventShareSheet(sku: 'RE-V5RC-26-4487')),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await expectPassesScreenReaderTreeAudit(tester, screenName: 'EventShareSheet (Admin with User Reports)');
+
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump();
+        await tester.pumpWidget(
+          buildTestableScreen(
+            child: const UserReportsScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await expectPassesScreenReaderTreeAudit(tester, screenName: 'UserReportsScreen');
 
         // 9. EventImportSheet, ChangeLogScreen, PrivacyPolicyScreen
         await tester.pumpWidget(const SizedBox());

@@ -206,7 +206,7 @@ void main() {
 
   group('SettingsScreen Experimental Features Flow', () {
     testWidgets('shows warning dialog on enabling and toggles visibility of TM CSV import', (tester) async {
-      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.physicalSize = const Size(800, 1800);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
         tester.view.resetPhysicalSize();
@@ -233,7 +233,10 @@ void main() {
       await tester.pumpAndSettle();
 
       // Verify initial state: Checkbox is unchecked, TM CSV button and Language dropdown are absent
-      final checkboxFinder = find.byType(CheckboxListTile);
+      final checkboxFinder = find.widgetWithText(
+        CheckboxListTile,
+        'Enable extra features that may not work as intended',
+      );
       expect(checkboxFinder, findsOneWidget);
       expect(tester.widget<CheckboxListTile>(checkboxFinder).value, isFalse);
       expect(find.text('Import Event Data (TM CSV)'), findsNothing);
@@ -340,7 +343,13 @@ void main() {
 
       expect(find.text('Experimental Features'), findsOneWidget);
       expect(find.text('Enable extra features that may not work as intended'), findsOneWidget);
-      expect(find.byType(CheckboxListTile), findsOneWidget);
+      expect(
+        find.widgetWithText(
+          CheckboxListTile,
+          'Enable extra features that may not work as intended',
+        ),
+        findsOneWidget,
+      );
 
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
@@ -373,7 +382,13 @@ void main() {
 
       expect(find.text('Experimental Features'), findsOneWidget);
       expect(find.text('Enable extra features that may not work as intended'), findsOneWidget);
-      expect(find.byType(CheckboxListTile), findsOneWidget);
+      expect(
+        find.widgetWithText(
+          CheckboxListTile,
+          'Enable extra features that may not work as intended',
+        ),
+        findsOneWidget,
+      );
 
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();

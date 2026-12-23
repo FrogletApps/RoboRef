@@ -10,6 +10,7 @@ import '../../event_selection/state/event_controller.dart';
 import '../../incidents/state/incident_controller.dart';
 import '../../settings/state/sync_settings_controller.dart';
 import '../../sharing/state/share_controller.dart';
+import '../../sharing/widgets/acceptable_use_dialog.dart';
 import '../../sharing/widgets/event_share_sheet.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -63,25 +64,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ref.read(syncSettingsProvider.notifier).setSku(cleanSku);
         }
 
-        if (joinShareParam != null && joinShareParam.trim().isNotEmpty) {
-          final cleanShareId = joinShareParam.trim().toUpperCase();
-          final joined = await ref.read(shareControllerProvider.notifier).joinShare(
-            shareId: cleanShareId,
-            sku: cleanSku,
-          );
-          if (!joined && mounted) {
-            final errorMessage = ref.read(shareControllerProvider).errorMessage ??
-                context.l10n.errorCouldNotJoinShareSession;
-            ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-              SnackBar(
-                content: Text(
-                  errorMessage,
-                  style: TextStyle(color: Theme.of(context).colorScheme.onError),
-                ),
-                backgroundColor: Theme.of(context).colorScheme.error,
-                duration: const Duration(seconds: 6),
-              ),
+        if (joinShareParam != null && joinShareParam.trim().isNotEmpty && mounted) {
+          final agreed = await ensureAcceptableUseAgreed(context, ref);
+          if (agreed && mounted) {
+            final cleanShareId = joinShareParam.trim().toUpperCase();
+            final joined = await ref.read(shareControllerProvider.notifier).joinShare(
+              shareId: cleanShareId,
+              sku: cleanSku,
             );
+            if (!joined && mounted) {
+              final errorMessage = ref.read(shareControllerProvider).errorMessage ??
+                  context.l10n.errorCouldNotJoinShareSession;
+              ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                SnackBar(
+                  content: Text(
+                    errorMessage,
+                    style: TextStyle(color: Theme.of(context).colorScheme.onError),
+                  ),
+                  backgroundColor: Theme.of(context).colorScheme.error,
+                  duration: const Duration(seconds: 6),
+                ),
+              );
+            }
           }
         }
 

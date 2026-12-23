@@ -354,6 +354,7 @@ void main() {
         updatedAt: nowMs,
         editHistoryJson: '[]',
         photoIdsJson: '[]',
+        reportsJson: '[]',
         forJudges: false,
         isDeleted: false,
         version: 1,

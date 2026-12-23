@@ -6,7 +6,9 @@ import 'package:uuid/uuid.dart';
 import '../../../database/app_database.dart';
 import '../../../core/network/sync_client.dart';
 import '../../settings/state/sync_settings_controller.dart';
+import '../../sharing/state/moderation_controller.dart';
 import '../models/note_edit_entry.dart';
+import '../models/note_report_entry.dart';
 import '../services/photo_constants.dart';
 
 class PendingPhotoAttachment {
@@ -31,12 +33,33 @@ final databaseProvider = Provider<AppDatabase>((ref) {
   return db;
 });
 
-// Stream of notes for the currently active tournament SKU
-final activeTournamentNotesProvider = StreamProvider.autoDispose<List<IncidentNote>>((ref) {
+// Unfiltered stream of all non-deleted notes for the currently active tournament SKU.
+// Used by referee name resolution and admin User Reports so hiding a participant locally
+// never breaks disambiguation or hides reported content from admins.
+final rawActiveTournamentNotesProvider = StreamProvider.autoDispose<List<IncidentNote>>((ref) {
   try {
     final db = ref.watch(databaseProvider);
     final settings = ref.watch(syncSettingsProvider);
     return db.watchNotesForSku(settings.currentSku).handleError((_) => <IncidentNote>[]);
+  } catch (_) {
+    return Stream.value(<IncidentNote>[]);
+  }
+});
+
+// Stream of visible notes for the currently active tournament SKU (excludes locally hidden participants).
+final activeTournamentNotesProvider = StreamProvider.autoDispose<List<IncidentNote>>((ref) {
+  try {
+    final db = ref.watch(databaseProvider);
+    final settings = ref.watch(syncSettingsProvider);
+    final hiddenDeviceIds = ref.watch(hiddenParticipantsProvider);
+    return db
+        .watchNotesForSku(settings.currentSku)
+        .map((notes) => hiddenDeviceIds.isEmpty
+            ? notes
+            : notes
+                .where((note) => !hiddenDeviceIds.contains(note.deviceId.trim()))
+                .toList())
+        .handleError((_) => <IncidentNote>[]);
   } catch (_) {
     return Stream.value(<IncidentNote>[]);
   }
@@ -271,6 +294,49 @@ class IncidentController extends Notifier<AsyncValue<void>> {
     triggerSync();
   }
 
+  /// Report/flag an incident note for review by the event admin.
+  /// Returns `true` if a new report was recorded, or `false` if this device
+  /// already reported the note or the note no longer exists.
+  Future<bool> reportNote(String id) async {
+    final existing = await (_db.select(_db.incidentNotes)..where((tbl) => tbl.id.equals(id))).getSingleOrNull();
+    if (existing == null || existing.isDeleted) return false;
+
+    final existingReports = parseNoteReports(existing.reportsJson);
+    final reporterDeviceId = _settings.deviceId.trim();
+    if (reporterDeviceId.isNotEmpty &&
+        existingReports.any((r) => r.reportedByDeviceId.trim() == reporterDeviceId)) {
+      return false;
+    }
+
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final updatedAt = now <= existing.updatedAt ? existing.updatedAt + 1 : now;
+    final updatedReports = [
+      ...existingReports,
+      NoteReportEntry(
+        reportedBy: _settings.refereeName,
+        reportedByDeviceId: _settings.deviceId,
+        reportedAt: updatedAt,
+      ),
+    ];
+
+    await (_db.update(_db.incidentNotes)..where((tbl) => tbl.id.equals(id))).write(
+      IncidentNotesCompanion(
+        updatedAt: Value(updatedAt),
+        reportsJson: Value(encodeNoteReports(updatedReports)),
+        isSynced: const Value(false),
+      ),
+    );
+    await _db.upsertRefereeName(
+      deviceId: _settings.deviceId,
+      refereeName: _settings.refereeName,
+      updatedAt: updatedAt,
+      isAuthoritative: true,
+    );
+
+    triggerSync();
+    return true;
+  }
+
   /// Attempt an immediate download for a single remote photo that is not yet cached locally.
   Future<bool> retryDownloadPhoto(String photoId) async {
     if (!ref.mounted) return false;
@@ -407,6 +473,10 @@ class IncidentController extends Notifier<AsyncValue<void>> {
               : null;
           final hasPhotoIds = r.containsKey('photoIds') && r['photoIds'] != null;
           final parsedPhotoIds = hasPhotoIds ? parsePhotoIdsDynamic(r['photoIds']) : null;
+          final hasReports = r.containsKey('reports') && r['reports'] != null;
+          final parsedReports = hasReports
+              ? encodeNoteReports(parseNoteReportsDynamic(r['reports']))
+              : null;
           final hasForJudges = r.containsKey('forJudges') && r['forJudges'] != null;
           final rawForJudges = r['forJudges'];
           final parsedForJudges = rawForJudges is bool
@@ -437,6 +507,9 @@ class IncidentController extends Notifier<AsyncValue<void>> {
                   : const Value.absent(),
               photoIdsJson: parsedPhotoIds != null
                   ? Value(jsonEncode(parsedPhotoIds))
+                  : const Value.absent(),
+              reportsJson: parsedReports != null
+                  ? Value(parsedReports)
                   : const Value.absent(),
               forJudges: hasForJudges ? Value(parsedForJudges) : const Value.absent(),
               isDeleted: Value(isDeleted),

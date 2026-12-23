@@ -11,14 +11,21 @@ import '../../event_selection/state/event_controller.dart';
 import '../../incidents/state/referee_name_provider.dart';
 import '../../settings/state/sync_settings_controller.dart';
 import '../models/share_models.dart';
+import '../state/moderation_controller.dart';
 import '../state/share_controller.dart';
+import 'acceptable_use_dialog.dart';
+import 'user_reports_screen.dart';
 
 class EventShareSheet extends ConsumerStatefulWidget {
   final String sku;
+  final bool? overrideIsWeb;
+  final TargetPlatform? overrideTargetPlatform;
 
   const EventShareSheet({
     super.key,
     required this.sku,
+    this.overrideIsWeb,
+    this.overrideTargetPlatform,
   });
 
   @override
@@ -76,6 +83,13 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
     if (_conflictCodeError != null) {
       setState(() => _conflictCodeError = null);
     }
+    final agreed = await ensureAcceptableUseAgreed(
+      context,
+      ref,
+      overrideIsWeb: widget.overrideIsWeb,
+      overrideTargetPlatform: widget.overrideTargetPlatform,
+    );
+    if (!agreed || !context.mounted) return;
     final success = await ref
         .read(shareControllerProvider.notifier)
         .joinShare(shareId: code, sku: widget.sku);
@@ -430,6 +444,13 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
           onPressed: _isChecking
               ? null
               : () async {
+                  final agreed = await ensureAcceptableUseAgreed(
+                    context,
+                    ref,
+                    overrideIsWeb: widget.overrideIsWeb,
+                    overrideTargetPlatform: widget.overrideTargetPlatform,
+                  );
+                  if (!agreed || !mounted) return;
                   setState(() {
                     _isChecking = true;
                     _conflictCodeError = null;
@@ -738,6 +759,13 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
                   if (_conflictCodeError != null) {
                     setState(() => _conflictCodeError = null);
                   }
+                  final agreed = await ensureAcceptableUseAgreed(
+                    context,
+                    ref,
+                    overrideIsWeb: widget.overrideIsWeb,
+                    overrideTargetPlatform: widget.overrideTargetPlatform,
+                  );
+                  if (!agreed || !mounted) return;
                   await ref
                       .read(shareControllerProvider.notifier)
                       .createShare(widget.sku, force: true);
@@ -780,6 +808,10 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
     );
     final participantCount = participants.length;
     final resolution = ref.watch(refereeNameResolutionProvider);
+    final totalReportCount = ref.watch(totalReportCountProvider);
+    final unreadReportCount = ref.watch(unreadReportCountProvider);
+    final activeReportKeys = ref.watch(activeReportKeysProvider);
+    final hiddenParticipants = ref.watch(hiddenParticipantsProvider);
 
     // Build disambiguated display names for the share session participants while
     // respecting participant names reported by the session and keeping numbering
@@ -879,6 +911,79 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
             ],
           ),
         ),
+        if (isAdmin && totalReportCount > 0) ...[
+          const SizedBox(height: 12),
+          OutlinedButton(
+            key: const ValueKey('event_share_user_reports_button'),
+            style: OutlinedButton.styleFrom(
+              backgroundColor: unreadReportCount > 0
+                  ? Colors.amber.withValues(alpha: isDark ? 0.16 : 0.12)
+                  : Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+              foregroundColor: unreadReportCount > 0
+                  ? (isDark ? Colors.amber.shade200 : const Color(0xFF92400E))
+                  : Theme.of(context).colorScheme.onSurface,
+              side: BorderSide(
+                color: unreadReportCount > 0
+                    ? (isDark ? Colors.amber.shade400 : Colors.amber.shade700)
+                    : Theme.of(context).colorScheme.outlineVariant,
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            onPressed: () {
+              ref.read(seenReportsProvider.notifier).markReportsSeen(
+                    sku: widget.sku,
+                    activeReportKeys: activeReportKeys,
+                  );
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const UserReportsScreen(),
+                ),
+              );
+            },
+            child: Semantics(
+              label: context.l10n.eventShareUserReportsSemantics(totalReportCount),
+              excludeSemantics: true,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    unreadReportCount > 0
+                        ? Icons.warning_amber_rounded
+                        : Icons.flag_outlined,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    context.l10n.eventShareUserReportsButton,
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    key: const ValueKey('event_share_user_reports_count'),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: unreadReportCount > 0
+                          ? (isDark ? Colors.amber.shade300 : Colors.amber.shade800)
+                          : Theme.of(context).colorScheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      '$totalReportCount',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: unreadReportCount > 0
+                            ? (isDark ? Colors.black : Colors.white)
+                            : Theme.of(context).colorScheme.onPrimaryContainer,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: 16),
 
         // QR Code & Join Code Card
@@ -998,43 +1103,60 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
               final isMe = participant.deviceId == settings.deviceId;
               final isItemAdmin = participant.role == ShareRole.admin;
               final canRename = isMe || isAdmin;
+              final isHidden =
+                  !isAdmin && !isMe && hiddenParticipants.contains(participant.deviceId.trim());
               final displayName = resolveRefereeName(
                 deviceId: participant.deviceId,
                 fallbackName: participant.refereeName,
                 refereeNames: participantDisplayNames,
               );
+              final shownName = isHidden
+                  ? context.l10n.eventShareHiddenParticipantLabel
+                  : displayName;
               final currentBaseName = isMe && settings.refereeName.trim().isNotEmpty
                   ? settings.refereeName.trim()
                   : participant.refereeName.trim();
 
               return ListTile(
                 dense: true,
-                onTap: () => isMe
-                    ? _showRenameRefereeDialog(
-                        context,
-                        targetDeviceId: participant.deviceId,
-                        currentBaseName: currentBaseName,
-                        currentDisplayName: displayName,
-                        isMe: true,
-                      )
-                    : _showRefereePreviousNamesDialog(context, participant, displayName),
+                onTap: isHidden
+                    ? null
+                    : () => isMe
+                        ? _showRenameRefereeDialog(
+                            context,
+                            targetDeviceId: participant.deviceId,
+                            currentBaseName: currentBaseName,
+                            currentDisplayName: displayName,
+                            isMe: true,
+                          )
+                        : _showRefereePreviousNamesDialog(context, participant, displayName),
                 leading: CircleAvatar(
                   radius: 14,
-                  backgroundColor: isItemAdmin ? Colors.green.shade700 : Colors.blue.shade700,
+                  backgroundColor: isHidden
+                      ? Theme.of(context).colorScheme.surfaceContainerHighest
+                      : (isItemAdmin ? Colors.green.shade700 : Colors.blue.shade700),
                   child: Icon(
-                    isItemAdmin ? Icons.shield : Icons.person,
+                    isHidden
+                        ? Icons.visibility_off_outlined
+                        : (isItemAdmin ? Icons.shield : Icons.person),
                     size: 16,
-                    color: Colors.white,
+                    color: isHidden
+                        ? Theme.of(context).colorScheme.onSurfaceVariant
+                        : Colors.white,
                   ),
                 ),
                 title: Row(
                   children: [
                     Flexible(
                       child: Text(
-                        displayName,
+                        shownName,
                         style: TextStyle(
                           fontWeight: isMe ? FontWeight.bold : FontWeight.normal,
                           fontSize: 13.5,
+                          color: isHidden
+                              ? Theme.of(context).colorScheme.onSurfaceVariant
+                              : null,
+                          fontStyle: isHidden ? FontStyle.italic : FontStyle.normal,
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -1075,6 +1197,24 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
                         ),
                       ),
                     ],
+                    if (isHidden) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          context.l10n.eventShareBadgeHidden,
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
                 trailing: Row(
@@ -1094,16 +1234,34 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
                           isMe: isMe,
                         ),
                       ),
-                    IconButton(
-                      icon: const Icon(Icons.info_outline, size: 18),
-                      tooltip: context.l10n.eventSharePreviousNamesForTooltip(displayName),
-                      onPressed: () => _showRefereePreviousNamesDialog(context, participant, displayName),
-                    ),
+                    if (!isHidden)
+                      IconButton(
+                        icon: const Icon(Icons.info_outline, size: 18),
+                        tooltip: context.l10n.eventSharePreviousNamesForTooltip(displayName),
+                        onPressed: () => _showRefereePreviousNamesDialog(context, participant, displayName),
+                      ),
                     if (isAdmin && !isMe)
                       IconButton(
                         icon: const Icon(Icons.person_remove_outlined, size: 18, color: Colors.redAccent),
                         tooltip: context.l10n.eventShareRemoveParticipantTooltip(displayName),
                         onPressed: () => _confirmRemoveParticipant(context, participant, displayName),
+                      ),
+                    if (!isAdmin && !isMe)
+                      IconButton(
+                        key: ValueKey('event_share_hide_participant_${participant.deviceId}'),
+                        icon: Icon(
+                          isHidden ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                          size: 18,
+                          color: isHidden
+                              ? Theme.of(context).colorScheme.primary
+                              : Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                        tooltip: isHidden
+                            ? context.l10n.eventShareUnhideParticipantTooltip(shownName)
+                            : context.l10n.eventShareHideParticipantTooltip(displayName),
+                        onPressed: () => isHidden
+                            ? _unhideParticipant(context, participant, displayName)
+                            : _confirmHideParticipant(context, participant, displayName),
                       ),
                   ],
                 ),
@@ -1183,6 +1341,58 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
                 currentDisplayName,
                 updatedName,
               ),
+      );
+    }
+  }
+
+  void _confirmHideParticipant(
+    BuildContext context,
+    ShareParticipantModel participant,
+    String displayName,
+  ) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(ctx.l10n.eventShareHideParticipantTitle(displayName)),
+        content: Text(ctx.l10n.eventShareHideParticipantConfirm(displayName)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(ctx.l10n.commonCancel),
+          ),
+          FilledButton(
+            key: const ValueKey('event_share_hide_confirm_button'),
+            onPressed: () async {
+              Navigator.of(ctx).pop();
+              await ref.read(hiddenParticipantsProvider.notifier).hideParticipant(
+                    sku: widget.sku,
+                    deviceId: participant.deviceId,
+                  );
+              if (mounted) {
+                _showInlineNotice(
+                  this.context.l10n.eventShareParticipantHiddenSnackbar(displayName),
+                );
+              }
+            },
+            child: Text(ctx.l10n.eventShareHideButton),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _unhideParticipant(
+    BuildContext context,
+    ShareParticipantModel participant,
+    String displayName,
+  ) async {
+    await ref.read(hiddenParticipantsProvider.notifier).unhideParticipant(
+          sku: widget.sku,
+          deviceId: participant.deviceId,
+        );
+    if (mounted) {
+      _showInlineNotice(
+        this.context.l10n.eventShareParticipantUnhiddenSnackbar(displayName),
       );
     }
   }

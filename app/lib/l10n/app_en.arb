@@ -2804,5 +2804,181 @@
   "headerRoboRefHomeTooltip": "RoboRef Home",
   "@headerRoboRefHomeTooltip": {
     "description": "Tooltip and semantic label for the RoboRef logo button in page headers that returns to the home screen"
+  },
+  "settingsDebugModeSection": "Debug Mode",
+  "@settingsDebugModeSection": {
+    "description": "Section header for debug tools shown only in local or test deployments"
+  },
+  "settingsDebugEmulateIosLabel": "Emulate iOS",
+  "@settingsDebugEmulateIosLabel": {
+    "description": "Checkbox label in Debug Mode to emulate iOS-only features on non-iOS devices"
+  },
+  "settingsDebugEmulateIosDescription": "Test iOS-only features without an iOS device",
+  "@settingsDebugEmulateIosDescription": {
+    "description": "Subtitle under the Emulate iOS checkbox in Debug Mode"
+  },
+  "settingsDebugResetTermsButton": "Reset Acceptable Use Agreement",
+  "@settingsDebugResetTermsButton": {
+    "description": "Debug button to clear accepted Acceptable Use Agreement state for re-testing"
+  },
+  "settingsDebugResetTermsSnackbar": "Acceptable Use Agreement reset.",
+  "@settingsDebugResetTermsSnackbar": {
+    "description": "Snackbar confirmation after resetting the Acceptable Use Agreement in Debug Mode"
+  },
+  "acceptableUseTitle": "Acceptable Use Agreement",
+  "@acceptableUseTitle": {
+    "description": "Dialog title for the iOS-only Acceptable Use Agreement shown before creating or joining a shared event"
+  },
+  "acceptableUseIntro": "Shared event sessions allow referees to share notes, display names, and photos across devices.",
+  "@acceptableUseIntro": {
+    "description": "Introductory paragraph of the Acceptable Use Agreement dialog"
+  },
+  "acceptableUsePolicy": "RoboRef has zero tolerance for objectionable, abusive, harassing, offensive, or inappropriate content or behavior.",
+  "@acceptableUsePolicy": {
+    "description": "Zero-tolerance policy paragraph in the Acceptable Use Agreement dialog"
+  },
+  "acceptableUseControls": "Participants can report objectionable content to the event admin and hide other participants at any time. Event admins can remove participants who violate these guidelines.",
+  "@acceptableUseControls": {
+    "description": "Moderation controls paragraph in the Acceptable Use Agreement dialog"
+  },
+  "acceptableUseAgreeButton": "I Agree",
+  "@acceptableUseAgreeButton": {
+    "description": "Primary confirmation button on the Acceptable Use Agreement dialog"
+  },
+  "incidentsMoreOptionsTooltip": "More options",
+  "@incidentsMoreOptionsTooltip": {
+    "description": "Tooltip for the More dropdown menu button next to Edit and Delete on a note card"
+  },
+  "incidentsReportContentAction": "Report Content",
+  "@incidentsReportContentAction": {
+    "description": "Menu item label inside the note More dropdown menu to report objectionable content"
+  },
+  "incidentsReportContentTitle": "Report Content",
+  "@incidentsReportContentTitle": {
+    "description": "Confirmation dialog title when reporting an incident note"
+  },
+  "incidentsReportContentConfirm": "Flag this note for review by the event admin?",
+  "@incidentsReportContentConfirm": {
+    "description": "Confirmation dialog body when reporting an incident note"
+  },
+  "incidentsReportContentConfirmButton": "Report",
+  "@incidentsReportContentConfirmButton": {
+    "description": "Confirm button label in the Report Content dialog"
+  },
+  "incidentsReportContentSuccessSnackbar": "Content reported to the event admin.",
+  "@incidentsReportContentSuccessSnackbar": {
+    "description": "Snackbar confirmation after reporting an incident note"
+  },
+  "incidentsReportContentAlreadyReportedSnackbar": "You have already reported this note.",
+  "@incidentsReportContentAlreadyReportedSnackbar": {
+    "description": "Snackbar message when a referee reports a note they already reported"
+  },
+  "incidentsReportedByAt": "Reported by {name} at {time}",
+  "@incidentsReportedByAt": {
+    "description": "Attribution line showing who reported a note and when",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceUserReportsWarningTooltip": "{count, plural, =1{1 new user report} other{{count} new user reports}}",
+  "@workspaceUserReportsWarningTooltip": {
+    "description": "Tooltip for the admin warning icon next to the share button when unreviewed user reports exist",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eventShareUserReportsButton": "User Reports",
+  "@eventShareUserReportsButton": {
+    "description": "Button label on the Event Sharing sheet for admins to view reported notes"
+  },
+  "eventShareUserReportsSemantics": "User Reports, {count, plural, =1{1 report} other{{count} reports}}",
+  "@eventShareUserReportsSemantics": {
+    "description": "Screen reader label for the User Reports button including report count",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "userReportsTitle": "User Reports",
+  "@userReportsTitle": {
+    "description": "AppBar title for the User Reports screen"
+  },
+  "userReportsEmpty": "No reported notes for this event.",
+  "@userReportsEmpty": {
+    "description": "Empty state message on the User Reports screen when no reported notes remain"
+  },
+  "eventShareHideParticipantTooltip": "Hide {name}",
+  "@eventShareHideParticipantTooltip": {
+    "description": "Tooltip for the non-admin Hide button on a participant row in Event Sharing",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "eventShareUnhideParticipantTooltip": "Show {name}",
+  "@eventShareUnhideParticipantTooltip": {
+    "description": "Tooltip for the non-admin Unhide/Show button on a hidden participant row in Event Sharing",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "eventShareHideParticipantTitle": "Hide {name}?",
+  "@eventShareHideParticipantTitle": {
+    "description": "Confirmation dialog title when hiding a participant locally",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "eventShareHideParticipantConfirm": "You will no longer see notes or photos from {name} in this event. You can show them again at any time from Event Sharing.",
+  "@eventShareHideParticipantConfirm": {
+    "description": "Confirmation dialog message explaining local participant hiding",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "eventShareHideButton": "Hide",
+  "@eventShareHideButton": {
+    "description": "Confirm button label in the Hide Participant dialog"
+  },
+  "eventShareBadgeHidden": "HIDDEN",
+  "@eventShareBadgeHidden": {
+    "description": "Badge shown next to a locally hidden participant in Event Sharing"
+  },
+  "eventShareHiddenParticipantLabel": "Hidden Referee",
+  "@eventShareHiddenParticipantLabel": {
+    "description": "Replacement display name shown for a locally hidden participant"
+  },
+  "eventShareParticipantHiddenSnackbar": "Hid {name} for this event.",
+  "@eventShareParticipantHiddenSnackbar": {
+    "description": "Inline confirmation notice after hiding a participant",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "eventShareParticipantUnhiddenSnackbar": "Showing {name} again.",
+  "@eventShareParticipantUnhiddenSnackbar": {
+    "description": "Inline confirmation notice after unhiding a participant",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   }
 }

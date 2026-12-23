@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../utils/sku_utils.dart';
 import '../../features/event_selection/screens/event_selection_screen.dart';
 import '../../features/event_workspace/screens/event_workspace_screen.dart';
 import '../../features/home/screens/changelog_screen.dart';
@@ -367,15 +368,37 @@ class AppRouterDelegate extends RouterDelegate<ParsedAppRoute>
 
 /// Centralized path-based router for RoboRef across Web, Android, iOS, and Desktop.
 abstract final class AppRouter {
+  /// Whether the app should behave as native iOS (either running on native iOS
+  /// or when Debug Mode "Emulate iOS" is enabled in local/test deployments).
+  static bool isEffectiveIosPlatform({
+    bool isWeb = kIsWeb,
+    TargetPlatform? targetPlatform,
+    bool emulateIos = false,
+    AppEnvironment? environment,
+  }) {
+    final env = environment ?? getAppEnvironment();
+    if (emulateIos && (env == AppEnvironment.local || env == AppEnvironment.test)) {
+      return true;
+    }
+    final platform = targetPlatform ?? defaultTargetPlatform;
+    return !isWeb && platform == TargetPlatform.iOS;
+  }
+
   /// Whether the in-app Change Log is available on the current platform.
   /// Hidden on native iOS builds (Apple App Store Guideline 2.3.10), while
   /// remaining available on Android, Desktop, and Web/PWA (including iOS Safari).
   static bool isChangelogAvailable({
     bool isWeb = kIsWeb,
     TargetPlatform? targetPlatform,
+    bool emulateIos = false,
+    AppEnvironment? environment,
   }) {
-    final platform = targetPlatform ?? defaultTargetPlatform;
-    return isWeb || platform != TargetPlatform.iOS;
+    return !isEffectiveIosPlatform(
+      isWeb: isWeb,
+      targetPlatform: targetPlatform,
+      emulateIos: emulateIos,
+      environment: environment,
+    );
   }
 
   /// Parses a raw route string (e.g. `/changelog`, `/event/RE-V5RC-26-0042/teams`)

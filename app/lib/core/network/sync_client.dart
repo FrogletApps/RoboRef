@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import '../l10n/l10n.dart';
 import '../../database/app_database.dart';
 import '../../features/incidents/models/note_edit_entry.dart';
+import '../../features/incidents/models/note_report_entry.dart';
 import '../../features/incidents/services/photo_constants.dart';
 import '../../features/settings/state/sync_settings_controller.dart';
 
@@ -124,6 +125,7 @@ class SyncClient {
           'updatedAt': n.updatedAt,
           'editHistory': parseNoteEditHistory(n.editHistoryJson).map((e) => e.toJson()).toList(),
           'photoIds': parsePhotoIdsList(n.photoIdsJson),
+          'reports': parseNoteReports(n.reportsJson).map((e) => e.toJson()).toList(),
           'forJudges': n.forJudges,
           'isDeleted': n.isDeleted,
           'version': n.version,
