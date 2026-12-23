@@ -5,6 +5,7 @@
 - **Event Sharing Safety**: Added options to report notes to the event admin, review reported notes, and hide other participants in shared events.
 - **Fixed bug**: Notes page could get stuck loading after updating the app or sharing an event.
 - **Team Schedule**: View a team's match schedule when tapping on a team in the Teams tab.
+- **Event Sharing**: Improved note syncing after app updates or rejoining a share so older notes, reports, and photos stay up to date.
 
 ## 2026.12.20+470
 
