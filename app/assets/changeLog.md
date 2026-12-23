@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Event Sharing Safety**: Added options to report notes to the event admin, review reported notes, and hide other participants in shared events.
+- **Fixed bug**: Notes page could get stuck loading after updating the app or sharing an event.
 
 ## 2026.12.20+470
 
