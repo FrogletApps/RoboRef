@@ -957,4 +957,70 @@ void main() {
       );
     });
   });
+
+  group('activeTournamentNotesProvider stream resilience', () {
+    test('does not reload or enter loading when syncSettingsProvider.isSyncing changes', () async {
+      final container = createContainer();
+      addTearDown(container.dispose);
+
+      final states = <AsyncValue<List<IncidentNote>>>[];
+      final sub = container.listen(
+        activeTournamentNotesProvider,
+        (prev, next) => states.add(next),
+        fireImmediately: true,
+      );
+      addTearDown(sub.close);
+
+      await container.read(activeTournamentNotesProvider.future);
+      expect(container.read(activeTournamentNotesProvider).hasValue, isTrue);
+
+      states.clear();
+      container.read(syncSettingsProvider.notifier).setSyncing(true);
+      await Future<void>.delayed(Duration.zero);
+      container.read(syncSettingsProvider.notifier).setSyncing(false);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(states.any((s) => s.isLoading), isFalse);
+      expect(container.read(activeTournamentNotesProvider).hasValue, isTrue);
+    });
+
+    test('surfaces stream errors as AsyncError instead of hanging in AsyncLoading', () async {
+      final failingDb = _ThrowingNotesAppDatabase(
+        DatabaseConnection(NativeDatabase.memory()),
+        error: StateError('no such column: reports_json'),
+      );
+      addTearDown(failingDb.close);
+
+      final container = createContainer(customDb: failingDb);
+      addTearDown(container.dispose);
+
+      final sub = container.listen(
+        activeTournamentNotesProvider,
+        (_, __) {},
+        fireImmediately: true,
+      );
+      addTearDown(sub.close);
+
+      await expectLater(
+        container.read(activeTournamentNotesProvider.future),
+        throwsA(isA<StateError>()),
+      );
+
+      final state = container.read(activeTournamentNotesProvider);
+      expect(state.isLoading, isFalse);
+      expect(state.hasError, isTrue);
+      expect(state.error.toString(), contains('reports_json'));
+    });
+  });
+}
+
+class _ThrowingNotesAppDatabase extends AppDatabase {
+  final Object error;
+
+  _ThrowingNotesAppDatabase(super.connection, {required this.error}) : super.forTesting();
+
+  @override
+  Stream<List<IncidentNote>> watchNotesForSku(String sku) {
+    return Stream<List<IncidentNote>>.error(error);
+  }
 }

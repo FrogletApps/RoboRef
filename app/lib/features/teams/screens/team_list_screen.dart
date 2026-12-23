@@ -201,6 +201,7 @@ class _TeamListScreenState extends State<TeamListScreen> {
                     }
                   },
                   child: notesAsync.when(
+                    skipLoadingOnReload: true,
                     loading: () => const Center(child: CircularProgressIndicator()),
                     error: (err, _) => LayoutBuilder(
                       builder: (context, constraints) => SingleChildScrollView(

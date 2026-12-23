@@ -213,6 +213,7 @@ class _IncidentLoggerScreenState extends State<IncidentLoggerScreen> {
                 await ref.read(incidentControllerProvider.notifier).triggerSync();
               },
               child: notesAsync.when(
+                skipLoadingOnReload: true,
                 loading: () => const Center(child: CircularProgressIndicator()),
                 error: (err, stack) => LayoutBuilder(
                   builder: (context, constraints) => SingleChildScrollView(

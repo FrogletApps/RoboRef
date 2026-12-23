@@ -1015,4 +1015,210 @@ Q2,Field 1,09:10 AM,1002B,1004D
     expect(allNotes.length, 2);
     expect(allNotes.firstWhere((n) => n.id == 'v8-note-1').forJudges, isTrue);
   });
+
+  test('migrates schema v8 incident_notes table cleanly to v10 with reports_json defaulting to empty list', () async {
+    final v8Db = AppDatabase.forTesting(
+      DatabaseConnection(
+        NativeDatabase.memory(
+          setup: (rawDb) {
+            rawDb.execute('PRAGMA user_version = 8');
+            rawDb.execute('''
+              CREATE TABLE events (
+                sku TEXT NOT NULL PRIMARY KEY,
+                name TEXT NOT NULL,
+                program TEXT NOT NULL,
+                season TEXT NOT NULL,
+                start_date TEXT NOT NULL,
+                end_date TEXT NOT NULL,
+                venue TEXT,
+                city TEXT,
+                region TEXT,
+                is_hidden INTEGER NOT NULL DEFAULT 0,
+                is_shared INTEGER NOT NULL DEFAULT 0,
+                share_id TEXT,
+                share_role TEXT,
+                admin_referee_name TEXT,
+                admin_device_id TEXT,
+                updated_at INTEGER NOT NULL
+              )
+            ''');
+            rawDb.execute('''
+              CREATE TABLE teams (
+                team_number TEXT NOT NULL,
+                sku TEXT NOT NULL,
+                team_name TEXT,
+                organization TEXT,
+                city TEXT,
+                region TEXT,
+                country TEXT,
+                rank INTEGER,
+                PRIMARY KEY (team_number, sku)
+              )
+            ''');
+            rawDb.execute('''
+              CREATE TABLE matches (
+                match_id TEXT NOT NULL,
+                sku TEXT NOT NULL,
+                division_id INTEGER NOT NULL DEFAULT 1,
+                name TEXT NOT NULL,
+                field TEXT,
+                scheduled_time TEXT,
+                red_teams_json TEXT NOT NULL,
+                blue_teams_json TEXT NOT NULL,
+                red_score INTEGER,
+                blue_score INTEGER,
+                PRIMARY KEY (match_id, sku)
+              )
+            ''');
+            rawDb.execute('''
+              CREATE TABLE incident_notes (
+                id TEXT NOT NULL PRIMARY KEY,
+                sku TEXT NOT NULL,
+                team_number TEXT NOT NULL,
+                match_id TEXT,
+                rule_codes_json TEXT NOT NULL,
+                severity TEXT NOT NULL,
+                notes TEXT NOT NULL,
+                referee_name TEXT NOT NULL,
+                device_id TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL,
+                edit_history_json TEXT NOT NULL DEFAULT '[]',
+                photo_ids_json TEXT NOT NULL DEFAULT '[]',
+                for_judges INTEGER NOT NULL DEFAULT 0,
+                is_deleted INTEGER NOT NULL DEFAULT 0,
+                version INTEGER NOT NULL DEFAULT 0,
+                is_synced INTEGER NOT NULL DEFAULT 0
+              )
+            ''');
+            rawDb.execute('''
+              INSERT INTO incident_notes (id, sku, team_number, match_id, rule_codes_json, severity, notes, referee_name, device_id, created_at, updated_at, for_judges)
+              VALUES ('v8-note-1', 'RE-V5RC-26-2000', '1234A', 'Q1', '["<SG1>"]', 'minor', 'Legacy v8 note', 'Ref Alice', 'dev-1', 1000, 1000, 1)
+            ''');
+          },
+        ),
+      ),
+    );
+    addTearDown(v8Db.close);
+
+    final migratedNotes = await v8Db.watchNotesForSku('RE-V5RC-26-2000').first;
+    expect(migratedNotes.length, 1);
+    expect(migratedNotes.first.id, 'v8-note-1');
+    expect(migratedNotes.first.forJudges, isTrue);
+    expect(migratedNotes.first.reportsJson, '[]');
+
+    await v8Db.into(v8Db.incidentNotes).insert(
+      IncidentNotesCompanion.insert(
+        id: 'v10-note-1',
+        sku: 'RE-V5RC-26-2000',
+        teamNumber: '2056A',
+        ruleCodesJson: '[]',
+        severity: 'general',
+        notes: 'Note with report',
+        refereeName: 'Ref Alice',
+        deviceId: 'dev-1',
+        createdAt: 2000,
+        updatedAt: 2000,
+        reportsJson: const Value('[{"reportedBy":"Ref Bob","reportedByDeviceId":"dev-2","reportedAt":2000}]'),
+      ),
+    );
+
+    final allNotes = await v8Db.watchNotesForSku('RE-V5RC-26-2000').first;
+    expect(allNotes.length, 2);
+    expect(
+      allNotes.firstWhere((n) => n.id == 'v10-note-1').reportsJson,
+      contains('Ref Bob'),
+    );
+  });
+
+  test('repairs broken schema v9 incident_notes table missing reports_json on upgrade to v10', () async {
+    final brokenV9Db = AppDatabase.forTesting(
+      DatabaseConnection(
+        NativeDatabase.memory(
+          setup: (rawDb) {
+            rawDb.execute('PRAGMA user_version = 9');
+            rawDb.execute('''
+              CREATE TABLE events (
+                sku TEXT NOT NULL PRIMARY KEY,
+                name TEXT NOT NULL,
+                program TEXT NOT NULL,
+                season TEXT NOT NULL,
+                start_date TEXT NOT NULL,
+                end_date TEXT NOT NULL,
+                venue TEXT,
+                city TEXT,
+                region TEXT,
+                is_hidden INTEGER NOT NULL DEFAULT 0,
+                is_shared INTEGER NOT NULL DEFAULT 0,
+                share_id TEXT,
+                share_role TEXT,
+                admin_referee_name TEXT,
+                admin_device_id TEXT,
+                updated_at INTEGER NOT NULL
+              )
+            ''');
+            rawDb.execute('''
+              CREATE TABLE teams (
+                team_number TEXT NOT NULL,
+                sku TEXT NOT NULL,
+                team_name TEXT,
+                organization TEXT,
+                city TEXT,
+                region TEXT,
+                country TEXT,
+                rank INTEGER,
+                PRIMARY KEY (team_number, sku)
+              )
+            ''');
+            rawDb.execute('''
+              CREATE TABLE matches (
+                match_id TEXT NOT NULL,
+                sku TEXT NOT NULL,
+                division_id INTEGER NOT NULL DEFAULT 1,
+                name TEXT NOT NULL,
+                field TEXT,
+                scheduled_time TEXT,
+                red_teams_json TEXT NOT NULL,
+                blue_teams_json TEXT NOT NULL,
+                red_score INTEGER,
+                blue_score INTEGER,
+                PRIMARY KEY (match_id, sku)
+              )
+            ''');
+            rawDb.execute('''
+              CREATE TABLE incident_notes (
+                id TEXT NOT NULL PRIMARY KEY,
+                sku TEXT NOT NULL,
+                team_number TEXT NOT NULL,
+                match_id TEXT,
+                rule_codes_json TEXT NOT NULL,
+                severity TEXT NOT NULL,
+                notes TEXT NOT NULL,
+                referee_name TEXT NOT NULL,
+                device_id TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL,
+                edit_history_json TEXT NOT NULL DEFAULT '[]',
+                photo_ids_json TEXT NOT NULL DEFAULT '[]',
+                for_judges INTEGER NOT NULL DEFAULT 0,
+                is_deleted INTEGER NOT NULL DEFAULT 0,
+                version INTEGER NOT NULL DEFAULT 0,
+                is_synced INTEGER NOT NULL DEFAULT 0
+              )
+            ''');
+            rawDb.execute('''
+              INSERT INTO incident_notes (id, sku, team_number, match_id, rule_codes_json, severity, notes, referee_name, device_id, created_at, updated_at)
+              VALUES ('broken-v9-note-1', 'RE-V5RC-26-3000', '9999Z', 'Q2', '["<G1>"]', 'general', 'Broken v9 note', 'Ref Alice', 'dev-1', 1000, 1000)
+            ''');
+          },
+        ),
+      ),
+    );
+    addTearDown(brokenV9Db.close);
+
+    final repairedNotes = await brokenV9Db.watchNotesForSku('RE-V5RC-26-3000').first;
+    expect(repairedNotes.length, 1);
+    expect(repairedNotes.first.id, 'broken-v9-note-1');
+    expect(repairedNotes.first.reportsJson, '[]');
+  });
 }

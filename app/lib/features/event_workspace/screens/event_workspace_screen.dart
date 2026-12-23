@@ -598,11 +598,10 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
           final activeSku = settings.currentSku.trim().isNotEmpty
               ? settings.currentSku
               : (widget.initialSku ?? '');
+          setState(() => _currentIndex = idx);
           final delegate = AppRouter.maybeDelegateOf(context);
           if (delegate != null && activeSku.isNotEmpty) {
             delegate.push(AppRoutes.eventPath(activeSku, tabIndex: idx));
-          } else {
-            setState(() => _currentIndex = idx);
           }
           if (idx == 1 || idx == 2 || idx == 4) {
             _checkSyncIfShared(quiet: true);

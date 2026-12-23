@@ -8,26 +8,30 @@ import '../models/note_report_entry.dart';
 import 'incident_controller.dart';
 
 /// Streams the persisted `RefereeNames` rows (display name + share join order) from Drift.
-final persistedRefereeEntriesProvider =
-    StreamProvider.autoDispose<List<RefereeName>>((ref) {
-  try {
-    final db = ref.watch(databaseProvider);
-    return db.watchRefereeEntries().handleError((_) {});
-  } catch (_) {
-    return Stream.value(const <RefereeName>[]);
-  }
-});
+final persistedRefereeEntriesProvider = StreamProvider.autoDispose<List<RefereeName>>(
+  (ref) {
+    try {
+      final db = ref.watch(databaseProvider);
+      return db.watchRefereeEntries();
+    } catch (_) {
+      return Stream.value(const <RefereeName>[]);
+    }
+  },
+  retry: (_, __) => null,
+);
 
 /// Streams the persisted `deviceId -> refereeName` mapping from Drift.
-final persistedRefereeNamesProvider =
-    StreamProvider.autoDispose<Map<String, String>>((ref) {
-  try {
-    final db = ref.watch(databaseProvider);
-    return db.watchRefereeNameMap().handleError((_) {});
-  } catch (_) {
-    return Stream.value(const <String, String>{});
-  }
-});
+final persistedRefereeNamesProvider = StreamProvider.autoDispose<Map<String, String>>(
+  (ref) {
+    try {
+      final db = ref.watch(databaseProvider);
+      return db.watchRefereeNameMap();
+    } catch (_) {
+      return Stream.value(const <String, String>{});
+    }
+  },
+  retry: (_, __) => null,
+);
 
 /// Deterministically disambiguates duplicate referee names across distinct device UUIDs.
 ///

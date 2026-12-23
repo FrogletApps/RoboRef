@@ -286,6 +286,7 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
                 child: RefreshIndicator(
                   onRefresh: () => _handleRefreshMatches(context, ref, showCheckingSnackBar: false),
                   child: matchesAsync.when(
+                    skipLoadingOnReload: true,
                     loading: () => const Center(child: CircularProgressIndicator()),
                     error: (err, _) => LayoutBuilder(
                       builder: (context, constraints) => SingleChildScrollView(

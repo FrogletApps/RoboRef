@@ -9,32 +9,38 @@ import '../../../core/utils/sku_utils.dart';
 import '../models/event_model.dart';
 
 /// Stream of recent events for the home screen
-final recentEventsStreamProvider = StreamProvider.autoDispose<List<Event>>((ref) {
-  try {
-    final db = ref.watch(databaseProvider);
-    return db.watchRecentEvents(limit: 20).handleError((_) => <Event>[]);
-  } catch (_) {
-    return Stream.value(<Event>[]);
-  }
-});
+final recentEventsStreamProvider = StreamProvider.autoDispose<List<Event>>(
+  (ref) {
+    try {
+      final db = ref.watch(databaseProvider);
+      return db.watchRecentEvents(limit: 20);
+    } catch (_) {
+      return Stream.value(<Event>[]);
+    }
+  },
+  retry: (_, __) => null,
+);
 
 /// Active event details provider - reactive stream for real-time UI updates
-final activeEventProvider = StreamProvider.autoDispose<Event?>((ref) {
-  try {
-    final db = ref.watch(databaseProvider);
-    final settings = ref.watch(syncSettingsProvider);
-    return db.watchEventBySku(settings.currentSku).handleError((_) => null);
-  } catch (_) {
-    return Stream.value(null);
-  }
-});
+final activeEventProvider = StreamProvider.autoDispose<Event?>(
+  (ref) {
+    try {
+      final db = ref.watch(databaseProvider);
+      final currentSku = ref.watch(syncSettingsProvider.select((s) => s.currentSku));
+      return db.watchEventBySku(currentSku);
+    } catch (_) {
+      return Stream.value(null);
+    }
+  },
+  retry: (_, __) => null,
+);
 
 
 
 final vexEventsClientProvider = Provider<VexEventsClient>((ref) {
-  final settings = ref.watch(syncSettingsProvider);
+  final serverUrl = ref.watch(syncSettingsProvider.select((s) => s.serverUrl));
   return VexEventsClient(
-    serverUrl: settings.serverUrl,
+    serverUrl: serverUrl,
   );
 });
 

@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:roboref/core/routing/app_router.dart';
 import 'package:roboref/database/app_database.dart';
 import 'package:roboref/features/event_workspace/screens/event_workspace_screen.dart';
 import 'package:roboref/features/incidents/state/incident_controller.dart';
@@ -501,6 +502,79 @@ void main() {
         ),
         findsOneWidget,
       );
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets(
+        'switching to Notes tab via AppRouterDelegate triggers only one sync pull',
+        (WidgetTester tester) async {
+      var pullCount = 0;
+      final mockClient = MockClient((request) async {
+        if (request.url.path == '/api/share/status') {
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'session': {
+                'id': 'SHARE1',
+                'sku': 'RE-V5RC-24-9999',
+                'adminDeviceId': 'test-device-uuid',
+                'adminRefereeName': 'Head Ref Bob',
+                'createdAt': 1000,
+                'updatedAt': 1000,
+                'participants': [
+                  {
+                    'deviceId': 'test-device-uuid',
+                    'refereeName': 'Head Ref Bob',
+                    'role': 'admin',
+                    'joinedAt': 1000,
+                  }
+                ],
+              },
+            }),
+            200,
+          );
+        }
+        if (request.url.path == '/api/sync/pull') {
+          pullCount++;
+          return http.Response(
+            jsonEncode({
+              'sku': 'RE-V5RC-24-9999',
+              'latestVersion': 0,
+              'changes': [],
+            }),
+            200,
+          );
+        }
+        return http.Response('{}', 200);
+      });
+
+      final delegate = AppRouterDelegate();
+      addTearDown(delegate.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            databaseProvider.overrideWithValue(db),
+            syncSettingsHttpClientProvider.overrideWithValue(mockClient),
+          ],
+          child: MaterialApp.router(
+            routerConfig: AppRouter.createConfig(
+              initialPath: '/event/RE-V5RC-24-9999',
+              delegate: delegate,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      pullCount = 0;
+      await tester.tap(find.text('Notes'));
+      await tester.pumpAndSettle();
+
+      expect(pullCount, 1);
 
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
