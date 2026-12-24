@@ -503,6 +503,15 @@ void main() {
         await tester.tap(find.text('Q 12'));
         await tester.pumpAndSettle();
 
+        final team1114InkWell = find.descendant(
+          of: find.byKey(const ValueKey('match_team_1114A')),
+          matching: find.byType(InkWell),
+        ).first;
+        final teamCardSem = tester.getSemantics(team1114InkWell);
+        expect(teamCardSem.getSemanticsData().flagsCollection.isButton, isTrue);
+        expect(teamCardSem.label, contains('Red Alliance, Team 1114A'));
+        expect(teamCardSem.hint, equals('Double tap to view team notes and schedule.'));
+
         expect(find.bySemanticsLabel('Minor <SG1> (2)'), findsOneWidget);
         expect(find.bySemanticsLabel('Major <SG1> (1)'), findsOneWidget);
         expect(find.bySemanticsLabel(RegExp(r'×')), findsNothing);
@@ -946,6 +955,17 @@ void main() {
         await tester.tap(find.text('Q 12'));
         await tester.pumpAndSettle();
         await expectPassesScreenReaderTreeAudit(tester, screenName: 'MatchDetailsSheet');
+        await tester.tap(
+          find.descendant(
+            of: find.byKey(const ValueKey('match_team_1114A')),
+            matching: find.text('1114A'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await expectPassesScreenReaderTreeAudit(
+          tester,
+          screenName: 'TeamDetailsSheet (from MatchDetailsSheet)',
+        );
 
         // 5. TeamListScreen + Team History Sheet
         await tester.pumpWidget(const SizedBox());

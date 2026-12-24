@@ -360,6 +360,106 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
+  testWidgets('MatchDetailsSheet opens TeamDetailsSheet on team tap and returns to match sheet on pop', (WidgetTester tester) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await testDb.into(testDb.incidentNotes).insert(
+      IncidentNotesCompanion(
+        id: const Value('team-detail-note-1'),
+        sku: const Value('RE-V5RC-26-4487'),
+        teamNumber: const Value('1114A'),
+        matchId: const Value('Q 12'),
+        severity: const Value('minor'),
+        notes: const Value('Crossing line warning'),
+        refereeName: const Value('Ref A'),
+        deviceId: const Value('d1'),
+        ruleCodesJson: Value(jsonEncode(['<SG1>'])),
+        createdAt: Value(now),
+        updatedAt: Value(now),
+      ),
+    );
+    await testDb.into(testDb.matches).insert(
+      MatchesCompanion(
+        matchId: const Value('m_single_alliance'),
+        divisionId: const Value(1),
+        sku: const Value('RE-V5RC-26-4487'),
+        name: const Value('P1'),
+        field: const Value('IQ Field 1'),
+        scheduledTime: const Value('08:15 AM'),
+        redTeamsJson: Value(jsonEncode(['1114A', '999Z'])),
+        blueTeamsJson: Value(jsonEncode([])),
+      ),
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(testDb),
+        ],
+        child: const MaterialApp(
+          home: MatchScheduleScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Open Qualification 12 match details sheet
+    await tester.tap(find.text('Q 12'));
+    await tester.pumpAndSettle();
+    expect(find.text('Qualification 12'), findsOneWidget);
+
+    // 1. Tap registered team card 1114A -> opens TeamDetailsSheet with notes and schedule
+    final card1114 = find.byKey(const ValueKey('match_team_1114A'));
+    await tester.tap(find.descendant(of: card1114, matching: find.text('1114A')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Team 1114A'), findsOneWidget);
+    expect(find.text('Simbotics'), findsOneWidget);
+    expect(find.text('Crossing line warning'), findsOneWidget);
+
+    // Switch to Schedule tab and verify team's matches appear
+    await tester.tap(find.text('Schedule'));
+    await tester.pumpAndSettle();
+    expect(find.text('Q 12'), findsWidgets);
+    expect(find.text('P 1'), findsWidgets);
+
+    // 2. Dismiss TeamDetailsSheet -> returns cleanly to MatchDetailsSheet
+    Navigator.of(tester.element(find.text('Team 1114A'))).pop();
+    await tester.pumpAndSettle();
+    expect(find.text('Team 1114A'), findsNothing);
+    expect(find.text('Qualification 12'), findsOneWidget);
+
+    // 3. Tap unregistered team without notes (148A) -> opens TeamDetailsSheet without error
+    final card148 = find.byKey(const ValueKey('match_team_148A'));
+    await tester.ensureVisible(card148);
+    await tester.tap(find.descendant(of: card148, matching: find.text('148A')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Team 148A'), findsOneWidget);
+    expect(find.text('No notes logged for this team yet.'), findsOneWidget);
+
+    // Dismiss TeamDetailsSheet and MatchDetailsSheet
+    Navigator.of(tester.element(find.text('Team 148A'))).pop();
+    await tester.pumpAndSettle();
+    Navigator.of(tester.element(find.text('Qualification 12'))).pop();
+    await tester.pumpAndSettle();
+
+    // 4. Open single-alliance match (P 1) and tap team 999Z -> opens TeamDetailsSheet
+    await tester.tap(find.text('P 1'));
+    await tester.pumpAndSettle();
+    expect(find.text('Practice 1'), findsOneWidget);
+
+    final card999 = find.byKey(const ValueKey('match_team_999Z'));
+    await tester.tap(find.descendant(of: card999, matching: find.text('999Z')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Team 999Z'), findsOneWidget);
+    expect(find.text('No notes logged for this team yet.'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('AddIncidentSheet allows selecting multiple rules with Quick Reference Guide summaries', (WidgetTester tester) async {
     await tester.pumpWidget(
       ProviderScope(

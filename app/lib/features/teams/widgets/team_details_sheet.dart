@@ -4,6 +4,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/utils/match_utils.dart';
+import '../../../core/utils/team_utils.dart';
 import '../../../core/widgets/sheet_drag_handle.dart';
 import '../../../database/app_database.dart';
 import '../../incidents/models/note_edit_entry.dart';
@@ -16,6 +17,7 @@ import '../../incidents/widgets/severity_badge.dart';
 import '../../matches/state/match_controller.dart';
 import '../../matches/widgets/match_card.dart';
 import '../../matches/widgets/match_details_sheet.dart';
+import '../state/team_controller.dart';
 
 enum TeamDetailsTab {
   notes,
@@ -111,9 +113,24 @@ class _TeamDetailsSheetState extends ConsumerState<TeamDetailsSheet> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final registeredTeams = ref.watch(activeTournamentTeamsProvider).value;
+    Team? registeredTeam;
+    if (registeredTeams != null && (widget.teamName == null || widget.school == null)) {
+      final teamUpper = widget.teamNumber.trim().toUpperCase();
+      for (final t in registeredTeams) {
+        if (t.teamNumber.trim().toUpperCase() == teamUpper) {
+          registeredTeam = t;
+          break;
+        }
+      }
+    }
+    final effectiveTeamName = widget.teamName ??
+        normalizeTeamDisplayName(registeredTeam?.teamName, widget.teamNumber);
+    final effectiveSchool = widget.school ??
+        normalizeTeamSchool(registeredTeam?.organization);
     final subtitleParts = <String>[
-      if (widget.teamName != null && widget.teamName!.isNotEmpty) widget.teamName!,
-      if (widget.school != null && widget.school!.isNotEmpty) widget.school!,
+      if (effectiveTeamName != null && effectiveTeamName.isNotEmpty) effectiveTeamName,
+      if (effectiveSchool != null && effectiveSchool.isNotEmpty) effectiveSchool,
     ];
     final isLargeText = MediaQuery.textScalerOf(context).scale(14.0) / 14.0 >= 1.5;
     final headerText = Column(

@@ -14,6 +14,8 @@ import '../../incidents/state/incident_controller.dart';
 import '../../rules/data/default_rules.dart';
 import '../../rules/models/rule_model.dart';
 import '../../settings/state/sync_settings_controller.dart';
+import '../../teams/state/team_controller.dart';
+import '../../teams/widgets/team_details_sheet.dart';
 import 'match_card.dart';
 
 /// Opens the modal bottom sheet showing teams in a match, their violation summaries,
@@ -43,6 +45,10 @@ Future<void> showMatchDetailsSheet(
       return Consumer(
         builder: (context, ref, _) {
           final notes = ref.watch(activeTournamentNotesProvider).value ?? [];
+          final registeredTeams = ref.watch(activeTournamentTeamsProvider).value ?? const <Team>[];
+          final Map<String, Team> teamByNumber = {
+            for (final t in registeredTeams) t.teamNumber.trim().toUpperCase(): t,
+          };
           final settings = ref.watch(syncSettingsProvider);
           final activeEventAsync = ref.watch(activeEventProvider);
           final program = activeEventAsync.value?.program ?? getSkuProgram(settings.currentSku);
@@ -88,40 +94,50 @@ Future<void> showMatchDetailsSheet(
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            ...sortedRedTeams.map((teamStr) => _buildMatchTeamDetailsCard(
-                                  context: context,
-                                  sheetContext: ctx,
-                                  teamNumber: teamStr,
-                                  displayMatchName: displayMatchName,
-                                  allianceColor: isSingleAlliance
-                                      ? Theme.of(context).colorScheme.primary
-                                      : Colors.red.shade700,
-                                  allianceLabel: isSingleAlliance
-                                      ? null
-                                      : context.l10n.matchScheduleAllianceRed,
-                                  allianceLabelTextColor: isSingleAlliance
-                                      ? null
-                                      : (isDark ? Colors.red.shade200 : Colors.red.shade800),
-                                  allianceSemanticsLabel: isSingleAlliance
-                                      ? context.l10n.matchScheduleTeamCardSemanticsSingle(teamStr)
-                                      : context.l10n.matchScheduleTeamCardSemanticsRed(teamStr),
-                                  allNotes: notes,
-                                  ruleset: ruleset,
-                                )),
-                            ...sortedBlueTeams.map((teamStr) => _buildMatchTeamDetailsCard(
-                                  context: context,
-                                  sheetContext: ctx,
-                                  teamNumber: teamStr,
-                                  displayMatchName: displayMatchName,
-                                  allianceColor: Colors.blue.shade700,
-                                  allianceLabel: context.l10n.matchScheduleAllianceBlue,
-                                  allianceLabelTextColor:
-                                      isDark ? Colors.blue.shade200 : Colors.blue.shade800,
-                                  allianceSemanticsLabel:
-                                      context.l10n.matchScheduleTeamCardSemanticsBlue(teamStr),
-                                  allNotes: notes,
-                                  ruleset: ruleset,
-                                )),
+                            ...sortedRedTeams.map((teamStr) {
+                              final registered = teamByNumber[teamStr.trim().toUpperCase()];
+                              return _buildMatchTeamDetailsCard(
+                                context: context,
+                                sheetContext: ctx,
+                                teamNumber: teamStr,
+                                teamName: normalizeTeamDisplayName(registered?.teamName, teamStr),
+                                school: normalizeTeamSchool(registered?.organization),
+                                displayMatchName: displayMatchName,
+                                allianceColor: isSingleAlliance
+                                    ? Theme.of(context).colorScheme.primary
+                                    : Colors.red.shade700,
+                                allianceLabel: isSingleAlliance
+                                    ? null
+                                    : context.l10n.matchScheduleAllianceRed,
+                                allianceLabelTextColor: isSingleAlliance
+                                    ? null
+                                    : (isDark ? Colors.red.shade200 : Colors.red.shade800),
+                                allianceSemanticsLabel: isSingleAlliance
+                                    ? context.l10n.matchScheduleTeamCardSemanticsSingle(teamStr)
+                                    : context.l10n.matchScheduleTeamCardSemanticsRed(teamStr),
+                                allNotes: notes,
+                                ruleset: ruleset,
+                              );
+                            }),
+                            ...sortedBlueTeams.map((teamStr) {
+                              final registered = teamByNumber[teamStr.trim().toUpperCase()];
+                              return _buildMatchTeamDetailsCard(
+                                context: context,
+                                sheetContext: ctx,
+                                teamNumber: teamStr,
+                                teamName: normalizeTeamDisplayName(registered?.teamName, teamStr),
+                                school: normalizeTeamSchool(registered?.organization),
+                                displayMatchName: displayMatchName,
+                                allianceColor: Colors.blue.shade700,
+                                allianceLabel: context.l10n.matchScheduleAllianceBlue,
+                                allianceLabelTextColor:
+                                    isDark ? Colors.blue.shade200 : Colors.blue.shade800,
+                                allianceSemanticsLabel:
+                                    context.l10n.matchScheduleTeamCardSemanticsBlue(teamStr),
+                                allNotes: notes,
+                                ruleset: ruleset,
+                              );
+                            }),
                           ],
                         ),
                       ),
@@ -140,6 +156,8 @@ Widget _buildMatchTeamDetailsCard({
   required BuildContext context,
   required BuildContext sheetContext,
   required String teamNumber,
+  String? teamName,
+  String? school,
   required String displayMatchName,
   required Color allianceColor,
   String? allianceLabel,
@@ -212,6 +230,11 @@ Widget _buildMatchTeamDetailsCard({
             allianceColor,
             textColor: allianceLabelTextColor,
           ),
+        Icon(
+          Icons.chevron_right,
+          size: 18,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
       ],
     ),
   );
@@ -265,55 +288,76 @@ Widget _buildMatchTeamDetailsCard({
         );
   final centerAddNote = violationEntries.length <= 1;
 
-  return Semantics(
+  return Container(
     key: ValueKey('match_team_$teamNumber'),
-    container: true,
-    label: allianceSemanticsLabel,
-    child: Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: allianceColor.withValues(alpha: 0.3),
-        ),
+    margin: const EdgeInsets.only(bottom: 10),
+    decoration: BoxDecoration(
+      color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(
+        color: allianceColor.withValues(alpha: 0.3),
       ),
-      child: centerAddNote
-          ? Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(
-                  child: Column(
+    ),
+    child: Material(
+      type: MaterialType.transparency,
+      borderRadius: BorderRadius.circular(12),
+      clipBehavior: Clip.antiAlias,
+      child: Semantics(
+        container: true,
+        button: true,
+        label: allianceSemanticsLabel,
+        hint: context.l10n.matchScheduleTeamCardSemanticsHint,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () {
+            showTeamDetailsSheet(
+              sheetContext,
+              teamNumber: teamNumber,
+              initialNotes: teamNotes,
+              teamName: teamName,
+              school: school,
+            );
+          },
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: centerAddNote
+                ? Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            teamPill,
+                            const SizedBox(height: 8),
+                            notesContent,
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      addNoteButton,
+                    ],
+                  )
+                : Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      teamPill,
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Flexible(child: teamPill),
+                          const SizedBox(width: 8),
+                          addNoteButton,
+                        ],
+                      ),
                       const SizedBox(height: 8),
                       notesContent,
                     ],
                   ),
-                ),
-                const SizedBox(width: 12),
-                addNoteButton,
-              ],
-            )
-          : Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Flexible(child: teamPill),
-                    const SizedBox(width: 8),
-                    addNoteButton,
-                  ],
-                ),
-                const SizedBox(height: 8),
-                notesContent,
-              ],
-            ),
+          ),
+        ),
+      ),
     ),
   );
 }
