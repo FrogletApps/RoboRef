@@ -6,6 +6,7 @@
 - **Fixed bug**: Notes page could get stuck loading after updating the app or sharing an event.
 - **Team Schedule**: View a team's match schedule when tapping on a team in the Teams tab.
 - **Event Sharing**: Improved note syncing after app updates or rejoining a share so older notes, reports, and photos stay up to date.
+- **Matches**: Tap a team from the match list to get more info about that team.
 
 ## 2026.12.20+470
 
