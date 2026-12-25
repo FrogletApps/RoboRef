@@ -488,6 +488,18 @@ void main() {
         await tester.pumpAndSettle();
         await expectMeetsTextContrastGuideline(tester);
 
+        final majorSegment = find.text('Major');
+        await tester.ensureVisible(majorSegment);
+        await tester.tap(majorSegment);
+        await tester.pumpAndSettle();
+        final saveNoteBtn = find.byKey(const ValueKey('save_note_button'));
+        await tester.ensureVisible(saveNoteBtn);
+        await tester.tap(saveNoteBtn);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('rule_violations_required_badge')), findsOneWidget);
+        expect(find.byKey(const ValueKey('rule_validation_error')), findsOneWidget);
+        await expectMeetsTextContrastGuideline(tester);
+
         await tester.pumpWidget(
           buildTestableScreen(
             theme: themeData,

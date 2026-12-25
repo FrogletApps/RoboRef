@@ -992,6 +992,16 @@ void main() {
         await tester.tap(find.text('Add Note'));
         await tester.pumpAndSettle();
         await expectPassesScreenReaderTreeAudit(tester, screenName: 'AddIncidentSheet');
+        final minorSegment = find.text('Minor');
+        await tester.ensureVisible(minorSegment);
+        await tester.tap(minorSegment);
+        await tester.pumpAndSettle();
+        final saveNoteBtn = find.byKey(const ValueKey('save_note_button'));
+        await tester.ensureVisible(saveNoteBtn);
+        await tester.tap(saveNoteBtn);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('rule_validation_error')), findsOneWidget);
+        await expectPassesScreenReaderTreeAudit(tester, screenName: 'AddIncidentSheet (Rule Required Validation)');
         final judgeToggle = find.byKey(const ValueKey('for_judges_toggle'));
         await tester.ensureVisible(judgeToggle);
         await tester.tap(judgeToggle);

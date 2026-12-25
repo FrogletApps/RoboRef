@@ -1442,6 +1442,14 @@
   "@incidentsEnterTeamValidation": {
     "description": "Snackbar message when attempting to save a note without a team number"
   },
+  "incidentsSelectRuleValidation": "Please select at least one rule violation for a Minor or Major note",
+  "@incidentsSelectRuleValidation": {
+    "description": "Inline validation error shown when attempting to save a Minor or Major note without attaching a rule violation"
+  },
+  "incidentsRuleViolationsRequiredBadge": "Required",
+  "@incidentsRuleViolationsRequiredBadge": {
+    "description": "Badge shown next to the Rule Violations heading when Minor or Major note type is selected"
+  },
   "severityGeneral": "General",
   "@severityGeneral": {
     "description": "Short label for General severity"

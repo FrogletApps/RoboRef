@@ -320,6 +320,12 @@ void main() {
         isFalse,
       );
 
+      // Select a rule violation (required for Major/Minor notes)
+      final firstRuleChip = find.byType(FilterChip).first;
+      await tester.ensureVisible(firstRuleChip);
+      await tester.tap(firstRuleChip);
+      await tester.pumpAndSettle();
+
       // Save note and verify severity persisted to Drift DB
       final saveBtn = find.byKey(const ValueKey('save_note_button'));
       await tester.ensureVisible(saveBtn);
@@ -333,7 +339,7 @@ void main() {
       expect(notes.length, 1);
       expect(notes.first.teamNumber, '1114A');
       expect(notes.first.severity, 'major');
-      expect(jsonDecode(notes.first.ruleCodesJson), isEmpty);
+      expect((jsonDecode(notes.first.ruleCodesJson) as List), isNotEmpty);
     });
 
     testWidgets('editing an existing note pre-selects its severity ChoiceChip', (tester) async {
