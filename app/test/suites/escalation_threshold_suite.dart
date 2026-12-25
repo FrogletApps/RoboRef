@@ -946,7 +946,7 @@ void main() {
         _note(id: 'n-2', teamNumber: '148A', severity: 'minor', ruleCodes: ['<GG12>']).toCompanion(false),
       );
 
-      // 1. TeamListScreen badges
+      // 1. TeamListScreen does NOT show escalation badges directly on the main list
       await tester.pumpWidget(
         ProviderScope(
           key: UniqueKey(),
@@ -959,11 +959,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const ValueKey('team_list_escalation_1114A')), findsOneWidget);
-      expect(find.text('Consider DQ: SG10 (3/3 minor)'), findsOneWidget);
-      expect(find.byKey(const ValueKey('team_list_escalation_2056A')), findsOneWidget);
-      expect(find.text('1 more SG8 minor reaches DQ recommendation (2/3)'), findsOneWidget);
+      expect(find.byKey(const ValueKey('team_list_escalation_1114A')), findsNothing);
+      expect(find.byKey(const ValueKey('team_list_escalation_2056A')), findsNothing);
       expect(find.byKey(const ValueKey('team_list_escalation_148A')), findsNothing);
+      expect(find.text('Consider DQ: SG10 (3/3 minor)'), findsNothing);
+      expect(find.text('1 more SG8 minor reaches DQ recommendation (2/3)'), findsNothing);
 
       // 2. TeamDetailsSheet banner for recommended team
       await tester.tap(find.text('1114A'));
