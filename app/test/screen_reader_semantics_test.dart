@@ -1283,5 +1283,52 @@ void main() {
         handle.dispose();
       }
     });
+
+    testWidgets('AddIncidentSheet multiple violation warning dialog passes screen reader audit', (tester) async {
+      final handle = tester.ensureSemantics();
+      try {
+        await testDb.into(testDb.incidentNotes).insert(
+          IncidentNotesCompanion.insert(
+            id: 'sr-multi-violation-1',
+            sku: 'RE-V5RC-26-4487',
+            teamNumber: '7777A',
+            matchId: const Value('Q 12'),
+            ruleCodesJson: '["SG1"]',
+            severity: 'minor',
+            notes: 'Prior minor',
+            refereeName: 'Ref Alice',
+            deviceId: 'dev-alice',
+            createdAt: nowMs,
+            updatedAt: nowMs,
+          ),
+        );
+
+        await tester.pumpWidget(
+          buildTestableScreen(
+            child: const Scaffold(
+              body: AddIncidentSheet(initialTeam: '7777A', initialMatch: 'Q 12'),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Major'));
+        await tester.tap(find.textContaining('<SG1>').first);
+        await tester.pumpAndSettle();
+
+        final saveBtn = find.byKey(const ValueKey('save_note_button'));
+        await tester.ensureVisible(saveBtn);
+        await tester.tap(saveBtn);
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const ValueKey('multiple_violation_warning_dialog')), findsOneWidget);
+        await expectPassesScreenReaderTreeAudit(
+          tester,
+          screenName: 'AddIncidentSheet (Multiple Violation Warning Dialog)',
+        );
+      } finally {
+        handle.dispose();
+      }
+    });
   });
 }
