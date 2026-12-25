@@ -4,7 +4,9 @@ import '../../../database/app_database.dart';
 import '../../event_data/services/vex_events_client.dart';
 import '../../incidents/state/incident_controller.dart';
 import '../../settings/state/sync_settings_controller.dart';
+import '../../sharing/state/share_controller.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/utils/escalation_utils.dart';
 import '../../../core/utils/sku_utils.dart';
 import '../models/event_model.dart';
 
@@ -34,6 +36,39 @@ final activeEventProvider = StreamProvider.autoDispose<Event?>(
   },
   retry: (_, __) => null,
 );
+
+/// Resolves the active Escalate to DQ threshold for the current event.
+///
+/// Priority:
+/// 1. Live shared session threshold (for shared events matching current SKU)
+/// 2. Persisted per-event override in SQLite
+/// 3. Global default from App Settings
+final activeEventEscalateToDqThresholdProvider = Provider<int>((ref) {
+  final currentSku =
+      ref.watch(syncSettingsProvider.select((s) => s.currentSku)).trim().toUpperCase();
+  final defaultThreshold =
+      ref.watch(syncSettingsProvider.select((s) => s.defaultEscalateToDqThreshold));
+  final event = ref.watch(activeEventProvider).value;
+  final shareState = ref.watch(shareControllerProvider);
+
+  if (shareState.isShared &&
+      shareState.sku.trim().toUpperCase() == currentSku &&
+      shareState.escalateToDqThreshold != null) {
+    return normalizeEscalateToDqThreshold(
+      shareState.escalateToDqThreshold,
+      fallback: defaultThreshold,
+    );
+  }
+  if (event != null &&
+      event.sku.trim().toUpperCase() == currentSku &&
+      event.escalateToDqThreshold != null) {
+    return normalizeEscalateToDqThreshold(
+      event.escalateToDqThreshold,
+      fallback: defaultThreshold,
+    );
+  }
+  return normalizeEscalateToDqThreshold(defaultThreshold);
+});
 
 
 

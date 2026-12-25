@@ -1,21 +1,26 @@
 import 'dart:async';
+import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../settings/state/sync_settings_controller.dart';
 import '../../incidents/state/incident_controller.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/utils/escalation_utils.dart';
 import '../../../database/app_database.dart';
 import '../models/share_models.dart';
 import '../services/share_client.dart';
 import 'moderation_controller.dart';
 
 class EventShareState {
+  static const Object _unset = Object();
+
   final String sku;
   final bool isShared;
   final String? shareId;
   final ShareRole? role;
   final String? adminRefereeName;
   final String? adminDeviceId;
+  final int? escalateToDqThreshold;
   final List<ShareParticipantModel> participants;
   final bool isLoading;
   final String? errorMessage;
@@ -31,6 +36,7 @@ class EventShareState {
     this.role,
     this.adminRefereeName,
     this.adminDeviceId,
+    this.escalateToDqThreshold,
     this.participants = const [],
     this.isLoading = false,
     this.errorMessage,
@@ -107,6 +113,7 @@ class EventShareState {
     ShareRole? role,
     String? adminRefereeName,
     String? adminDeviceId,
+    Object? escalateToDqThreshold = _unset,
     List<ShareParticipantModel>? participants,
     bool? isLoading,
     String? errorMessage,
@@ -122,6 +129,9 @@ class EventShareState {
       role: role ?? this.role,
       adminRefereeName: adminRefereeName ?? this.adminRefereeName,
       adminDeviceId: adminDeviceId ?? this.adminDeviceId,
+      escalateToDqThreshold: identical(escalateToDqThreshold, _unset)
+          ? this.escalateToDqThreshold
+          : escalateToDqThreshold as int?,
       participants: participants ?? this.participants,
       isLoading: isLoading ?? this.isLoading,
       errorMessage: errorMessage,
@@ -198,6 +208,9 @@ class ShareController extends Notifier<EventShareState> {
   Timer? _nameDebounceTimer;
   String? _lastCommittedName;
   bool _hasUnsyncedNameChange = false;
+  bool _hasUnsyncedThresholdChange = false;
+  String? _pendingThresholdSku;
+  int? _pendingThresholdValue;
 
   Future<void> _persistSessionRefereeNames(
     ShareSessionModel session, {
@@ -428,6 +441,7 @@ class ShareController extends Notifier<EventShareState> {
           role: role,
           adminRefereeName: event.adminRefereeName,
           adminDeviceId: resolvedAdminDeviceId,
+          escalateToDqThreshold: event.escalateToDqThreshold,
           participants: seededParticipants,
           isLoading: false,
           isSessionTimedOut: false,
@@ -468,17 +482,26 @@ class ShareController extends Notifier<EventShareState> {
     state = state.copyWith(sku: sku, isLoading: true, errorMessage: null, isConflict: false);
 
     try {
+      final existingEvent = await _db.getEventBySku(sku);
+      final initialThreshold = normalizeEscalateToDqThreshold(
+        existingEvent?.escalateToDqThreshold,
+        fallback: _settings.defaultEscalateToDqThreshold,
+      );
+      if (!ref.mounted) {
+        return CreateShareResult(success: false, errorMessage: lookupL10n().errorControllerDisposed);
+      }
       final result = await _clientForSku(sku).createShareSession(
         sku: sku,
         adminDeviceId: _settings.deviceId,
         adminRefereeName: _effectiveRefereeName,
         force: force,
+        escalateToDqThreshold: initialThreshold,
       );
       if (!ref.mounted) return result;
 
       final session = result.session;
       if (result.success && session != null) {
-        final existingEvent = await _db.getEventBySku(sku);
+        final effectiveThreshold = session.escalateToDqThreshold ?? initialThreshold;
         final previousShareId = existingEvent?.shareId?.trim().toUpperCase();
         final newShareId = session.id.trim().toUpperCase();
         if (previousShareId != newShareId) {
@@ -491,6 +514,7 @@ class ShareController extends Notifier<EventShareState> {
           shareRole: 'admin',
           adminRefereeName: session.adminRefereeName,
           adminDeviceId: session.adminDeviceId,
+          escalateToDqThreshold: Value(effectiveThreshold),
         );
         await _persistSessionRefereeNames(session);
         await _setSessionTimedOut(sku, false);
@@ -504,6 +528,7 @@ class ShareController extends Notifier<EventShareState> {
           role: ShareRole.admin,
           adminRefereeName: session.adminRefereeName,
           adminDeviceId: session.adminDeviceId,
+          escalateToDqThreshold: effectiveThreshold,
           participants: session.participants,
           isLoading: false,
           isConflict: false,
@@ -573,6 +598,9 @@ class ShareController extends Notifier<EventShareState> {
           shareRole: role.name,
           adminRefereeName: session.adminRefereeName,
           adminDeviceId: session.adminDeviceId,
+          escalateToDqThreshold: session.escalateToDqThreshold != null
+              ? Value(session.escalateToDqThreshold)
+              : const Value.absent(),
         );
         await _persistSessionRefereeNames(session);
         await _setSessionTimedOut(sku, false);
@@ -585,6 +613,8 @@ class ShareController extends Notifier<EventShareState> {
           role: role,
           adminRefereeName: session.adminRefereeName,
           adminDeviceId: session.adminDeviceId,
+          escalateToDqThreshold:
+              session.escalateToDqThreshold ?? existingEvent?.escalateToDqThreshold,
           participants: session.participants,
           isLoading: false,
           isConflict: false,
@@ -803,6 +833,64 @@ class ShareController extends Notifier<EventShareState> {
     }
   }
 
+  /// Update the Escalate to DQ threshold for an event.
+  /// Local events can always be updated; shared events can only be updated by the admin.
+  Future<bool> updateEventEscalateToDqThreshold(String sku, int threshold) async {
+    final cleanSku = sku.trim().toUpperCase();
+    if (cleanSku.isEmpty) return false;
+    final normalized = normalizeEscalateToDqThreshold(threshold);
+
+    final event = await _db.getEventBySku(cleanSku);
+    if (!ref.mounted) return false;
+    final isStateForSku = state.sku.trim().toUpperCase() == cleanSku;
+    final isShared = (event?.isShared ?? false) || (isStateForSku && state.isShared);
+    final isAdmin = (event?.shareRole == 'admin') ||
+        (isStateForSku && state.role == ShareRole.admin);
+
+    if (isShared && !isAdmin) {
+      return false;
+    }
+
+    await _db.updateEventEscalateToDqThreshold(cleanSku, normalized);
+    if (!ref.mounted) return true;
+
+    if (isShared && isAdmin) {
+      final shareId = (isStateForSku ? state.shareId : null) ?? event?.shareId;
+      if (isStateForSku) {
+        state = state.copyWith(escalateToDqThreshold: normalized);
+      }
+      if (shareId != null && shareId.isNotEmpty) {
+        final updatedSession = await _clientForSku(cleanSku).updateShareSettings(
+          shareId: shareId,
+          adminDeviceId: _settings.deviceId,
+          escalateToDqThreshold: normalized,
+        );
+        if (!ref.mounted) return true;
+        if (updatedSession != null) {
+          _hasUnsyncedThresholdChange = false;
+          _pendingThresholdSku = null;
+          _pendingThresholdValue = null;
+          final serverThreshold = updatedSession.escalateToDqThreshold;
+          if (serverThreshold != null && serverThreshold != normalized) {
+            await _db.updateEventEscalateToDqThreshold(cleanSku, serverThreshold);
+            if (!ref.mounted) return true;
+            if (state.sku.trim().toUpperCase() == cleanSku) {
+              state = state.copyWith(escalateToDqThreshold: serverThreshold);
+            }
+          }
+        } else {
+          _hasUnsyncedThresholdChange = true;
+          _pendingThresholdSku = cleanSku;
+          _pendingThresholdValue = normalized;
+        }
+      }
+    } else if (isStateForSku) {
+      state = state.copyWith(escalateToDqThreshold: normalized);
+    }
+
+    return true;
+  }
+
   /// Refresh share status and participants list from server
   Future<void> refreshShareStatus(String sku) async {
     if (!ref.mounted) return;
@@ -883,6 +971,27 @@ class ShareController extends Notifier<EventShareState> {
             adminDeviceId: session.adminDeviceId,
             isSessionTimedOut: false,
           );
+
+          final cleanSku = sku.trim().toUpperCase();
+          if (state.role == ShareRole.admin &&
+              _hasUnsyncedThresholdChange &&
+              _pendingThresholdSku == cleanSku &&
+              _pendingThresholdValue != null) {
+            if (session.escalateToDqThreshold == _pendingThresholdValue) {
+              _hasUnsyncedThresholdChange = false;
+              _pendingThresholdSku = null;
+              _pendingThresholdValue = null;
+            } else {
+              unawaited(updateEventEscalateToDqThreshold(sku, _pendingThresholdValue!));
+            }
+          } else if (session.escalateToDqThreshold != null) {
+            final serverThreshold = session.escalateToDqThreshold!;
+            if (serverThreshold != state.escalateToDqThreshold) {
+              await _db.updateEventEscalateToDqThreshold(cleanSku, serverThreshold);
+              if (!ref.mounted) return;
+              state = state.copyWith(escalateToDqThreshold: serverThreshold);
+            }
+          }
 
           final localParticipant = session.participants
               .where((p) => p.deviceId == _settings.deviceId)

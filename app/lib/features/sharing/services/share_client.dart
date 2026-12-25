@@ -105,6 +105,7 @@ class ShareClient {
     required String adminDeviceId,
     required String adminRefereeName,
     bool force = false,
+    int? escalateToDqThreshold,
   }) async {
     if (baseUrl.isEmpty) {
       return CreateShareResult(
@@ -123,6 +124,8 @@ class ShareClient {
               'adminDeviceId': adminDeviceId,
               'adminRefereeName': adminRefereeName,
               'force': force,
+              if (escalateToDqThreshold != null)
+                'escalateToDqThreshold': escalateToDqThreshold,
             }),
           )
           .timeout(const Duration(seconds: 6));
@@ -350,6 +353,38 @@ class ShareClient {
               'shareId': shareId,
               'adminDeviceId': adminDeviceId,
               'targetDeviceId': targetDeviceId,
+            }),
+          )
+          .timeout(const Duration(seconds: 6));
+
+      if (response.statusCode == 200) {
+        final data = _tryDecodeMap(response.body);
+        final rawSession = data?['session'];
+        if (rawSession is Map) {
+          return ShareSessionModel.fromJson(Map<String, dynamic>.from(rawSession));
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  /// Admin updates shared event settings (e.g. Escalate to DQ threshold)
+  Future<ShareSessionModel?> updateShareSettings({
+    required String shareId,
+    required String adminDeviceId,
+    required int escalateToDqThreshold,
+  }) async {
+    if (baseUrl.isEmpty) return null;
+    try {
+      final uri = Uri.parse('$baseUrl/api/share/update-settings');
+      final response = await _client
+          .post(
+            uri,
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'shareId': shareId,
+              'adminDeviceId': adminDeviceId,
+              'escalateToDqThreshold': escalateToDqThreshold,
             }),
           )
           .timeout(const Duration(seconds: 6));

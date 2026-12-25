@@ -3,13 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/utils/escalation_utils.dart';
 import '../../../core/utils/match_utils.dart';
 import '../../../core/utils/team_utils.dart';
 import '../../../core/widgets/sheet_drag_handle.dart';
 import '../../../database/app_database.dart';
+import '../../event_selection/state/event_controller.dart';
 import '../../incidents/models/note_edit_entry.dart';
 import '../../incidents/screens/incident_logger_screen.dart';
 import '../../incidents/state/incident_controller.dart';
+import '../../incidents/widgets/escalation_recommendation_banner.dart';
 import '../../incidents/widgets/for_judges_badge.dart';
 import '../../incidents/widgets/note_edit_history_sheet.dart';
 import '../../incidents/widgets/note_photo_strip.dart';
@@ -244,6 +247,7 @@ class _TeamDetailsSheetState extends ConsumerState<TeamDetailsSheet> {
   Widget _buildNotesTab(BuildContext context) {
     final teamUpper = widget.teamNumber.trim().toUpperCase();
     final notesAsync = ref.watch(activeTournamentNotesProvider);
+    final escalateThreshold = ref.watch(activeEventEscalateToDqThresholdProvider);
     final notes = notesAsync.hasValue
         ? notesAsync.value!
             .where((n) => n.teamNumber.trim().toUpperCase() == teamUpper)
@@ -256,7 +260,13 @@ class _TeamDetailsSheetState extends ConsumerState<TeamDetailsSheet> {
       );
     }
 
-    return ListView.separated(
+    final minorCount = countTeamMinorViolations(notes, teamNumber: widget.teamNumber);
+    final escalationStatus = evaluateTeamEscalation(
+      minorCount: minorCount,
+      threshold: escalateThreshold,
+    );
+
+    final notesList = ListView.separated(
       itemCount: notes.length,
       separatorBuilder: (c, i) => const Divider(),
       itemBuilder: (c, i) {
@@ -359,6 +369,36 @@ class _TeamDetailsSheetState extends ConsumerState<TeamDetailsSheet> {
           ),
         );
       },
+    );
+
+    if (!escalationStatus.hasWarning) {
+      return notesList;
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        EscalationRecommendationBanner(
+          key: const ValueKey('team_details_escalation_banner'),
+          status: escalationStatus,
+          title: escalationStatus.isRecommended
+              ? context.l10n.escalationBannerTitle
+              : context.l10n.escalationApproachingBannerTitle,
+          message: escalationStatus.isRecommended
+              ? context.l10n.escalationTeamDetailsRecommendedMessage(
+                  widget.teamNumber,
+                  escalationStatus.minorCount,
+                  escalationStatus.threshold,
+                )
+              : context.l10n.escalationTeamDetailsApproachingMessage(
+                  widget.teamNumber,
+                  escalationStatus.minorCount,
+                  escalationStatus.threshold,
+                ),
+        ),
+        const SizedBox(height: 12),
+        Expanded(child: notesList),
+      ],
     );
   }
 

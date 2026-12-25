@@ -1486,4 +1486,135 @@ Q2,Field 1,09:10 AM,1002B,1004D
     expect(saved.version, 8);
     expect(saved.isSynced, isFalse);
   });
+
+  test('migrates schema v11 to v12 and adds nullable escalate_to_dq_threshold column while preserving events', () async {
+    final v11Db = AppDatabase.forTesting(
+      DatabaseConnection(
+        NativeDatabase.memory(
+          setup: (rawDb) {
+            rawDb.execute('PRAGMA user_version = 11');
+            rawDb.execute('''
+              CREATE TABLE events (
+                sku TEXT NOT NULL PRIMARY KEY,
+                name TEXT NOT NULL,
+                program TEXT NOT NULL,
+                season TEXT NOT NULL,
+                start_date TEXT NOT NULL,
+                end_date TEXT NOT NULL,
+                venue TEXT,
+                city TEXT,
+                region TEXT,
+                is_hidden INTEGER NOT NULL DEFAULT 0,
+                is_shared INTEGER NOT NULL DEFAULT 0,
+                share_id TEXT,
+                share_role TEXT,
+                admin_referee_name TEXT,
+                admin_device_id TEXT,
+                updated_at INTEGER NOT NULL
+              )
+            ''');
+            rawDb.execute('''
+              CREATE TABLE teams (
+                team_number TEXT NOT NULL,
+                sku TEXT NOT NULL,
+                team_name TEXT,
+                organization TEXT,
+                city TEXT,
+                region TEXT,
+                country TEXT,
+                rank INTEGER,
+                PRIMARY KEY (team_number, sku)
+              )
+            ''');
+            rawDb.execute('''
+              CREATE TABLE matches (
+                match_id TEXT NOT NULL,
+                sku TEXT NOT NULL,
+                division_id INTEGER NOT NULL DEFAULT 1,
+                name TEXT NOT NULL,
+                field TEXT,
+                scheduled_time TEXT,
+                red_teams_json TEXT NOT NULL,
+                blue_teams_json TEXT NOT NULL,
+                red_score INTEGER,
+                blue_score INTEGER,
+                PRIMARY KEY (match_id, sku)
+              )
+            ''');
+            rawDb.execute('''
+              CREATE TABLE incident_notes (
+                id TEXT NOT NULL PRIMARY KEY,
+                sku TEXT NOT NULL,
+                team_number TEXT NOT NULL,
+                match_id TEXT,
+                rule_codes_json TEXT NOT NULL,
+                severity TEXT NOT NULL,
+                notes TEXT NOT NULL,
+                referee_name TEXT NOT NULL,
+                device_id TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL,
+                edit_history_json TEXT NOT NULL DEFAULT '[]',
+                photo_ids_json TEXT NOT NULL DEFAULT '[]',
+                reports_json TEXT NOT NULL DEFAULT '[]',
+                for_judges INTEGER NOT NULL DEFAULT 0,
+                is_deleted INTEGER NOT NULL DEFAULT 0,
+                version INTEGER NOT NULL DEFAULT 0,
+                is_synced INTEGER NOT NULL DEFAULT 0
+              )
+            ''');
+            rawDb.execute('''
+              INSERT INTO events (sku, name, program, season, start_date, end_date, is_shared, share_id, share_role, updated_at)
+              VALUES ('RE-V5RC-26-5000', 'V11 Regional', 'V5RC', '2026-2027', '2026-11-10', '2026-11-11', 1, 'SHR123', 'admin', 5000)
+            ''');
+          },
+        ),
+      ),
+    );
+    addTearDown(v11Db.close);
+
+    final event = await v11Db.getEventBySku('RE-V5RC-26-5000');
+    expect(event, isNotNull);
+    expect(event!.name, 'V11 Regional');
+    expect(event.isShared, isTrue);
+    expect(event.escalateToDqThreshold, isNull);
+
+    await v11Db.updateEventEscalateToDqThreshold('RE-V5RC-26-5000', 4);
+    final updated = await v11Db.getEventBySku('RE-V5RC-26-5000');
+    expect(updated!.escalateToDqThreshold, 4);
+  });
+
+  test('updateEventEscalateToDqThreshold updates existing events, creates fallback rows, and supports Off (0) and null', () async {
+    const existingSku = 'RE-V5RC-26-DQ1';
+    const missingSku = 'RE-V5RC-26-DQ2';
+
+    await db.upsertEvent(
+      EventsCompanion.insert(
+        sku: existingSku,
+        name: 'DQ Test Event',
+        program: 'V5RC',
+        season: '2026-2027',
+        startDate: '2026-12-01',
+        endDate: '2026-12-02',
+        updatedAt: 1000,
+      ),
+    );
+
+    expect((await db.getEventBySku(existingSku))!.escalateToDqThreshold, isNull);
+
+    await db.updateEventEscalateToDqThreshold(existingSku, 5);
+    expect((await db.getEventBySku(existingSku))!.escalateToDqThreshold, 5);
+
+    await db.updateEventEscalateToDqThreshold(existingSku, 0);
+    expect((await db.getEventBySku(existingSku))!.escalateToDqThreshold, 0);
+
+    await db.updateEventEscalateToDqThreshold(existingSku, null);
+    expect((await db.getEventBySku(existingSku))!.escalateToDqThreshold, isNull);
+
+    await db.updateEventEscalateToDqThreshold(missingSku.toLowerCase(), 4);
+    final created = await db.getEventBySku(missingSku);
+    expect(created, isNotNull);
+    expect(created!.sku, missingSku);
+    expect(created.escalateToDqThreshold, 4);
+  });
 }

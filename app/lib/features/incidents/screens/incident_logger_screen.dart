@@ -12,6 +12,7 @@ import '../models/note_edit_entry.dart';
 import '../services/photo_constants.dart';
 import '../services/photo_picker_service.dart';
 import '../state/incident_controller.dart';
+import '../widgets/escalation_recommendation_banner.dart';
 import '../widgets/for_judges_badge.dart';
 import '../widgets/note_edit_history_sheet.dart';
 import '../widgets/note_photo_strip.dart';
@@ -25,6 +26,7 @@ import '../../rules/models/rule_model.dart';
 import '../../teams/state/team_controller.dart';
 import '../../matches/state/match_controller.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/utils/escalation_utils.dart';
 import '../../../core/utils/team_utils.dart';
 import '../../../core/utils/match_utils.dart';
 import '../../../core/utils/sku_utils.dart';
@@ -1092,6 +1094,18 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
     final tournamentNotes = ref.watch(activeTournamentNotesProvider).value ?? [];
     final settings = ref.watch(syncSettingsProvider);
     final activeEventAsync = ref.watch(activeEventProvider);
+    final escalateThreshold = ref.watch(activeEventEscalateToDqThresholdProvider);
+    final currentTeam = _teamController.text.trim();
+    final priorMinorCount = countTeamMinorViolations(
+      tournamentNotes,
+      teamNumber: currentTeam,
+      excludeNoteId: widget.existingNote?.id,
+    );
+    final pendingEscalation = evaluatePendingNoteEscalation(
+      priorMinorCount: priorMinorCount,
+      selectedSeverity: _severity,
+      threshold: escalateThreshold,
+    );
 
         final program = activeEventAsync.value?.program ?? getSkuProgram(settings.currentSku);
         final season = activeEventAsync.value?.season ?? '2026-2027';
@@ -1353,9 +1367,11 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
                             ),
                             onChanged: (v) {
                               _teamController.text = v;
-                              if (_teamError != null && v.trim().isNotEmpty) {
-                                setState(() => _teamError = null);
-                              }
+                              setState(() {
+                                if (_teamError != null && v.trim().isNotEmpty) {
+                                  _teamError = null;
+                                }
+                              });
                             },
                           );
                         },
@@ -1495,6 +1511,27 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
                     selected: {_severity},
                     onSelectionChanged: (val) => setState(() => _severity = val.first),
                   ),
+                if (currentTeam.isNotEmpty && pendingEscalation.isRecommended) ...[
+                  const SizedBox(height: 12),
+                  EscalationRecommendationBanner(
+                    key: const ValueKey('add_incident_escalation_banner'),
+                    status: pendingEscalation,
+                    title: context.l10n.escalationBannerTitle,
+                    message: widget.existingNote != null
+                        ? context.l10n.escalationEditNoteRecommendation(
+                            currentTeam.toUpperCase(),
+                            pendingEscalation.minorCount,
+                            pendingEscalation.threshold,
+                          )
+                        : context.l10n.escalationAddNoteRecommendation(
+                            currentTeam.toUpperCase(),
+                            pendingEscalation.minorCount,
+                            pendingEscalation.threshold,
+                          ),
+                    liveRegion: true,
+                    onSwitchToMajor: () => setState(() => _severity = 'major'),
+                  ),
+                ],
                 const SizedBox(height: 16),
                 Text(context.l10n.incidentsRuleViolationsLabel, style: const TextStyle(fontWeight: FontWeight.w600)),
                 const SizedBox(height: 8),

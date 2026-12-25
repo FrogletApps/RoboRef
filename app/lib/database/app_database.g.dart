@@ -100,6 +100,12 @@ class $EventsTable extends Events with TableInfo<$EventsTable, Event> {
   late final GeneratedColumn<String> adminDeviceId = GeneratedColumn<String>(
       'admin_device_id', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _escalateToDqThresholdMeta =
+      const VerificationMeta('escalateToDqThreshold');
+  @override
+  late final GeneratedColumn<int> escalateToDqThreshold = GeneratedColumn<int>(
+      'escalate_to_dq_threshold', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
   static const VerificationMeta _updatedAtMeta =
       const VerificationMeta('updatedAt');
   @override
@@ -123,6 +129,7 @@ class $EventsTable extends Events with TableInfo<$EventsTable, Event> {
         shareRole,
         adminRefereeName,
         adminDeviceId,
+        escalateToDqThreshold,
         updatedAt
       ];
   @override
@@ -211,6 +218,12 @@ class $EventsTable extends Events with TableInfo<$EventsTable, Event> {
           adminDeviceId.isAcceptableOrUnknown(
               data['admin_device_id']!, _adminDeviceIdMeta));
     }
+    if (data.containsKey('escalate_to_dq_threshold')) {
+      context.handle(
+          _escalateToDqThresholdMeta,
+          escalateToDqThreshold.isAcceptableOrUnknown(
+              data['escalate_to_dq_threshold']!, _escalateToDqThresholdMeta));
+    }
     if (data.containsKey('updated_at')) {
       context.handle(_updatedAtMeta,
           updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
@@ -256,6 +269,8 @@ class $EventsTable extends Events with TableInfo<$EventsTable, Event> {
           DriftSqlType.string, data['${effectivePrefix}admin_referee_name']),
       adminDeviceId: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}admin_device_id']),
+      escalateToDqThreshold: attachedDatabase.typeMapping.read(
+          DriftSqlType.int, data['${effectivePrefix}escalate_to_dq_threshold']),
       updatedAt: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}updated_at'])!,
     );
@@ -283,6 +298,7 @@ class Event extends DataClass implements Insertable<Event> {
   final String? shareRole;
   final String? adminRefereeName;
   final String? adminDeviceId;
+  final int? escalateToDqThreshold;
   final int updatedAt;
   const Event(
       {required this.sku,
@@ -300,6 +316,7 @@ class Event extends DataClass implements Insertable<Event> {
       this.shareRole,
       this.adminRefereeName,
       this.adminDeviceId,
+      this.escalateToDqThreshold,
       required this.updatedAt});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -333,6 +350,9 @@ class Event extends DataClass implements Insertable<Event> {
     if (!nullToAbsent || adminDeviceId != null) {
       map['admin_device_id'] = Variable<String>(adminDeviceId);
     }
+    if (!nullToAbsent || escalateToDqThreshold != null) {
+      map['escalate_to_dq_threshold'] = Variable<int>(escalateToDqThreshold);
+    }
     map['updated_at'] = Variable<int>(updatedAt);
     return map;
   }
@@ -364,6 +384,9 @@ class Event extends DataClass implements Insertable<Event> {
       adminDeviceId: adminDeviceId == null && nullToAbsent
           ? const Value.absent()
           : Value(adminDeviceId),
+      escalateToDqThreshold: escalateToDqThreshold == null && nullToAbsent
+          ? const Value.absent()
+          : Value(escalateToDqThreshold),
       updatedAt: Value(updatedAt),
     );
   }
@@ -387,6 +410,8 @@ class Event extends DataClass implements Insertable<Event> {
       shareRole: serializer.fromJson<String?>(json['shareRole']),
       adminRefereeName: serializer.fromJson<String?>(json['adminRefereeName']),
       adminDeviceId: serializer.fromJson<String?>(json['adminDeviceId']),
+      escalateToDqThreshold:
+          serializer.fromJson<int?>(json['escalateToDqThreshold']),
       updatedAt: serializer.fromJson<int>(json['updatedAt']),
     );
   }
@@ -409,6 +434,7 @@ class Event extends DataClass implements Insertable<Event> {
       'shareRole': serializer.toJson<String?>(shareRole),
       'adminRefereeName': serializer.toJson<String?>(adminRefereeName),
       'adminDeviceId': serializer.toJson<String?>(adminDeviceId),
+      'escalateToDqThreshold': serializer.toJson<int?>(escalateToDqThreshold),
       'updatedAt': serializer.toJson<int>(updatedAt),
     };
   }
@@ -429,6 +455,7 @@ class Event extends DataClass implements Insertable<Event> {
           Value<String?> shareRole = const Value.absent(),
           Value<String?> adminRefereeName = const Value.absent(),
           Value<String?> adminDeviceId = const Value.absent(),
+          Value<int?> escalateToDqThreshold = const Value.absent(),
           int? updatedAt}) =>
       Event(
         sku: sku ?? this.sku,
@@ -449,6 +476,9 @@ class Event extends DataClass implements Insertable<Event> {
             : this.adminRefereeName,
         adminDeviceId:
             adminDeviceId.present ? adminDeviceId.value : this.adminDeviceId,
+        escalateToDqThreshold: escalateToDqThreshold.present
+            ? escalateToDqThreshold.value
+            : this.escalateToDqThreshold,
         updatedAt: updatedAt ?? this.updatedAt,
       );
   Event copyWithCompanion(EventsCompanion data) {
@@ -472,6 +502,9 @@ class Event extends DataClass implements Insertable<Event> {
       adminDeviceId: data.adminDeviceId.present
           ? data.adminDeviceId.value
           : this.adminDeviceId,
+      escalateToDqThreshold: data.escalateToDqThreshold.present
+          ? data.escalateToDqThreshold.value
+          : this.escalateToDqThreshold,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
   }
@@ -494,6 +527,7 @@ class Event extends DataClass implements Insertable<Event> {
           ..write('shareRole: $shareRole, ')
           ..write('adminRefereeName: $adminRefereeName, ')
           ..write('adminDeviceId: $adminDeviceId, ')
+          ..write('escalateToDqThreshold: $escalateToDqThreshold, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
@@ -516,6 +550,7 @@ class Event extends DataClass implements Insertable<Event> {
       shareRole,
       adminRefereeName,
       adminDeviceId,
+      escalateToDqThreshold,
       updatedAt);
   @override
   bool operator ==(Object other) =>
@@ -536,6 +571,7 @@ class Event extends DataClass implements Insertable<Event> {
           other.shareRole == this.shareRole &&
           other.adminRefereeName == this.adminRefereeName &&
           other.adminDeviceId == this.adminDeviceId &&
+          other.escalateToDqThreshold == this.escalateToDqThreshold &&
           other.updatedAt == this.updatedAt);
 }
 
@@ -555,6 +591,7 @@ class EventsCompanion extends UpdateCompanion<Event> {
   final Value<String?> shareRole;
   final Value<String?> adminRefereeName;
   final Value<String?> adminDeviceId;
+  final Value<int?> escalateToDqThreshold;
   final Value<int> updatedAt;
   final Value<int> rowid;
   const EventsCompanion({
@@ -573,6 +610,7 @@ class EventsCompanion extends UpdateCompanion<Event> {
     this.shareRole = const Value.absent(),
     this.adminRefereeName = const Value.absent(),
     this.adminDeviceId = const Value.absent(),
+    this.escalateToDqThreshold = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -592,6 +630,7 @@ class EventsCompanion extends UpdateCompanion<Event> {
     this.shareRole = const Value.absent(),
     this.adminRefereeName = const Value.absent(),
     this.adminDeviceId = const Value.absent(),
+    this.escalateToDqThreshold = const Value.absent(),
     required int updatedAt,
     this.rowid = const Value.absent(),
   })  : sku = Value(sku),
@@ -617,6 +656,7 @@ class EventsCompanion extends UpdateCompanion<Event> {
     Expression<String>? shareRole,
     Expression<String>? adminRefereeName,
     Expression<String>? adminDeviceId,
+    Expression<int>? escalateToDqThreshold,
     Expression<int>? updatedAt,
     Expression<int>? rowid,
   }) {
@@ -636,6 +676,8 @@ class EventsCompanion extends UpdateCompanion<Event> {
       if (shareRole != null) 'share_role': shareRole,
       if (adminRefereeName != null) 'admin_referee_name': adminRefereeName,
       if (adminDeviceId != null) 'admin_device_id': adminDeviceId,
+      if (escalateToDqThreshold != null)
+        'escalate_to_dq_threshold': escalateToDqThreshold,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (rowid != null) 'rowid': rowid,
     });
@@ -657,6 +699,7 @@ class EventsCompanion extends UpdateCompanion<Event> {
       Value<String?>? shareRole,
       Value<String?>? adminRefereeName,
       Value<String?>? adminDeviceId,
+      Value<int?>? escalateToDqThreshold,
       Value<int>? updatedAt,
       Value<int>? rowid}) {
     return EventsCompanion(
@@ -675,6 +718,8 @@ class EventsCompanion extends UpdateCompanion<Event> {
       shareRole: shareRole ?? this.shareRole,
       adminRefereeName: adminRefereeName ?? this.adminRefereeName,
       adminDeviceId: adminDeviceId ?? this.adminDeviceId,
+      escalateToDqThreshold:
+          escalateToDqThreshold ?? this.escalateToDqThreshold,
       updatedAt: updatedAt ?? this.updatedAt,
       rowid: rowid ?? this.rowid,
     );
@@ -728,6 +773,10 @@ class EventsCompanion extends UpdateCompanion<Event> {
     if (adminDeviceId.present) {
       map['admin_device_id'] = Variable<String>(adminDeviceId.value);
     }
+    if (escalateToDqThreshold.present) {
+      map['escalate_to_dq_threshold'] =
+          Variable<int>(escalateToDqThreshold.value);
+    }
     if (updatedAt.present) {
       map['updated_at'] = Variable<int>(updatedAt.value);
     }
@@ -755,6 +804,7 @@ class EventsCompanion extends UpdateCompanion<Event> {
           ..write('shareRole: $shareRole, ')
           ..write('adminRefereeName: $adminRefereeName, ')
           ..write('adminDeviceId: $adminDeviceId, ')
+          ..write('escalateToDqThreshold: $escalateToDqThreshold, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -3438,6 +3488,7 @@ typedef $$EventsTableCreateCompanionBuilder = EventsCompanion Function({
   Value<String?> shareRole,
   Value<String?> adminRefereeName,
   Value<String?> adminDeviceId,
+  Value<int?> escalateToDqThreshold,
   required int updatedAt,
   Value<int> rowid,
 });
@@ -3457,6 +3508,7 @@ typedef $$EventsTableUpdateCompanionBuilder = EventsCompanion Function({
   Value<String?> shareRole,
   Value<String?> adminRefereeName,
   Value<String?> adminDeviceId,
+  Value<int?> escalateToDqThreshold,
   Value<int> updatedAt,
   Value<int> rowid,
 });
@@ -3515,6 +3567,10 @@ class $$EventsTableFilterComposer
 
   ColumnFilters<String> get adminDeviceId => $composableBuilder(
       column: $table.adminDeviceId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get escalateToDqThreshold => $composableBuilder(
+      column: $table.escalateToDqThreshold,
+      builder: (column) => ColumnFilters(column));
 
   ColumnFilters<int> get updatedAt => $composableBuilder(
       column: $table.updatedAt, builder: (column) => ColumnFilters(column));
@@ -3576,6 +3632,10 @@ class $$EventsTableOrderingComposer
       column: $table.adminDeviceId,
       builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<int> get escalateToDqThreshold => $composableBuilder(
+      column: $table.escalateToDqThreshold,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<int> get updatedAt => $composableBuilder(
       column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
 }
@@ -3634,6 +3694,9 @@ class $$EventsTableAnnotationComposer
   GeneratedColumn<String> get adminDeviceId => $composableBuilder(
       column: $table.adminDeviceId, builder: (column) => column);
 
+  GeneratedColumn<int> get escalateToDqThreshold => $composableBuilder(
+      column: $table.escalateToDqThreshold, builder: (column) => column);
+
   GeneratedColumn<int> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
 }
@@ -3676,6 +3739,7 @@ class $$EventsTableTableManager extends RootTableManager<
             Value<String?> shareRole = const Value.absent(),
             Value<String?> adminRefereeName = const Value.absent(),
             Value<String?> adminDeviceId = const Value.absent(),
+            Value<int?> escalateToDqThreshold = const Value.absent(),
             Value<int> updatedAt = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
@@ -3695,6 +3759,7 @@ class $$EventsTableTableManager extends RootTableManager<
             shareRole: shareRole,
             adminRefereeName: adminRefereeName,
             adminDeviceId: adminDeviceId,
+            escalateToDqThreshold: escalateToDqThreshold,
             updatedAt: updatedAt,
             rowid: rowid,
           ),
@@ -3714,6 +3779,7 @@ class $$EventsTableTableManager extends RootTableManager<
             Value<String?> shareRole = const Value.absent(),
             Value<String?> adminRefereeName = const Value.absent(),
             Value<String?> adminDeviceId = const Value.absent(),
+            Value<int?> escalateToDqThreshold = const Value.absent(),
             required int updatedAt,
             Value<int> rowid = const Value.absent(),
           }) =>
@@ -3733,6 +3799,7 @@ class $$EventsTableTableManager extends RootTableManager<
             shareRole: shareRole,
             adminRefereeName: adminRefereeName,
             adminDeviceId: adminDeviceId,
+            escalateToDqThreshold: escalateToDqThreshold,
             updatedAt: updatedAt,
             rowid: rowid,
           ),

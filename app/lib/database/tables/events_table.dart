@@ -16,6 +16,7 @@ class Events extends Table {
   TextColumn get shareRole => text().nullable()(); // 'admin' | 'member'
   TextColumn get adminRefereeName => text().nullable()();
   TextColumn get adminDeviceId => text().nullable()();
+  IntColumn get escalateToDqThreshold => integer().nullable()();
   IntColumn get updatedAt => integer()();
 
   @override
