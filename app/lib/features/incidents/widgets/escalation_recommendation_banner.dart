@@ -149,19 +149,30 @@ class EscalationRecommendationBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!status.hasWarning) return const SizedBox.shrink();
+    final ruleCodes = status.formattedRuleCodes;
+    if (!status.hasWarning || ruleCodes.isEmpty) return const SizedBox.shrink();
 
     final colors = _resolveEscalationColors(context, status.level);
     final l10n = context.l10n;
     final displayText = status.isRecommended
-        ? l10n.escalationBadgeRecommended(status.minorCount, status.threshold)
-        : l10n.escalationBadgeApproaching(status.minorCount, status.threshold);
+        ? l10n.escalationBadgeRecommended(
+            ruleCodes,
+            status.minorCount,
+            status.threshold,
+          )
+        : l10n.escalationBadgeApproaching(
+            ruleCodes,
+            status.minorCount,
+            status.threshold,
+          );
     final semanticsLabel = status.isRecommended
         ? l10n.escalationBadgeRecommendedSemantics(
+            ruleCodes,
             status.minorCount,
             status.threshold,
           )
         : l10n.escalationBadgeApproachingSemantics(
+            ruleCodes,
             status.minorCount,
             status.threshold,
           );

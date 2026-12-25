@@ -294,9 +294,9 @@ class _TeamListScreenState extends State<TeamListScreen> {
                           final school = normalizeTeamSchool(entry.school);
                           final teamRank = entry.rank;
                           final issueEntries = aggregateTeamIssues(list, ruleset: ruleset);
-                          final minorCount = countTeamMinorViolations(list, teamNumber: team);
-                          final escalationStatus = evaluateTeamEscalation(
-                            minorCount: minorCount,
+                          final minorCountsByRule = countTeamMinorViolationsByRule(list, teamNumber: team);
+                          final escalationStatus = evaluateTeamEscalationByRule(
+                            minorCountsByRule: minorCountsByRule,
                             threshold: escalateThreshold,
                           );
 

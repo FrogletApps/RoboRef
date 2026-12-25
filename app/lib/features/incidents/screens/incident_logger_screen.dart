@@ -1096,13 +1096,14 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
     final activeEventAsync = ref.watch(activeEventProvider);
     final escalateThreshold = ref.watch(activeEventEscalateToDqThresholdProvider);
     final currentTeam = _teamController.text.trim();
-    final priorMinorCount = countTeamMinorViolations(
+    final priorMinorCountsByRule = countTeamMinorViolationsByRule(
       tournamentNotes,
       teamNumber: currentTeam,
       excludeNoteId: widget.existingNote?.id,
     );
-    final pendingEscalation = evaluatePendingNoteEscalation(
-      priorMinorCount: priorMinorCount,
+    final pendingEscalation = evaluatePendingNoteEscalationByRule(
+      priorMinorCountsByRule: priorMinorCountsByRule,
+      selectedRuleCodes: _selectedRules,
       selectedSeverity: _severity,
       threshold: escalateThreshold,
     );
@@ -1521,11 +1522,13 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
                         ? context.l10n.escalationEditNoteRecommendation(
                             currentTeam.toUpperCase(),
                             pendingEscalation.minorCount,
+                            pendingEscalation.formattedRuleCodes,
                             pendingEscalation.threshold,
                           )
                         : context.l10n.escalationAddNoteRecommendation(
                             currentTeam.toUpperCase(),
                             pendingEscalation.minorCount,
+                            pendingEscalation.formattedRuleCodes,
                             pendingEscalation.threshold,
                           ),
                     liveRegion: true,

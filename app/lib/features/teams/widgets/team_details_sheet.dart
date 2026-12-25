@@ -260,9 +260,9 @@ class _TeamDetailsSheetState extends ConsumerState<TeamDetailsSheet> {
       );
     }
 
-    final minorCount = countTeamMinorViolations(notes, teamNumber: widget.teamNumber);
-    final escalationStatus = evaluateTeamEscalation(
-      minorCount: minorCount,
+    final minorCountsByRule = countTeamMinorViolationsByRule(notes, teamNumber: widget.teamNumber);
+    final escalationStatus = evaluateTeamEscalationByRule(
+      minorCountsByRule: minorCountsByRule,
       threshold: escalateThreshold,
     );
 
@@ -388,11 +388,13 @@ class _TeamDetailsSheetState extends ConsumerState<TeamDetailsSheet> {
               ? context.l10n.escalationTeamDetailsRecommendedMessage(
                   widget.teamNumber,
                   escalationStatus.minorCount,
+                  escalationStatus.formattedRuleCodes,
                   escalationStatus.threshold,
                 )
               : context.l10n.escalationTeamDetailsApproachingMessage(
                   widget.teamNumber,
                   escalationStatus.minorCount,
+                  escalationStatus.formattedRuleCodes,
                   escalationStatus.threshold,
                 ),
         ),

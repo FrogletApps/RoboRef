@@ -175,9 +175,9 @@ Widget _buildMatchTeamDetailsCard({
   final teamUpper = teamNumber.trim().toUpperCase();
   final teamNotes =
       allNotes.where((n) => n.teamNumber.trim().toUpperCase() == teamUpper).toList();
-  final minorCount = countTeamMinorViolations(teamNotes, teamNumber: teamNumber);
-  final escalationStatus = evaluateTeamEscalation(
-    minorCount: minorCount,
+  final minorCountsByRule = countTeamMinorViolationsByRule(teamNotes, teamNumber: teamNumber);
+  final escalationStatus = evaluateTeamEscalationByRule(
+    minorCountsByRule: minorCountsByRule,
     threshold: escalateToDqThreshold,
   );
 

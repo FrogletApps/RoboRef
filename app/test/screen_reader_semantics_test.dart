@@ -1152,6 +1152,13 @@ void main() {
                       minorCount: 3,
                       threshold: 3,
                       level: EscalationLevel.recommended,
+                      triggeringRules: [
+                        RuleEscalationEntry(
+                          ruleCode: 'SG10',
+                          minorCount: 3,
+                          level: EscalationLevel.recommended,
+                        ),
+                      ],
                     ),
                   ),
                   EscalationRecommendationBadge(
@@ -1159,6 +1166,13 @@ void main() {
                       minorCount: 2,
                       threshold: 3,
                       level: EscalationLevel.approaching,
+                      triggeringRules: [
+                        RuleEscalationEntry(
+                          ruleCode: 'SG8',
+                          minorCount: 2,
+                          level: EscalationLevel.approaching,
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -1172,7 +1186,7 @@ void main() {
         );
         expect(
           recNode.label,
-          'Escalation recommendation: 3 of 3 minor violations. Consider escalating to a Major Violation.',
+          'Escalation recommendation for SG10: 3 of 3 minor violations. Consider escalating to a Major Violation.',
         );
         expect(recNode.label, isNot(contains('/')));
         final appNode = tester.getSemantics(
@@ -1180,7 +1194,7 @@ void main() {
         );
         expect(
           appNode.label,
-          'Approaching escalation recommendation: 2 of 3 minor violations. One more minor violation reaches the recommendation.',
+          'Approaching escalation recommendation for SG8: 2 of 3 minor violations. One more minor violation reaches the recommendation.',
         );
         expect(appNode.label, isNot(contains('/')));
       } finally {
@@ -1218,6 +1232,7 @@ void main() {
         );
         await tester.pumpAndSettle();
         await tester.tap(find.text('Minor'));
+        await tester.tap(find.textContaining('<SG1>').first);
         await tester.pumpAndSettle();
 
         final bannerFinder = find.byKey(const ValueKey('add_incident_escalation_banner'));

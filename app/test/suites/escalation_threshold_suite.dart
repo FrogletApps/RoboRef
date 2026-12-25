@@ -26,6 +26,7 @@ IncidentNote _note({
   required String id,
   required String teamNumber,
   required String severity,
+  List<String> ruleCodes = const ['<SG10>'],
   String sku = 'RE-V5RC-26-4487',
   bool isDeleted = false,
   String? matchId,
@@ -35,7 +36,7 @@ IncidentNote _note({
     sku: sku,
     teamNumber: teamNumber,
     matchId: matchId,
-    ruleCodesJson: '["<SG1>"]',
+    ruleCodesJson: jsonEncode(ruleCodes),
     severity: severity,
     notes: 'Note $id',
     refereeName: 'Ref A',
@@ -79,65 +80,126 @@ void main() {
       expect(parseNullableEscalateToDqThreshold('1'), kMinEscalateToDqThreshold);
     });
 
-    test('countTeamMinorViolations filters team, severity, deletion, and excluded note', () {
-      final notes = [
-        _note(id: '1', teamNumber: '1114a', severity: 'minor'),
-        _note(id: '2', teamNumber: '1114A', severity: 'MINOR'),
-        _note(id: '3', teamNumber: '1114A', severity: 'major'),
-        _note(id: '4', teamNumber: '1114A', severity: 'general'),
-        _note(id: '5', teamNumber: '1114A', severity: 'minor', isDeleted: true),
-        _note(id: '6', teamNumber: '2056A', severity: 'minor'),
-      ];
+    test('normalizeEscalationRuleCode and extractNormalizedRuleCodes normalize and deduplicate', () {
+      expect(normalizeEscalationRuleCode('<sg10>'), 'SG10');
+      expect(normalizeEscalationRuleCode('  SG8  '), 'SG8');
+      expect(normalizeEscalationRuleCode(''), '');
 
-      expect(countTeamMinorViolations(notes, teamNumber: '1114A'), 2);
       expect(
-        countTeamMinorViolations(notes, teamNumber: '1114A', excludeNoteId: '1'),
-        1,
+        extractNormalizedRuleCodes(jsonEncode(['<sg8>', 'SG8', '<SG10>', '', '  '])),
+        {'SG8', 'SG10'},
       );
-      expect(countTeamMinorViolations(notes, teamNumber: '   '), 0);
+      expect(extractNormalizedRuleCodes('[]'), isEmpty);
+      expect(extractNormalizedRuleCodes('not valid json'), isEmpty);
     });
 
-    test('evaluateTeamEscalation and evaluatePendingNoteEscalation produce correct levels', () {
+    test('countTeamMinorViolationsByRule counts per rule, ignores mixed/empty/deleted/other notes, and deduplicates per note', () {
+      final notes = [
+        _note(id: '1', teamNumber: '1114a', severity: 'minor', ruleCodes: ['<SG8>', 'sg8']),
+        _note(id: '2', teamNumber: '1114A', severity: 'MINOR', ruleCodes: ['SG8']),
+        _note(id: '3', teamNumber: '1114A', severity: 'minor', ruleCodes: ['<SG10>']),
+        _note(id: '4', teamNumber: '1114A', severity: 'minor', ruleCodes: const []),
+        _note(id: '5', teamNumber: '1114A', severity: 'major', ruleCodes: ['<SG8>']),
+        _note(id: '6', teamNumber: '1114A', severity: 'general', ruleCodes: ['<SG8>']),
+        _note(id: '7', teamNumber: '1114A', severity: 'minor', ruleCodes: ['<SG8>'], isDeleted: true),
+        _note(id: '8', teamNumber: '2056A', severity: 'minor', ruleCodes: ['<SG8>']),
+      ];
+
       expect(
-        evaluateTeamEscalation(minorCount: 0, threshold: 3).level,
-        EscalationLevel.none,
+        countTeamMinorViolationsByRule(notes, teamNumber: '1114A'),
+        {'SG8': 2, 'SG10': 1},
       );
       expect(
-        evaluateTeamEscalation(minorCount: 1, threshold: 3).level,
-        EscalationLevel.none,
+        countTeamMinorViolationsByRule(notes, teamNumber: '1114A', excludeNoteId: '1'),
+        {'SG8': 1, 'SG10': 1},
       );
+      expect(countTeamMinorViolationsByRule(notes, teamNumber: '   '), isEmpty);
+    });
+
+    test('evaluateTeamEscalationByRule and evaluatePendingNoteEscalationByRule require repeated violations of the same rule', () {
+      // 1x SG8 + 1x SG10 + 1x GG12 (3 total minors across different rules) -> none
       expect(
-        evaluateTeamEscalation(minorCount: 2, threshold: 3).level,
-        EscalationLevel.approaching,
-      );
-      expect(
-        evaluateTeamEscalation(minorCount: 3, threshold: 3).level,
-        EscalationLevel.recommended,
-      );
-      expect(
-        evaluateTeamEscalation(minorCount: 5, threshold: 3).level,
-        EscalationLevel.recommended,
-      );
-      expect(
-        evaluateTeamEscalation(minorCount: 5, threshold: 0).level,
+        evaluateTeamEscalationByRule(
+          minorCountsByRule: const {'SG8': 1, 'SG10': 1, 'GG12': 1},
+          threshold: 3,
+        ).level,
         EscalationLevel.none,
       );
 
+      // 2x SG8 + 1x SG10 (3 total minors, max 2 per rule) -> approaching SG8, NOT recommended
       expect(
-        evaluatePendingNoteEscalation(
-          priorMinorCount: 1,
-          selectedSeverity: 'minor',
+        evaluateTeamEscalationByRule(
+          minorCountsByRule: const {'SG8': 2, 'SG10': 1},
           threshold: 3,
         ),
         const TeamEscalationStatus(
           minorCount: 2,
           threshold: 3,
-          level: EscalationLevel.none,
+          level: EscalationLevel.approaching,
+          triggeringRules: [
+            RuleEscalationEntry(
+              ruleCode: 'SG8',
+              minorCount: 2,
+              level: EscalationLevel.approaching,
+            ),
+          ],
         ),
       );
+
+      // 3x SG10 -> recommended for SG10
       expect(
-        evaluatePendingNoteEscalation(
-          priorMinorCount: 2,
+        evaluateTeamEscalationByRule(
+          minorCountsByRule: const {'SG10': 3, 'SG8': 2},
+          threshold: 3,
+        ),
+        const TeamEscalationStatus(
+          minorCount: 3,
+          threshold: 3,
+          level: EscalationLevel.recommended,
+          triggeringRules: [
+            RuleEscalationEntry(
+              ruleCode: 'SG10',
+              minorCount: 3,
+              level: EscalationLevel.recommended,
+            ),
+          ],
+        ),
+      );
+
+      // Multiple triggered rules sorted by count descending, then rule code ascending
+      final multiStatus = evaluateTeamEscalationByRule(
+        minorCountsByRule: const {'SG10': 3, 'GG12': 3, 'SG8': 4},
+        threshold: 3,
+      );
+      expect(multiStatus.level, EscalationLevel.recommended);
+      expect(multiStatus.minorCount, 4);
+      expect(multiStatus.formattedRuleCodes, 'SG8, GG12, SG10');
+
+      // Threshold Off (0) -> none
+      expect(
+        evaluateTeamEscalationByRule(
+          minorCountsByRule: const {'SG10': 5},
+          threshold: 0,
+        ).level,
+        EscalationLevel.none,
+      );
+
+      // Pending note: prior 2x SG8 + pending Minor SG10 -> none (must NOT trigger)
+      expect(
+        evaluatePendingNoteEscalationByRule(
+          priorMinorCountsByRule: const {'SG8': 2},
+          selectedRuleCodes: const ['<SG10>'],
+          selectedSeverity: 'minor',
+          threshold: 3,
+        ).level,
+        EscalationLevel.none,
+      );
+
+      // Pending note: prior 2x SG8 + pending Minor SG8 -> recommended for SG8 (3/3)
+      expect(
+        evaluatePendingNoteEscalationByRule(
+          priorMinorCountsByRule: const {'SG8': 2},
+          selectedRuleCodes: const ['<SG8>', '<SG10>'],
           selectedSeverity: 'minor',
           threshold: 3,
         ),
@@ -145,19 +207,43 @@ void main() {
           minorCount: 3,
           threshold: 3,
           level: EscalationLevel.recommended,
+          triggeringRules: [
+            RuleEscalationEntry(
+              ruleCode: 'SG8',
+              minorCount: 3,
+              level: EscalationLevel.recommended,
+            ),
+          ],
         ),
       );
+
+      // Pending note: prior 2x SG8 + pending Minor with no rules -> none
       expect(
-        evaluatePendingNoteEscalation(
-          priorMinorCount: 3,
+        evaluatePendingNoteEscalationByRule(
+          priorMinorCountsByRule: const {'SG8': 2},
+          selectedRuleCodes: const [],
+          selectedSeverity: 'minor',
+          threshold: 3,
+        ).level,
+        EscalationLevel.none,
+      );
+
+      // Pending note: prior 2x SG8 + pending Major SG8 -> none
+      expect(
+        evaluatePendingNoteEscalationByRule(
+          priorMinorCountsByRule: const {'SG8': 2},
+          selectedRuleCodes: const ['<SG8>'],
           selectedSeverity: 'major',
           threshold: 3,
         ).level,
         EscalationLevel.none,
       );
+
+      // Pending note with threshold Off (0) -> none
       expect(
-        evaluatePendingNoteEscalation(
-          priorMinorCount: 5,
+        evaluatePendingNoteEscalationByRule(
+          priorMinorCountsByRule: const {'SG8': 5},
+          selectedRuleCodes: const ['<SG8>'],
           selectedSeverity: 'minor',
           threshold: 0,
         ).level,
@@ -702,9 +788,11 @@ void main() {
       await db.close();
     });
 
-    testWidgets('AddIncidentSheet shows recommendation banner at threshold, supports Switch to Major, and allows saving as Minor', (tester) async {
-      await db.into(db.incidentNotes).insert(_note(id: 'm1', teamNumber: '1114A', severity: 'minor').toCompanion(false));
-      await db.into(db.incidentNotes).insert(_note(id: 'm2', teamNumber: '1114A', severity: 'minor').toCompanion(false));
+    testWidgets('AddIncidentSheet triggers banner only for repeated same-rule minors, supports Switch to Major, and allows saving as Minor', (tester) async {
+      await db.into(db.incidentNotes).insert(_note(id: 'm1', teamNumber: '1114A', severity: 'minor', ruleCodes: ['<SG8>']).toCompanion(false));
+      await db.into(db.incidentNotes).insert(_note(id: 'm2', teamNumber: '1114A', severity: 'minor', ruleCodes: ['<SG8>']).toCompanion(false));
+      // Seed one SG10 note so both <SG8> and <SG10> appear in the common rule chips
+      await db.into(db.incidentNotes).insert(_note(id: 'm-other', teamNumber: '9999Z', severity: 'minor', ruleCodes: ['<SG10>']).toCompanion(false));
 
       await tester.pumpWidget(
         ProviderScope(
@@ -722,11 +810,22 @@ void main() {
       // Default severity is general -> no banner
       expect(find.byKey(const ValueKey('add_incident_escalation_banner')), findsNothing);
 
-      // Select Minor -> projected 3/3 triggers recommendation banner
+      // Select Minor with no rule selected -> no banner
       await tester.tap(find.text('Minor'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('add_incident_escalation_banner')), findsNothing);
+
+      // Select a different rule (<SG10>): 2x SG8 + 1x SG10 must NOT trigger
+      await tester.tap(find.textContaining('<SG10>').first);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('add_incident_escalation_banner')), findsNothing);
+
+      // Now select <SG8>: 3x SG8 reaches threshold -> banner appears naming SG8
+      await tester.tap(find.textContaining('<SG8>').first);
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('add_incident_escalation_banner')), findsOneWidget);
       expect(find.text('Consider escalating to Major (DQ)'), findsOneWidget);
+      expect(find.textContaining('minor violations for SG8'), findsOneWidget);
       expect(find.textContaining('You must DQ'), findsNothing);
 
       // Tapping Switch to Major switches severity and hides banner
@@ -753,12 +852,12 @@ void main() {
     });
 
     testWidgets('AddIncidentSheet excludes the edited note from prior minor count and respects Off (0)', (tester) async {
-      final note1 = _note(id: 'edit-1', teamNumber: '1114A', severity: 'minor');
-      final note2 = _note(id: 'edit-2', teamNumber: '1114A', severity: 'minor');
+      final note1 = _note(id: 'edit-1', teamNumber: '1114A', severity: 'minor', ruleCodes: ['<SG8>']);
+      final note2 = _note(id: 'edit-2', teamNumber: '1114A', severity: 'minor', ruleCodes: ['<SG8>']);
       await db.into(db.incidentNotes).insert(note1.toCompanion(false));
       await db.into(db.incidentNotes).insert(note2.toCompanion(false));
 
-      // Editing note1 with only 2 total minors -> prior=1, projected=2 (< 3) -> no banner
+      // Editing note1 with only 2 total SG8 minors -> prior=1, projected=2 (< 3) -> no banner
       await tester.pumpWidget(
         ProviderScope(
           key: UniqueKey(),
@@ -774,9 +873,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('add_incident_escalation_banner')), findsNothing);
 
-      // With threshold Off (0), even 3 minors shows no banner
+      // With threshold Off (0), even 3 SG8 minors shows no banner
       await db.updateEventEscalateToDqThreshold('RE-V5RC-26-4487', 0);
-      await db.into(db.incidentNotes).insert(_note(id: 'edit-3', teamNumber: '1114A', severity: 'minor').toCompanion(false));
+      await db.into(db.incidentNotes).insert(_note(id: 'edit-3', teamNumber: '1114A', severity: 'minor', ruleCodes: ['<SG8>']).toCompanion(false));
 
       await tester.pumpWidget(
         ProviderScope(
@@ -792,11 +891,12 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tester.tap(find.text('Minor'));
+      await tester.tap(find.textContaining('<SG8>').first);
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('add_incident_escalation_banner')), findsNothing);
     });
 
-    testWidgets('MatchDetailsSheet, TeamListScreen, and TeamDetailsSheet display approaching and recommended badges/banners', (tester) async {
+    testWidgets('MatchDetailsSheet, TeamListScreen, and TeamDetailsSheet display per-rule approaching and recommended badges/banners', (tester) async {
       await db.into(db.teams).insert(
         const TeamsCompanion(
           sku: Value('RE-V5RC-26-4487'),
@@ -819,14 +919,32 @@ void main() {
         ),
       );
 
-      // 1114A: 3 minors (recommended); 2056A: 2 minors (approaching); 148A: 1 minor (none)
+      // 1114A: 3x Minor SG10 (recommended)
       for (var i = 0; i < 3; i++) {
-        await db.into(db.incidentNotes).insert(_note(id: 'r-$i', teamNumber: '1114A', severity: 'minor').toCompanion(false));
+        await db.into(db.incidentNotes).insert(
+          _note(id: 'r-$i', teamNumber: '1114A', severity: 'minor', ruleCodes: ['<SG10>']).toCompanion(false),
+        );
       }
-      for (var i = 0; i < 2; i++) {
-        await db.into(db.incidentNotes).insert(_note(id: 'a-$i', teamNumber: '2056A', severity: 'minor').toCompanion(false));
-      }
-      await db.into(db.incidentNotes).insert(_note(id: 'n-0', teamNumber: '148A', severity: 'minor').toCompanion(false));
+      // 2056A: 2x Minor SG8 + 1x Minor SG10 (approaching SG8, NOT recommended!)
+      await db.into(db.incidentNotes).insert(
+        _note(id: 'a-0', teamNumber: '2056A', severity: 'minor', ruleCodes: ['<SG8>']).toCompanion(false),
+      );
+      await db.into(db.incidentNotes).insert(
+        _note(id: 'a-1', teamNumber: '2056A', severity: 'minor', ruleCodes: ['<SG8>']).toCompanion(false),
+      );
+      await db.into(db.incidentNotes).insert(
+        _note(id: 'a-2', teamNumber: '2056A', severity: 'minor', ruleCodes: ['<SG10>']).toCompanion(false),
+      );
+      // 148A: 1x Minor SG8 + 1x Minor SG10 + 1x Minor GG12 (3 total across different rules -> NO badge!)
+      await db.into(db.incidentNotes).insert(
+        _note(id: 'n-0', teamNumber: '148A', severity: 'minor', ruleCodes: ['<SG8>']).toCompanion(false),
+      );
+      await db.into(db.incidentNotes).insert(
+        _note(id: 'n-1', teamNumber: '148A', severity: 'minor', ruleCodes: ['<SG10>']).toCompanion(false),
+      );
+      await db.into(db.incidentNotes).insert(
+        _note(id: 'n-2', teamNumber: '148A', severity: 'minor', ruleCodes: ['<GG12>']).toCompanion(false),
+      );
 
       // 1. TeamListScreen badges
       await tester.pumpWidget(
@@ -842,9 +960,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('team_list_escalation_1114A')), findsOneWidget);
-      expect(find.text('Consider DQ (3/3 minor)'), findsOneWidget);
+      expect(find.text('Consider DQ: SG10 (3/3 minor)'), findsOneWidget);
       expect(find.byKey(const ValueKey('team_list_escalation_2056A')), findsOneWidget);
-      expect(find.text('1 minor from DQ recommendation (2/3)'), findsOneWidget);
+      expect(find.text('1 more SG8 minor reaches DQ recommendation (2/3)'), findsOneWidget);
       expect(find.byKey(const ValueKey('team_list_escalation_148A')), findsNothing);
 
       // 2. TeamDetailsSheet banner for recommended team
@@ -852,6 +970,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('team_details_escalation_banner')), findsOneWidget);
       expect(find.text('Consider escalating to Major (DQ)'), findsOneWidget);
+      expect(find.textContaining('minor violations for SG10'), findsOneWidget);
 
       // 3. MatchDetailsSheet badges
       await tester.pumpWidget(
@@ -892,7 +1011,7 @@ void main() {
       expect(find.byKey(const ValueKey('match_team_escalation_1114A')), findsNothing);
       expect(find.byKey(const ValueKey('match_team_escalation_2056A')), findsNothing);
 
-      // Verify TeamDetailsSheet approaching state directly
+      // Verify TeamDetailsSheet approaching state directly (2x SG8 + 1x SG10)
       await db.updateEventEscalateToDqThreshold('RE-V5RC-26-4487', 3);
       await tester.pumpWidget(
         ProviderScope(
@@ -909,6 +1028,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('team_details_escalation_banner')), findsOneWidget);
       expect(find.text('Approaching DQ recommendation'), findsOneWidget);
+      expect(find.textContaining('minor violations for SG8'), findsOneWidget);
     });
   });
 }
