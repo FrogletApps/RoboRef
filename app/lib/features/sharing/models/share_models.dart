@@ -1,3 +1,5 @@
+import '../../../core/utils/escalation_utils.dart';
+
 enum ShareRole {
   admin,
   member;
@@ -56,6 +58,7 @@ class ShareSessionModel {
   final int createdAt;
   final int updatedAt;
   final int? expiresAt;
+  final int? escalateToDqThreshold;
   final List<ShareParticipantModel> participants;
 
   ShareSessionModel({
@@ -66,6 +69,7 @@ class ShareSessionModel {
     required this.createdAt,
     required this.updatedAt,
     this.expiresAt,
+    this.escalateToDqThreshold,
     required this.participants,
   });
 
@@ -108,6 +112,7 @@ class ShareSessionModel {
       createdAt: createdAt,
       updatedAt: (json['updatedAt'] is num) ? (json['updatedAt'] as num).toInt() : 0,
       expiresAt: (json['expiresAt'] is num) ? (json['expiresAt'] as num).toInt() : null,
+      escalateToDqThreshold: parseNullableEscalateToDqThreshold(json['escalateToDqThreshold']),
       participants: participantsList,
     );
   }

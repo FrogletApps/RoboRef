@@ -2996,5 +2996,175 @@
         "type": "String"
       }
     }
+  },
+  "settingsEscalateToDqSection": "Escalate to DQ",
+  "@settingsEscalateToDqSection": {
+    "description": "Section header for the Escalate to DQ threshold setting"
+  },
+  "settingsEscalateToDqLabel": "Minor violations to recommend DQ",
+  "@settingsEscalateToDqLabel": {
+    "description": "Dropdown label for the Escalate to DQ minor violation threshold"
+  },
+  "settingsEscalateToDqDefaultDescription": "Default number of repeated minor violations for a team before recommending escalation to a Major Violation (DQ) in Manage Events.",
+  "@settingsEscalateToDqDefaultDescription": {
+    "description": "Description of the global default Escalate to DQ setting in App Settings"
+  },
+  "settingsEscalateToDqEventDescription": "Number of repeated minor violations for a team at this event before recommending escalation to a Major Violation (DQ).",
+  "@settingsEscalateToDqEventDescription": {
+    "description": "Description of the per-event Escalate to DQ setting in Manage Events for a local event"
+  },
+  "settingsEscalateToDqSharedAdminDescription": "Number of repeated minor violations for a team at this shared event before recommending escalation to a Major Violation (DQ). Changes apply to connected referees.",
+  "@settingsEscalateToDqSharedAdminDescription": {
+    "description": "Description of the per-event Escalate to DQ setting for a shared event admin"
+  },
+  "settingsEscalateToDqSharedMemberDescription": "Managed by the event host for this shared event.",
+  "@settingsEscalateToDqSharedMemberDescription": {
+    "description": "Description of the per-event Escalate to DQ setting for a shared event member"
+  },
+  "settingsEscalateToDqManagedByHostNotice": "Only the event host ({adminName}) can change the Escalate to DQ setting for a shared event.",
+  "@settingsEscalateToDqManagedByHostNotice": {
+    "description": "Notice shown to non-admin members of a shared event explaining who can edit Escalate to DQ",
+    "placeholders": {
+      "adminName": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsEscalateToDqOptionOff": "Off",
+  "@settingsEscalateToDqOptionOff": {
+    "description": "Dropdown option disabling the Escalate to DQ recommendation"
+  },
+  "settingsEscalateToDqOptionCount": "{count} minor violations",
+  "@settingsEscalateToDqOptionCount": {
+    "description": "Dropdown option label for a specific Escalate to DQ minor violation threshold",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsEscalateToDqReadOnlySubtitle": "Event escalation recommendation threshold",
+  "@settingsEscalateToDqReadOnlySubtitle": {
+    "description": "Subtitle on the read-only Escalate to DQ card for shared event members"
+  },
+  "escalationBannerTitle": "Consider escalating to Major (DQ)",
+  "@escalationBannerTitle": {
+    "description": "Heading on the recommendation banner when a team reaches or exceeds the minor violation threshold"
+  },
+  "escalationApproachingBannerTitle": "Approaching DQ recommendation",
+  "@escalationApproachingBannerTitle": {
+    "description": "Heading on the banner when a team is one minor violation away from the threshold"
+  },
+  "escalationAddNoteRecommendation": "Team {teamNumber} will have {minorCount} minor violations at this event (threshold: {threshold}). You may want to consider escalating this to a Major Violation.",
+  "@escalationAddNoteRecommendation": {
+    "description": "Recommendation text shown when adding a new minor violation that reaches or exceeds the threshold",
+    "placeholders": {
+      "teamNumber": {
+        "type": "String"
+      },
+      "minorCount": {
+        "type": "int"
+      },
+      "threshold": {
+        "type": "int"
+      }
+    }
+  },
+  "escalationEditNoteRecommendation": "Team {teamNumber} has {minorCount} minor violations at this event (threshold: {threshold}). You may want to consider escalating this to a Major Violation.",
+  "@escalationEditNoteRecommendation": {
+    "description": "Recommendation text shown when editing a minor violation that reaches or exceeds the threshold",
+    "placeholders": {
+      "teamNumber": {
+        "type": "String"
+      },
+      "minorCount": {
+        "type": "int"
+      },
+      "threshold": {
+        "type": "int"
+      }
+    }
+  },
+  "escalationSwitchToMajorButton": "Switch to Major",
+  "@escalationSwitchToMajorButton": {
+    "description": "Optional action button on the escalation banner to switch the pending note severity to Major"
+  },
+  "escalationTeamDetailsRecommendedMessage": "Team {teamNumber} has {minorCount} minor violations at this event (threshold: {threshold}). Consider escalating repeated minor violations to a Major Violation.",
+  "@escalationTeamDetailsRecommendedMessage": {
+    "description": "Banner message on Team Details when a team has reached or exceeded the threshold",
+    "placeholders": {
+      "teamNumber": {
+        "type": "String"
+      },
+      "minorCount": {
+        "type": "int"
+      },
+      "threshold": {
+        "type": "int"
+      }
+    }
+  },
+  "escalationTeamDetailsApproachingMessage": "Team {teamNumber} has {minorCount} of {threshold} minor violations at this event. One more minor violation reaches the escalation recommendation.",
+  "@escalationTeamDetailsApproachingMessage": {
+    "description": "Banner message on Team Details when a team is one minor violation away from the threshold",
+    "placeholders": {
+      "teamNumber": {
+        "type": "String"
+      },
+      "minorCount": {
+        "type": "int"
+      },
+      "threshold": {
+        "type": "int"
+      }
+    }
+  },
+  "escalationBadgeRecommended": "Consider DQ ({minorCount}/{threshold} minor)",
+  "@escalationBadgeRecommended": {
+    "description": "Compact badge shown on team/match cards when a team has reached or exceeded the threshold",
+    "placeholders": {
+      "minorCount": {
+        "type": "int"
+      },
+      "threshold": {
+        "type": "int"
+      }
+    }
+  },
+  "escalationBadgeApproaching": "1 minor from DQ recommendation ({minorCount}/{threshold})",
+  "@escalationBadgeApproaching": {
+    "description": "Compact badge shown on team/match cards when a team is one minor violation away from the threshold",
+    "placeholders": {
+      "minorCount": {
+        "type": "int"
+      },
+      "threshold": {
+        "type": "int"
+      }
+    }
+  },
+  "escalationBadgeRecommendedSemantics": "Escalation recommendation: {minorCount} of {threshold} minor violations. Consider escalating to a Major Violation.",
+  "@escalationBadgeRecommendedSemantics": {
+    "description": "Screen reader label for the recommended escalation badge",
+    "placeholders": {
+      "minorCount": {
+        "type": "int"
+      },
+      "threshold": {
+        "type": "int"
+      }
+    }
+  },
+  "escalationBadgeApproachingSemantics": "Approaching escalation recommendation: {minorCount} of {threshold} minor violations. One more minor violation reaches the recommendation.",
+  "@escalationBadgeApproachingSemantics": {
+    "description": "Screen reader label for the approaching escalation badge",
+    "placeholders": {
+      "minorCount": {
+        "type": "int"
+      },
+      "threshold": {
+        "type": "int"
+      }
+    }
   }
 }

@@ -11,6 +11,7 @@ import 'suites/database_suite.dart' as database_suite;
 import 'suites/debug_info_formatter_suite.dart' as debug_info_formatter_suite;
 import 'suites/empty_state_icons_suite.dart' as empty_state_icons_suite;
 import 'suites/environment_suite.dart' as environment_suite;
+import 'suites/escalation_threshold_suite.dart' as escalation_threshold_suite;
 import 'suites/event_cache_suite.dart' as event_cache_suite;
 import 'suites/event_filters_suite.dart' as event_filters_suite;
 import 'suites/event_regions_suite.dart' as event_regions_suite;
@@ -62,6 +63,7 @@ void main() {
   group('debug_info_formatter_suite', debug_info_formatter_suite.main);
   group('empty_state_icons_suite', empty_state_icons_suite.main);
   group('environment_suite', environment_suite.main);
+  group('escalation_threshold_suite', escalation_threshold_suite.main);
   group('event_cache_suite', event_cache_suite.main);
   group('event_filters_suite', event_filters_suite.main);
   group('event_regions_suite', event_regions_suite.main);

@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 import 'package:http/http.dart' as http;
 
 import '../../../core/l10n/l10n.dart';
+import '../../../core/utils/escalation_utils.dart';
 import '../../../core/utils/server_info_sanitizer.dart';
 import '../../../core/utils/sku_utils.dart';
 
@@ -131,6 +132,7 @@ class SyncSettingsState {
   final bool experimentalFeaturesEnabled;
   final bool emulateIosEnabled;
   final bool ugcTermsAccepted;
+  final int defaultEscalateToDqThreshold;
   final String? serverName;
   final String? serverVersion;
   final String? serverEnvironment;
@@ -149,6 +151,7 @@ class SyncSettingsState {
     this.experimentalFeaturesEnabled = false,
     this.emulateIosEnabled = false,
     this.ugcTermsAccepted = false,
+    this.defaultEscalateToDqThreshold = kDefaultEscalateToDqThreshold,
     this.serverName,
     this.serverVersion,
     this.serverEnvironment,
@@ -168,6 +171,7 @@ class SyncSettingsState {
     bool? experimentalFeaturesEnabled,
     bool? emulateIosEnabled,
     bool? ugcTermsAccepted,
+    int? defaultEscalateToDqThreshold,
     Object? serverName = _unset,
     Object? serverVersion = _unset,
     Object? serverEnvironment = _unset,
@@ -187,6 +191,8 @@ class SyncSettingsState {
           experimentalFeaturesEnabled ?? this.experimentalFeaturesEnabled,
       emulateIosEnabled: emulateIosEnabled ?? this.emulateIosEnabled,
       ugcTermsAccepted: ugcTermsAccepted ?? this.ugcTermsAccepted,
+      defaultEscalateToDqThreshold:
+          defaultEscalateToDqThreshold ?? this.defaultEscalateToDqThreshold,
       serverName: identical(serverName, _unset)
           ? this.serverName
           : serverName as String?,
@@ -201,6 +207,8 @@ class SyncSettingsState {
 }
 
 class SyncSettingsNotifier extends Notifier<SyncSettingsState> {
+  static const String defaultEscalateToDqPrefKey = 'default_escalate_to_dq_threshold';
+
   final http.Client? _customHttpClient;
   final AppEnvironment? _customEnvironment;
 
@@ -235,6 +243,9 @@ class SyncSettingsNotifier extends Notifier<SyncSettingsState> {
       experimentalFeaturesEnabled: prefs?.getBool('experimental_features_enabled') ?? false,
       emulateIosEnabled: prefs?.getBool('debug_emulate_ios') ?? false,
       ugcTermsAccepted: prefs?.getBool('ugc_terms_accepted') ?? false,
+      defaultEscalateToDqThreshold: normalizeEscalateToDqThreshold(
+        prefs?.getInt(defaultEscalateToDqPrefKey),
+      ),
     );
     if (prefs != null && !prefs.containsKey('device_id')) {
       prefs.setString('device_id', initialState.deviceId);
@@ -260,6 +271,12 @@ class SyncSettingsNotifier extends Notifier<SyncSettingsState> {
   void setUgcTermsAccepted(bool accepted) {
     _prefs?.setBool('ugc_terms_accepted', accepted);
     state = state.copyWith(ugcTermsAccepted: accepted);
+  }
+
+  void setDefaultEscalateToDqThreshold(int threshold) {
+    final normalized = normalizeEscalateToDqThreshold(threshold);
+    _prefs?.setInt(defaultEscalateToDqPrefKey, normalized);
+    state = state.copyWith(defaultEscalateToDqThreshold: normalized);
   }
 
   void setSku(String sku) {

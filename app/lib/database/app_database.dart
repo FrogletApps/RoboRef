@@ -37,7 +37,7 @@ class AppDatabase extends _$AppDatabase {
         );
 
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 12;
 
   Future<Set<String>> _getTableColumns(String tableName) async {
     final rows = await customSelect('PRAGMA table_info("$tableName")').get();
@@ -64,6 +64,7 @@ class AppDatabase extends _$AppDatabase {
       if (!eventCols.contains('share_role')) events.shareRole,
       if (!eventCols.contains('admin_referee_name')) events.adminRefereeName,
       if (!eventCols.contains('admin_device_id')) events.adminDeviceId,
+      if (!eventCols.contains('escalate_to_dq_threshold')) events.escalateToDqThreshold,
     ];
 
     for (final column in missingEventColumns) {
@@ -812,6 +813,7 @@ class AppDatabase extends _$AppDatabase {
     String? shareRole,
     String? adminRefereeName,
     String? adminDeviceId,
+    Value<int?> escalateToDqThreshold = const Value.absent(),
   }) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     final updatedRows = await (update(events)..where((tbl) => tbl.sku.equals(sku))).write(
@@ -821,6 +823,7 @@ class AppDatabase extends _$AppDatabase {
         shareRole: Value(shareRole),
         adminRefereeName: Value(adminRefereeName),
         adminDeviceId: Value(adminDeviceId),
+        escalateToDqThreshold: escalateToDqThreshold,
         updatedAt: Value(now),
       ),
     );
@@ -838,6 +841,34 @@ class AppDatabase extends _$AppDatabase {
           shareRole: Value(shareRole),
           adminRefereeName: Value(adminRefereeName),
           adminDeviceId: Value(adminDeviceId),
+          escalateToDqThreshold: escalateToDqThreshold,
+          updatedAt: now,
+        ),
+      );
+    }
+  }
+
+  // Update the per-event Escalate to DQ threshold (null = inherit global default, 0 = Off)
+  Future<void> updateEventEscalateToDqThreshold(String sku, int? threshold) async {
+    final cleanSku = sku.trim().toUpperCase();
+    if (cleanSku.isEmpty) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final updatedRows = await (update(events)..where((tbl) => tbl.sku.equals(cleanSku))).write(
+      EventsCompanion(
+        escalateToDqThreshold: Value(threshold),
+        updatedAt: Value(now),
+      ),
+    );
+    if (updatedRows == 0) {
+      await into(events).insertOnConflictUpdate(
+        EventsCompanion.insert(
+          sku: cleanSku,
+          name: cleanSku,
+          program: getSkuProgram(cleanSku),
+          season: '',
+          startDate: '',
+          endDate: '',
+          escalateToDqThreshold: Value(threshold),
           updatedAt: now,
         ),
       );

@@ -9,6 +9,7 @@ import '../../../core/l10n/l10n.dart';
 import '../../../core/routing/app_router.dart';
 import '../../../core/theme/theme_controller.dart';
 import '../../../core/utils/debug_info_formatter.dart';
+import '../../../core/utils/escalation_utils.dart';
 import '../../../core/utils/sku_utils.dart';
 import '../../../core/widgets/roboref_app_bar.dart';
 import '../state/sync_settings_controller.dart';
@@ -90,6 +91,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   bool get _isEventManagePage => widget.isEventManagePage ?? !widget.showAppBar;
 
+  String _formatThresholdOption(BuildContext context, int value) {
+    if (value <= kEscalateToDqOff) {
+      return context.l10n.settingsEscalateToDqOptionOff;
+    }
+    return context.l10n.settingsEscalateToDqOptionCount(value);
+  }
+
   Future<void> _openExternalUrl(BuildContext context, String urlString) async {
     final uri = Uri.parse(urlString);
     try {
@@ -161,6 +169,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         final shareState = ref.watch(shareControllerProvider);
         final activeEventAsync = ref.watch(activeEventProvider);
         final event = activeEventAsync.value;
+        final effectiveEventThreshold = ref.watch(activeEventEscalateToDqThresholdProvider);
 
         final isEventShared = _isEventManagePage && (
           (event != null && event.sku == currentSku && event.isShared) ||
@@ -438,6 +447,116 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 onChanged: (val) => ref.read(syncSettingsProvider.notifier).setRefereeName(val.trim()),
                 onSubmitted: (_) => ref.read(shareControllerProvider.notifier).flushRefereeNameChange(),
               ),
+              const SizedBox(height: 24),
+              const Divider(),
+              const SizedBox(height: 24),
+
+              // Escalate to DQ Section
+              Text(
+                context.l10n.settingsEscalateToDqSection,
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                !_isEventManagePage
+                    ? context.l10n.settingsEscalateToDqDefaultDescription
+                    : (!isEventShared
+                        ? context.l10n.settingsEscalateToDqEventDescription
+                        : (isShareAdmin
+                            ? context.l10n.settingsEscalateToDqSharedAdminDescription
+                            : context.l10n.settingsEscalateToDqSharedMemberDescription)),
+                style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 13),
+              ),
+              const SizedBox(height: 12),
+              if (_isEventManagePage && isEventShared && !isShareAdmin) ...[
+                Container(
+                  key: const ValueKey('event_escalate_to_dq_member_lock_notice'),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.blue.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: Colors.blue.withValues(alpha: 0.3)),
+                  ),
+                  child: Row(
+                    children: [
+                      ExcludeSemantics(
+                        child: Icon(Icons.lock_outline, size: 20, color: infoBlue),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          context.l10n.settingsEscalateToDqManagedByHostNotice(adminName),
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: infoBlue),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Card(
+                  key: const ValueKey('event_escalate_to_dq_readonly_card'),
+                  margin: EdgeInsets.zero,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    side: BorderSide(
+                      color: colorScheme.outlineVariant.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: ListTile(
+                    leading: const ExcludeSemantics(child: Icon(Icons.gavel_outlined)),
+                    title: Text(
+                      _formatThresholdOption(context, effectiveEventThreshold),
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: Text(
+                      context.l10n.settingsEscalateToDqReadOnlySubtitle,
+                      style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
+                    ),
+                  ),
+                ),
+              ] else ...[
+                DropdownButtonFormField<int>(
+                  key: ValueKey(
+                    _isEventManagePage
+                        ? 'event_escalate_to_dq_dropdown_$effectiveEventThreshold'
+                        : 'default_escalate_to_dq_dropdown_${settings.defaultEscalateToDqThreshold}',
+                  ),
+                  initialValue: _isEventManagePage
+                      ? effectiveEventThreshold
+                      : settings.defaultEscalateToDqThreshold,
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    labelText: context.l10n.settingsEscalateToDqLabel,
+                    border: const OutlineInputBorder(),
+                    isDense: true,
+                    prefixIcon: const Icon(Icons.gavel_outlined),
+                  ),
+                  items: kEscalateToDqOptions
+                      .map(
+                        (val) => DropdownMenuItem<int>(
+                          value: val,
+                          child: Text(
+                            _formatThresholdOption(context, val),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (newVal) {
+                    if (newVal == null) return;
+                    if (_isEventManagePage) {
+                      ref
+                          .read(shareControllerProvider.notifier)
+                          .updateEventEscalateToDqThreshold(currentSku, newVal);
+                    } else {
+                      ref
+                          .read(syncSettingsProvider.notifier)
+                          .setDefaultEscalateToDqThreshold(newVal);
+                    }
+                  },
+                ),
+              ],
               const SizedBox(height: 24),
               const Divider(),
               const SizedBox(height: 24),

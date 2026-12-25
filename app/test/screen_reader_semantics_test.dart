@@ -16,6 +16,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:roboref/core/theme/app_theme.dart';
+import 'package:roboref/core/utils/escalation_utils.dart';
 import 'package:roboref/core/utils/event_regions.dart';
 import 'package:roboref/core/utils/server_info_sanitizer.dart';
 import 'package:roboref/core/widgets/sheet_drag_handle.dart';
@@ -33,6 +34,7 @@ import 'package:roboref/features/incidents/models/note_edit_entry.dart';
 import 'package:roboref/features/incidents/models/note_report_entry.dart';
 import 'package:roboref/features/incidents/screens/incident_logger_screen.dart';
 import 'package:roboref/features/incidents/state/incident_controller.dart';
+import 'package:roboref/features/incidents/widgets/escalation_recommendation_banner.dart';
 import 'package:roboref/features/incidents/widgets/note_edit_history_sheet.dart';
 import 'package:roboref/features/incidents/widgets/note_photo_strip.dart';
 import 'package:roboref/features/incidents/widgets/note_photo_viewer_dialog.dart';
@@ -1131,9 +1133,137 @@ void main() {
 
         await tester.pumpWidget(const SizedBox());
         await tester.pump();
-        await tester.pumpWidget(buildTestableScreen(child: const PrivacyPolicyScreen()));
+        await tester.pumpWidget(
+          buildTestableScreen(child: const PrivacyPolicyScreen()));
         await tester.pumpAndSettle();
         await expectPassesScreenReaderTreeAudit(tester, screenName: 'PrivacyPolicyScreen');
+
+        // 10. Escalation recommendation badge & banner semantics
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump();
+        await tester.pumpWidget(
+          buildTestableScreen(
+            child: const Scaffold(
+              body: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  EscalationRecommendationBadge(
+                    status: TeamEscalationStatus(
+                      minorCount: 3,
+                      threshold: 3,
+                      level: EscalationLevel.recommended,
+                    ),
+                  ),
+                  EscalationRecommendationBadge(
+                    status: TeamEscalationStatus(
+                      minorCount: 2,
+                      threshold: 3,
+                      level: EscalationLevel.approaching,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final recNode = tester.getSemantics(
+          find.byType(EscalationRecommendationBadge).at(0),
+        );
+        expect(
+          recNode.label,
+          'Escalation recommendation: 3 of 3 minor violations. Consider escalating to a Major Violation.',
+        );
+        expect(recNode.label, isNot(contains('/')));
+        final appNode = tester.getSemantics(
+          find.byType(EscalationRecommendationBadge).at(1),
+        );
+        expect(
+          appNode.label,
+          'Approaching escalation recommendation: 2 of 3 minor violations. One more minor violation reaches the recommendation.',
+        );
+        expect(appNode.label, isNot(contains('/')));
+      } finally {
+        handle.dispose();
+      }
+    });
+
+    testWidgets('AddIncidentSheet escalation recommendation banner uses liveRegion and SettingsScreen Escalate to DQ passes audit', (tester) async {
+      final handle = tester.ensureSemantics();
+      try {
+        for (var i = 0; i < 2; i++) {
+          await testDb.into(testDb.incidentNotes).insert(
+            IncidentNotesCompanion.insert(
+              id: 'sr-esc-minor-$i',
+              sku: 'RE-V5RC-26-4487',
+              teamNumber: '7777A',
+              matchId: Value('Q ${i + 1}'),
+              ruleCodesJson: '["SG1"]',
+              severity: 'minor',
+              notes: 'Minor $i',
+              refereeName: 'Ref Alice',
+              deviceId: 'dev-alice',
+              createdAt: nowMs + i,
+              updatedAt: nowMs + i,
+            ),
+          );
+        }
+
+        await tester.pumpWidget(
+          buildTestableScreen(
+            child: const Scaffold(
+              body: AddIncidentSheet(initialTeam: '7777A'),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Minor'));
+        await tester.pumpAndSettle();
+
+        final bannerFinder = find.byKey(const ValueKey('add_incident_escalation_banner'));
+        expect(bannerFinder, findsOneWidget);
+        final bannerSemantics = tester.widget<Semantics>(
+          find.descendant(
+            of: bannerFinder,
+            matching: find.byWidgetPredicate((w) => w is Semantics && w.properties.liveRegion == true),
+          ).first,
+        );
+        expect(bannerSemantics.properties.liveRegion, isTrue);
+        await expectPassesScreenReaderTreeAudit(
+          tester,
+          screenName: 'AddIncidentSheet (Escalation Banner)',
+        );
+
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump();
+        await tester.pumpWidget(
+          buildTestableScreen(
+            extraOverrides: [
+              shareControllerProvider.overrideWith(
+                () => _FakeShareController(
+                  const EventShareState(
+                    sku: 'RE-V5RC-26-4487',
+                    isShared: true,
+                    shareId: 'ABC123',
+                    role: ShareRole.member,
+                    adminRefereeName: 'Head Referee Jane',
+                    escalateToDqThreshold: 4,
+                  ),
+                ),
+              ),
+            ],
+            child: const SettingsScreen(
+              showAppBar: true,
+              isEventManagePage: true,
+              eventSku: 'RE-V5RC-26-4487',
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await expectPassesScreenReaderTreeAudit(
+          tester,
+          screenName: 'SettingsScreen (Escalate to DQ Read-Only Member)',
+        );
       } finally {
         handle.dispose();
       }

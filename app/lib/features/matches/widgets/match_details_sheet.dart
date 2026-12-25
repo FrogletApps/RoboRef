@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/utils/escalation_utils.dart';
 import '../../../core/utils/match_utils.dart';
 import '../../../core/utils/sku_utils.dart';
 import '../../../core/utils/team_utils.dart';
@@ -11,6 +12,7 @@ import '../../../database/app_database.dart';
 import '../../event_selection/state/event_controller.dart';
 import '../../incidents/screens/incident_logger_screen.dart';
 import '../../incidents/state/incident_controller.dart';
+import '../../incidents/widgets/escalation_recommendation_banner.dart';
 import '../../rules/data/default_rules.dart';
 import '../../rules/models/rule_model.dart';
 import '../../settings/state/sync_settings_controller.dart';
@@ -51,6 +53,7 @@ Future<void> showMatchDetailsSheet(
           };
           final settings = ref.watch(syncSettingsProvider);
           final activeEventAsync = ref.watch(activeEventProvider);
+          final escalateThreshold = ref.watch(activeEventEscalateToDqThresholdProvider);
           final program = activeEventAsync.value?.program ?? getSkuProgram(settings.currentSku);
           final season = activeEventAsync.value?.season ?? '2026-2027';
           final ruleset = getGameRuleset(
@@ -117,6 +120,7 @@ Future<void> showMatchDetailsSheet(
                                     : context.l10n.matchScheduleTeamCardSemanticsRed(teamStr),
                                 allNotes: notes,
                                 ruleset: ruleset,
+                                escalateToDqThreshold: escalateThreshold,
                               );
                             }),
                             ...sortedBlueTeams.map((teamStr) {
@@ -136,6 +140,7 @@ Future<void> showMatchDetailsSheet(
                                     context.l10n.matchScheduleTeamCardSemanticsBlue(teamStr),
                                 allNotes: notes,
                                 ruleset: ruleset,
+                                escalateToDqThreshold: escalateThreshold,
                               );
                             }),
                           ],
@@ -165,10 +170,16 @@ Widget _buildMatchTeamDetailsCard({
   required String allianceSemanticsLabel,
   required List<IncidentNote> allNotes,
   required GameRuleset ruleset,
+  required int escalateToDqThreshold,
 }) {
   final teamUpper = teamNumber.trim().toUpperCase();
   final teamNotes =
       allNotes.where((n) => n.teamNumber.trim().toUpperCase() == teamUpper).toList();
+  final minorCount = countTeamMinorViolations(teamNotes, teamNumber: teamNumber);
+  final escalationStatus = evaluateTeamEscalation(
+    minorCount: minorCount,
+    threshold: escalateToDqThreshold,
+  );
 
   const severityOrder = ['major', 'disabled', 'minor', 'inspection', 'general'];
   final Map<({String severity, String? ruleCode}), int> violationCounts = {};
@@ -286,7 +297,7 @@ Widget _buildMatchTeamDetailsCard({
                   ))
               .toList(),
         );
-  final centerAddNote = violationEntries.length <= 1;
+  final centerAddNote = violationEntries.length <= 1 && !escalationStatus.hasWarning;
 
   return Container(
     key: ValueKey('match_team_$teamNumber'),
@@ -332,6 +343,13 @@ Widget _buildMatchTeamDetailsCard({
                             teamPill,
                             const SizedBox(height: 8),
                             notesContent,
+                            if (escalationStatus.hasWarning) ...[
+                              const SizedBox(height: 6),
+                              EscalationRecommendationBadge(
+                                key: ValueKey('match_team_escalation_$teamNumber'),
+                                status: escalationStatus,
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -353,6 +371,13 @@ Widget _buildMatchTeamDetailsCard({
                       ),
                       const SizedBox(height: 8),
                       notesContent,
+                      if (escalationStatus.hasWarning) ...[
+                        const SizedBox(height: 6),
+                        EscalationRecommendationBadge(
+                          key: ValueKey('match_team_escalation_$teamNumber'),
+                          status: escalationStatus,
+                        ),
+                      ],
                     ],
                   ),
           ),
