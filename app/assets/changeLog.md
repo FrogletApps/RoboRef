@@ -7,6 +7,7 @@
 - **Team Schedule**: View a team's match schedule when tapping on a team in the Teams tab.
 - **Event Sharing**: Improved note syncing after app updates or rejoining a share so older notes, reports, and photos stay up to date.
 - **Matches**: Tap a team from the match list to get more info about that team.
+- **Escalate to DQ**: Added a setting to choose how many minor violations recommend escalating to a Major Violation (DQ), with per-event settings that only the host can change for shared events.
 
 ## 2026.12.20+470
 
