@@ -3,6 +3,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../database/app_database.dart';
 import '../../incidents/state/incident_controller.dart';
+import '../../incidents/widgets/escalation_recommendation_banner.dart';
 import '../state/team_controller.dart';
 import '../widgets/team_details_sheet.dart';
 import '../../event_data/screens/event_import_sheet.dart';
@@ -11,6 +12,7 @@ import '../../rules/data/default_rules.dart';
 import '../../rules/models/rule_model.dart';
 import '../../settings/state/sync_settings_controller.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/utils/escalation_utils.dart';
 import '../../../core/utils/team_utils.dart';
 import '../../../core/utils/sku_utils.dart';
 import '../../../core/widgets/roboref_app_bar.dart';
@@ -47,6 +49,7 @@ class _TeamListScreenState extends State<TeamListScreen> {
         final isReloading = ref.watch(teamListControllerProvider);
         final sortState = ref.watch(teamSortProvider);
         final activeEventAsync = ref.watch(activeEventProvider);
+        final escalateThreshold = ref.watch(activeEventEscalateToDqThresholdProvider);
         final colorScheme = Theme.of(context).colorScheme;
         final program = activeEventAsync.value?.program ?? getSkuProgram(settings.currentSku);
         final season = activeEventAsync.value?.season ?? '2026-2027';
@@ -291,6 +294,11 @@ class _TeamListScreenState extends State<TeamListScreen> {
                           final school = normalizeTeamSchool(entry.school);
                           final teamRank = entry.rank;
                           final issueEntries = aggregateTeamIssues(list, ruleset: ruleset);
+                          final minorCountsByRule = countTeamMinorViolationsByRule(list, teamNumber: team);
+                          final escalationStatus = evaluateTeamEscalationByRule(
+                            minorCountsByRule: minorCountsByRule,
+                            threshold: escalateThreshold,
+                          );
 
                           return Padding(
                             padding: EdgeInsetsDirectional.only(
@@ -403,6 +411,13 @@ class _TeamListScreenState extends State<TeamListScreen> {
                                                           ),
                                                         )
                                                         .toList(),
+                                                  ),
+                                                ],
+                                                if (escalationStatus.hasWarning) ...[
+                                                  const SizedBox(height: 6),
+                                                  EscalationRecommendationBadge(
+                                                    key: ValueKey('team_list_escalation_$team'),
+                                                    status: escalationStatus,
                                                   ),
                                                 ],
                                               ],
