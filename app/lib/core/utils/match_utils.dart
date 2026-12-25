@@ -792,3 +792,138 @@ List<Matche> filterMatchesForTeam(Iterable<Matche> matches, String teamNumber) {
     ..sort(compareMatches);
 }
 
+final _whitespaceRegex = RegExp(r'\s+');
+
+/// Returns true if [match] matches [matchQuery] by raw name, compact name,
+/// normalized name, short name, or short code, enforcing old-schedule parity.
+///
+/// Intentionally does not compare against [Matche.matchId] so numeric API IDs
+/// cannot collide with user-entered match numbers (e.g. typing "1").
+bool matchesMatchQuery(Matche match, String matchQuery) {
+  final query = matchQuery.trim();
+  if (query.isEmpty) return false;
+
+  if (isOldScheduleMatch(query) != isOldScheduleMatch(match.name)) {
+    return false;
+  }
+
+  final queryBase = stripOldScheduleSuffix(query);
+  final matchBase = stripOldScheduleSuffix(match.name);
+  if (queryBase.isEmpty || matchBase.isEmpty) return false;
+
+  final queryUpper = queryBase.toUpperCase();
+  final matchUpper = matchBase.toUpperCase();
+  if (queryUpper == matchUpper) return true;
+
+  final queryCompact = queryUpper.replaceAll(_whitespaceRegex, '');
+  final matchCompact = matchUpper.replaceAll(_whitespaceRegex, '');
+  if (queryCompact == matchCompact) return true;
+
+  final queryNormalized = normalizeMatchName(queryBase).trim().toUpperCase();
+  final matchNormalized = normalizeMatchName(matchBase).trim().toUpperCase();
+  if (queryNormalized.isNotEmpty && queryNormalized == matchNormalized) {
+    return true;
+  }
+
+  final queryShort = formatMatchShortName(queryBase).trim().toUpperCase();
+  final matchShort = formatMatchShortName(matchBase).trim().toUpperCase();
+  if (queryShort.isNotEmpty && queryShort == matchShort) {
+    return true;
+  }
+
+  final queryCode = getMatchShortCode(queryBase).trim().toUpperCase().replaceAll(_whitespaceRegex, '');
+  final matchCode = getMatchShortCode(matchBase).trim().toUpperCase().replaceAll(_whitespaceRegex, '');
+  if (queryCode.isNotEmpty && queryCode == matchCode) {
+    return true;
+  }
+
+  return false;
+}
+
+/// Returns all matches matching [matchQuery], sorted chronologically via [compareMatches].
+List<Matche> findMatchingMatches(Iterable<Matche> matches, String matchQuery) {
+  return matches.where((m) => matchesMatchQuery(m, matchQuery)).toList()
+    ..sort(compareMatches);
+}
+
+/// Collects all unique (case-insensitive) team numbers assigned to [matches],
+/// preserving red-then-blue alliance order for each match.
+List<String> collectAssignedTeamsForMatches(Iterable<Matche> matches) {
+  final seen = <String>{};
+  final result = <String>[];
+  for (final match in matches) {
+    final teams = [
+      ...parseMatchTeams(match.redTeamsJson),
+      ...parseMatchTeams(match.blueTeamsJson),
+    ];
+    for (final team in teams) {
+      if (seen.add(team.toUpperCase())) {
+        result.add(team);
+      }
+    }
+  }
+  return result;
+}
+
+/// Result of checking whether a team played in a selected match.
+class TeamMatchValidationResult {
+  final bool isMismatch;
+  final List<Matche> matchedMatches;
+  final List<String> assignedTeams;
+
+  const TeamMatchValidationResult({
+    required this.isMismatch,
+    this.matchedMatches = const [],
+    this.assignedTeams = const [],
+  });
+}
+
+/// Checks whether [teamNumber] played in the match identified by [matchId].
+///
+/// Returns `isMismatch: false` when no team or match is provided, no match in
+/// [matches] matches [matchId], [teamNumber] is in any matching match (e.g.
+/// multi-division events sharing a match name), or any matching match has no
+/// teams assigned yet.
+TeamMatchValidationResult validateTeamInMatch({
+  required Iterable<Matche> matches,
+  required String teamNumber,
+  required String? matchId,
+}) {
+  final cleanTeam = teamNumber.trim();
+  final cleanMatch = matchId?.trim() ?? '';
+  if (cleanTeam.isEmpty || cleanMatch.isEmpty) {
+    return const TeamMatchValidationResult(isMismatch: false);
+  }
+
+  final matched = findMatchingMatches(matches, cleanMatch);
+  if (matched.isEmpty) {
+    return const TeamMatchValidationResult(isMismatch: false);
+  }
+
+  final assignedTeams = collectAssignedTeamsForMatches(matched);
+  if (matched.any((m) => matchIncludesTeam(m, cleanTeam))) {
+    return TeamMatchValidationResult(
+      isMismatch: false,
+      matchedMatches: matched,
+      assignedTeams: assignedTeams,
+    );
+  }
+
+  if (matched.any(
+    (m) => parseMatchTeams(m.redTeamsJson).isEmpty && parseMatchTeams(m.blueTeamsJson).isEmpty,
+  )) {
+    return TeamMatchValidationResult(
+      isMismatch: false,
+      matchedMatches: matched,
+      assignedTeams: assignedTeams,
+    );
+  }
+
+  return TeamMatchValidationResult(
+    isMismatch: true,
+    matchedMatches: matched,
+    assignedTeams: assignedTeams,
+  );
+}
+
+

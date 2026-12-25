@@ -1283,5 +1283,35 @@ void main() {
         handle.dispose();
       }
     });
+
+    testWidgets('AddIncidentSheet team-not-in-match warning dialog passes screen reader audit', (tester) async {
+      final handle = tester.ensureSemantics();
+      try {
+        await tester.pumpWidget(
+          buildTestableScreen(
+            child: const Scaffold(
+              body: AddIncidentSheet(
+                initialTeam: '9999Z',
+                initialMatch: 'Q 12',
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final saveBtn = find.byKey(const ValueKey('save_note_button'));
+        await tester.ensureVisible(saveBtn);
+        await tester.tap(saveBtn);
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const ValueKey('team_match_mismatch_warning_dialog')), findsOneWidget);
+        await expectPassesScreenReaderTreeAudit(
+          tester,
+          screenName: 'AddIncidentSheet (Team Not in Match Warning Dialog)',
+        );
+      } finally {
+        handle.dispose();
+      }
+    });
   });
 }
