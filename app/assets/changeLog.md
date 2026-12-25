@@ -8,6 +8,7 @@
 - **Event Sharing**: Improved note syncing after app updates or rejoining a share so older notes, reports, and photos stay up to date.
 - **Matches**: Tap a team from the match list to get more info about that team.
 - **Escalate to DQ**: Added a setting to choose how many minor violations recommend escalating to a Major Violation (DQ), with per-event settings that only the host can change for shared events.
+- **Notes**: Require at least one rule violation when saving a Minor or Major note.
 
 ## 2026.12.20+470
 
