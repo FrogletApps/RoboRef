@@ -1005,6 +1005,14 @@ void main() {
       expect(find.byKey(const ValueKey('match_team_escalation_2056A')), findsOneWidget);
       expect(find.byKey(const ValueKey('match_team_escalation_148A')), findsNothing);
 
+      // Notes are not attached to Qualification 1, so match-specific pills are absent
+      final matchTeam1114 = find.byKey(const ValueKey('match_team_1114A'));
+      final matchTeam2056 = find.byKey(const ValueKey('match_team_2056A'));
+      expect(find.descendant(of: matchTeam1114, matching: find.text('No notes for this match')), findsOneWidget);
+      expect(find.descendant(of: matchTeam1114, matching: find.text('Minor <SG10> ×3')), findsNothing);
+      expect(find.descendant(of: matchTeam2056, matching: find.text('No notes for this match')), findsOneWidget);
+      expect(find.descendant(of: matchTeam2056, matching: find.text('Minor <SG8> ×2')), findsNothing);
+
       // Turning threshold Off hides badges across MatchDetailsSheet
       await db.updateEventEscalateToDqThreshold('RE-V5RC-26-4487', 0);
       await tester.pumpAndSettle();

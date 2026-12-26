@@ -794,50 +794,57 @@ List<Matche> filterMatchesForTeam(Iterable<Matche> matches, String teamNumber) {
 
 final _whitespaceRegex = RegExp(r'\s+');
 
+/// Returns true if [a] and [b] refer to the same match across raw, compact,
+/// normalized, short-name, and short-code formats, enforcing old-schedule parity.
+bool matchNamesEquivalent(String? a, String? b) {
+  final first = a?.trim() ?? '';
+  final second = b?.trim() ?? '';
+  if (first.isEmpty || second.isEmpty) return false;
+
+  if (isOldScheduleMatch(first) != isOldScheduleMatch(second)) {
+    return false;
+  }
+
+  final firstBase = stripOldScheduleSuffix(first);
+  final secondBase = stripOldScheduleSuffix(second);
+  if (firstBase.isEmpty || secondBase.isEmpty) return false;
+
+  final firstUpper = firstBase.toUpperCase();
+  final secondUpper = secondBase.toUpperCase();
+  if (firstUpper == secondUpper) return true;
+
+  final firstCompact = firstUpper.replaceAll(_whitespaceRegex, '');
+  final secondCompact = secondUpper.replaceAll(_whitespaceRegex, '');
+  if (firstCompact == secondCompact) return true;
+
+  final firstNormalized = normalizeMatchName(firstBase).trim().toUpperCase();
+  final secondNormalized = normalizeMatchName(secondBase).trim().toUpperCase();
+  if (firstNormalized.isNotEmpty && firstNormalized == secondNormalized) {
+    return true;
+  }
+
+  final firstShort = formatMatchShortName(firstBase).trim().toUpperCase();
+  final secondShort = formatMatchShortName(secondBase).trim().toUpperCase();
+  if (firstShort.isNotEmpty && firstShort == secondShort) {
+    return true;
+  }
+
+  final firstCode = getMatchShortCode(firstBase).trim().toUpperCase().replaceAll(_whitespaceRegex, '');
+  final secondCode = getMatchShortCode(secondBase).trim().toUpperCase().replaceAll(_whitespaceRegex, '');
+  if (firstCode.isNotEmpty && firstCode == secondCode) {
+    return true;
+  }
+
+  return false;
+}
+
 /// Returns true if [match] matches [matchQuery] by raw name, compact name,
 /// normalized name, short name, or short code, enforcing old-schedule parity.
 ///
 /// Intentionally does not compare against [Matche.matchId] so numeric API IDs
 /// cannot collide with user-entered match numbers (e.g. typing "1").
 bool matchesMatchQuery(Matche match, String matchQuery) {
-  final query = matchQuery.trim();
-  if (query.isEmpty) return false;
-
-  if (isOldScheduleMatch(query) != isOldScheduleMatch(match.name)) {
-    return false;
-  }
-
-  final queryBase = stripOldScheduleSuffix(query);
-  final matchBase = stripOldScheduleSuffix(match.name);
-  if (queryBase.isEmpty || matchBase.isEmpty) return false;
-
-  final queryUpper = queryBase.toUpperCase();
-  final matchUpper = matchBase.toUpperCase();
-  if (queryUpper == matchUpper) return true;
-
-  final queryCompact = queryUpper.replaceAll(_whitespaceRegex, '');
-  final matchCompact = matchUpper.replaceAll(_whitespaceRegex, '');
-  if (queryCompact == matchCompact) return true;
-
-  final queryNormalized = normalizeMatchName(queryBase).trim().toUpperCase();
-  final matchNormalized = normalizeMatchName(matchBase).trim().toUpperCase();
-  if (queryNormalized.isNotEmpty && queryNormalized == matchNormalized) {
-    return true;
-  }
-
-  final queryShort = formatMatchShortName(queryBase).trim().toUpperCase();
-  final matchShort = formatMatchShortName(matchBase).trim().toUpperCase();
-  if (queryShort.isNotEmpty && queryShort == matchShort) {
-    return true;
-  }
-
-  final queryCode = getMatchShortCode(queryBase).trim().toUpperCase().replaceAll(_whitespaceRegex, '');
-  final matchCode = getMatchShortCode(matchBase).trim().toUpperCase().replaceAll(_whitespaceRegex, '');
-  if (queryCode.isNotEmpty && queryCode == matchCode) {
-    return true;
-  }
-
-  return false;
+  return matchNamesEquivalent(match.name, matchQuery);
 }
 
 /// Returns all matches matching [matchQuery], sorted chronologically via [compareMatches].
