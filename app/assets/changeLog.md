@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Notes**: Reduced vertical spacing between rule pills on mobile devices.
+- **Matches**: Match details now only show notes for that match instead of all notes from the event.
 
 ## 2026.12.26+525
 
