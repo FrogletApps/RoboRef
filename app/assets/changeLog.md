@@ -9,6 +9,7 @@
 - **Matches**: Tap a team from the match list to get more info about that team.
 - **Escalate to DQ**: Added a setting to choose how many minor violations recommend escalating to a Major Violation (DQ), with per-event settings that only the host can change for shared events.
 - **Notes**: Require at least one rule violation when saving a Minor or Major note.
+- **Notes**: Added a warning when saving a note for a team that did not play in the selected match, while still allowing you to save it.
 
 ## 2026.12.20+470
 
