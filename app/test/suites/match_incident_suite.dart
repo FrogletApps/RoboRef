@@ -929,6 +929,159 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
+  test('computeRuleChipVerticalSpacing compensates for mobile tap-target padding while keeping desktop and 200% scale spacing', () {
+    final mobileSpacing = computeRuleChipVerticalSpacing(
+      materialTapTargetSize: MaterialTapTargetSize.padded,
+      textScaler: TextScaler.noScaling,
+    );
+    expect(mobileSpacing.runSpacing, equals(0.0));
+    expect(mobileSpacing.headerToChipsSpacing, lessThan(8.0));
+    expect(mobileSpacing.chipsToButtonSpacing, equals(0.0));
+
+    final desktopSpacing = computeRuleChipVerticalSpacing(
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      textScaler: TextScaler.noScaling,
+    );
+    expect(desktopSpacing.runSpacing, equals(6.0));
+    expect(desktopSpacing.headerToChipsSpacing, equals(8.0));
+    expect(desktopSpacing.chipsToButtonSpacing, equals(10.0));
+
+    final largeTextMobileSpacing = computeRuleChipVerticalSpacing(
+      materialTapTargetSize: MaterialTapTargetSize.padded,
+      textScaler: const TextScaler.linear(2.0),
+    );
+    expect(largeTextMobileSpacing.runSpacing, equals(6.0));
+    expect(largeTextMobileSpacing.headerToChipsSpacing, equals(8.0));
+    expect(largeTextMobileSpacing.chipsToButtonSpacing, equals(10.0));
+  });
+
+  testWidgets('AddIncidentSheet reduces rule pill vertical spacing on mobile while preserving tap targets, desktop, and 200% scale spacing', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    Widget buildSheet({
+      required TargetPlatform platform,
+      double textScale = 1.0,
+      IncidentNote? existingNote,
+    }) {
+      return ProviderScope(
+        key: ValueKey('rule_spacing_${platform.name}_${textScale}_${existingNote?.id ?? 'new'}'),
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(testDb),
+        ],
+        child: MaterialApp(
+          theme: ThemeData(useMaterial3: true, platform: platform),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(textScale),
+            ),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: AddIncidentSheet(existingNote: existingNote),
+          ),
+        ),
+      );
+    }
+
+    Wrap findRuleChipsWrap() {
+      final firstChip = find.byType(FilterChip).first;
+      return tester.widget<Wrap>(
+        find.ancestor(of: firstChip, matching: find.byType(Wrap)).first,
+      );
+    }
+
+    // 1. Android (padded tap targets) at 1.0x text scale - New Note
+    await tester.pumpWidget(buildSheet(platform: TargetPlatform.android));
+    await tester.pumpAndSettle();
+
+    expect(findRuleChipsWrap().runSpacing, equals(0.0));
+
+    final chipRects = tester
+        .widgetList<FilterChip>(find.byType(FilterChip))
+        .map((chip) => tester.getRect(find.byWidget(chip)))
+        .toList();
+    expect(chipRects.length, greaterThanOrEqualTo(2));
+
+    // Group chip rects by row and verify consecutive rows do not overlap vertically.
+    final rows = <List<Rect>>[];
+    for (final rect in chipRects) {
+      final existingRow = rows.where((r) => (r.first.top - rect.top).abs() < 1.0);
+      if (existingRow.isNotEmpty) {
+        existingRow.first.add(rect);
+      } else {
+        rows.add([rect]);
+      }
+    }
+    rows.sort((a, b) => a.first.top.compareTo(b.first.top));
+    expect(rows.length, greaterThanOrEqualTo(2));
+    for (int i = 0; i < rows.length - 1; i++) {
+      final prevBottom = rows[i].map((r) => r.bottom).reduce((a, b) => a > b ? a : b);
+      final nextTop = rows[i + 1].map((r) => r.top).reduce((a, b) => a < b ? a : b);
+      expect(nextTop, greaterThanOrEqualTo(prevBottom - 0.01));
+    }
+
+    final semanticsHandle = tester.ensureSemantics();
+    try {
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+    } finally {
+      semanticsHandle.dispose();
+    }
+
+    // 2. Android (padded tap targets) at 1.0x text scale - Edit Note
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final existingNote = IncidentNote(
+      id: 'edit-note-spacing',
+      sku: 'RE-V5RC-26-4487',
+      teamNumber: '1114A',
+      matchId: 'Q 12',
+      ruleCodesJson: jsonEncode(['<SG1>']),
+      severity: 'minor',
+      notes: 'Existing note',
+      refereeName: 'Ref A',
+      deviceId: 'd1',
+      createdAt: now,
+      updatedAt: now,
+      editHistoryJson: '[]',
+      photoIdsJson: '[]',
+      reportsJson: '[]',
+      forJudges: false,
+      isDeleted: false,
+      version: 1,
+      isSynced: false,
+    );
+    await tester.pumpWidget(
+      buildSheet(platform: TargetPlatform.android, existingNote: existingNote),
+    );
+    await tester.pumpAndSettle();
+
+    expect(findRuleChipsWrap().runSpacing, equals(0.0));
+
+    // 3. Windows (shrinkWrap tap targets) at 1.0x text scale retains full spacing
+    await tester.pumpWidget(buildSheet(platform: TargetPlatform.windows));
+    await tester.pumpAndSettle();
+
+    expect(findRuleChipsWrap().runSpacing, equals(6.0));
+
+    // 4. Android at 2.0x text scale restores full spacing without overflow
+    await tester.pumpWidget(
+      buildSheet(platform: TargetPlatform.android, textScale: 2.0),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(findRuleChipsWrap().runSpacing, equals(6.0));
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('MatchScheduleScreen renders alliance labels and team pills', (WidgetTester tester) async {
     await tester.pumpWidget(
       ProviderScope(
