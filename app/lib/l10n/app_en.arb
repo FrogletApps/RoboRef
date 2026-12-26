@@ -3199,6 +3199,62 @@
       }
     }
   },
+  "incidentsMultipleViolationWarningTitle": "Multiple Violations in Same Match",
+  "@incidentsMultipleViolationWarningTitle": {
+    "description": "Title of the confirmation dialog shown before saving multiple minor or major violations for the same team in the same match"
+  },
+  "incidentsMultipleViolationSaveAnywayButton": "Save Anyway",
+  "@incidentsMultipleViolationSaveAnywayButton": {
+    "description": "Confirm button label on the multiple violations warning dialog"
+  },
+  "incidentsMultipleViolationExistingBody": "Team {teamNumber} already has {existingCount, plural, =1{a {existingSeverity} violation} other{{existingCount} {existingSeverity} violations}} for {ruleCodes} logged for {matchName}. Are you sure you want to save this {pendingSeverity} violation?",
+  "@incidentsMultipleViolationExistingBody": {
+    "description": "Confirmation message when saving a Minor or Major violation for a team that already has Minor or Major violation(s) of a single severity for the same rule in the same match",
+    "placeholders": {
+      "teamNumber": {
+        "type": "String"
+      },
+      "existingCount": {
+        "type": "int"
+      },
+      "existingSeverity": {
+        "type": "String"
+      },
+      "ruleCodes": {
+        "type": "String"
+      },
+      "matchName": {
+        "type": "String"
+      },
+      "pendingSeverity": {
+        "type": "String"
+      }
+    }
+  },
+  "incidentsMultipleViolationBothExistingBody": "Team {teamNumber} already has {minorCount, plural, =1{1 Minor violation} other{{minorCount} Minor violations}} and {majorCount, plural, =1{1 Major violation} other{{majorCount} Major violations}} for {ruleCodes} logged for {matchName}. Are you sure you want to save this {pendingSeverity} violation?",
+  "@incidentsMultipleViolationBothExistingBody": {
+    "description": "Confirmation message when saving a violation for a team that already has both Minor and Major violations for the same rule in the same match",
+    "placeholders": {
+      "teamNumber": {
+        "type": "String"
+      },
+      "minorCount": {
+        "type": "int"
+      },
+      "majorCount": {
+        "type": "int"
+      },
+      "ruleCodes": {
+        "type": "String"
+      },
+      "matchName": {
+        "type": "String"
+      },
+      "pendingSeverity": {
+        "type": "String"
+      }
+    }
+  },
   "incidentsTeamNotInMatchTitle": "Team Not in Match",
   "@incidentsTeamNotInMatchTitle": {
     "description": "Title of the warning dialog shown when saving a note for a team that did not play in the selected match"

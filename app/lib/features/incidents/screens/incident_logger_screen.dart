@@ -27,6 +27,7 @@ import '../../teams/state/team_controller.dart';
 import '../../matches/state/match_controller.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/utils/escalation_utils.dart';
+import '../../../core/utils/violation_warning_utils.dart';
 import '../../../core/utils/team_utils.dart';
 import '../../../core/utils/match_utils.dart';
 import '../../../core/utils/sku_utils.dart';
@@ -1006,6 +1007,97 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
           ],
         ),
       ),
+    );
+  }
+
+  String _formatMultipleViolationWarningMessage(
+    BuildContext context,
+    SameMatchViolationConflict conflict,
+  ) {
+    if (!conflict.hasConflict) return '';
+    final l10n = context.l10n;
+    final ruleCodes = conflict.formattedRuleCodes;
+    final pendingLabel = localizeSeverity(context, conflict.pendingSeverity);
+    if (conflict.existingMinorCount > 0 && conflict.existingMajorCount > 0) {
+      return l10n.incidentsMultipleViolationBothExistingBody(
+        conflict.teamNumber,
+        conflict.existingMinorCount,
+        conflict.existingMajorCount,
+        ruleCodes,
+        conflict.matchDisplayName,
+        pendingLabel,
+      );
+    }
+    final hasExistingMinor = conflict.existingMinorCount > 0;
+    final existingCount = hasExistingMinor
+        ? conflict.existingMinorCount
+        : conflict.existingMajorCount;
+    final existingLabel =
+        localizeSeverity(context, hasExistingMinor ? 'minor' : 'major');
+    return l10n.incidentsMultipleViolationExistingBody(
+      conflict.teamNumber,
+      existingCount,
+      existingLabel,
+      ruleCodes,
+      conflict.matchDisplayName,
+      pendingLabel,
+    );
+  }
+
+  Future<bool?> _confirmMultipleViolationWarning(
+    SameMatchViolationConflict conflict,
+  ) {
+    return showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        final isDark = Theme.of(dialogContext).brightness == Brightness.dark;
+        final warningColor =
+            isDark ? const Color(0xFFFFCC80) : const Color(0xFF9A3412);
+        return AlertDialog(
+          key: const ValueKey('multiple_violation_warning_dialog'),
+          title: Row(
+            children: [
+              ExcludeSemantics(
+                child: Icon(
+                  Icons.warning_amber_rounded,
+                  color: warningColor,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  dialogContext.l10n.incidentsMultipleViolationWarningTitle,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          content: SingleChildScrollView(
+            child: Text(
+              _formatMultipleViolationWarningMessage(dialogContext, conflict),
+              style: const TextStyle(fontSize: 14, height: 1.4),
+            ),
+          ),
+          actions: [
+            TextButton(
+              key: const ValueKey('multiple_violation_cancel_button'),
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(dialogContext.l10n.commonCancel),
+            ),
+            FilledButton(
+              key: const ValueKey('multiple_violation_confirm_button'),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(
+                dialogContext.l10n.incidentsMultipleViolationSaveAnywayButton,
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -1994,24 +2086,41 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
       matchId: matchId,
     );
 
-    if (!validation.isMismatch) {
+    final tournamentNotes =
+        ref.read(activeTournamentNotesProvider).value ?? const <IncidentNote>[];
+    final conflict = evaluateSameMatchViolationConflict(
+      existingNotes: tournamentNotes,
+      teamNumber: team,
+      matchId: matchId,
+      pendingSeverity: _severity,
+      pendingRuleCodes: _selectedRules,
+      editingNote: widget.existingNote,
+    );
+
+    if (!validation.isMismatch && !conflict.hasConflict) {
       _persistNoteAndClose(team: team, matchId: matchId);
       return;
     }
 
-    final formatted = formatMatchShortName(matchId);
-    final matchLabel = formatted.isNotEmpty ? formatted : matchId!;
     setState(() => _isConfirmingSave = true);
     try {
-      final proceed = await _confirmTeamNotInMatch(
-        teamUpper: team.toUpperCase(),
-        matchLabel: matchLabel,
-        validation: validation,
-      );
-      if (!mounted) return;
-      if (proceed) {
-        _persistNoteAndClose(team: team, matchId: matchId);
+      if (validation.isMismatch) {
+        final formatted = formatMatchShortName(matchId);
+        final matchLabel = formatted.isNotEmpty ? formatted : matchId!;
+        final proceed = await _confirmTeamNotInMatch(
+          teamUpper: team.toUpperCase(),
+          matchLabel: matchLabel,
+          validation: validation,
+        );
+        if (!mounted || !proceed) return;
       }
+
+      if (conflict.hasConflict) {
+        final confirmed = await _confirmMultipleViolationWarning(conflict);
+        if (!mounted || confirmed != true) return;
+      }
+
+      _persistNoteAndClose(team: team, matchId: matchId);
     } finally {
       if (mounted) {
         setState(() => _isConfirmingSave = false);
