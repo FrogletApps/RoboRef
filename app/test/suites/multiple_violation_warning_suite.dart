@@ -758,5 +758,61 @@ void main() {
       expect(updated.severity, 'major');
       await teardownSheet(tester);
     });
+
+    testWidgets('shows team-not-in-match dialog then multiple violation dialog when both apply', (tester) async {
+      await testDb.into(testDb.matches).insert(
+            MatchesCompanion(
+              matchId: const Value('m-q12'),
+              divisionId: const Value(1),
+              sku: const Value('RE-V5RC-26-4487'),
+              name: const Value('Q 12'),
+              field: const Value('Field 1'),
+              scheduledTime: const Value('09:30 AM'),
+              redTeamsJson: Value(jsonEncode(['1114A', '2056A'])),
+              blueTeamsJson: Value(jsonEncode(['217A', '148A'])),
+            ),
+          );
+      await testDb.into(testDb.incidentNotes).insert(
+            _buildNote(
+              id: 'm-9999z',
+              teamNumber: '9999Z',
+              matchId: 'Q 12',
+              severity: 'minor',
+              ruleCodes: ['<SG1>'],
+            ).toCompanion(false),
+          );
+
+      await pumpSheetInHost(tester, initialTeam: '9999Z', initialMatch: 'Q 12');
+      await tester.tap(find.text('Major'));
+      await tester.tap(find.textContaining('<SG1>').first);
+      await tester.pumpAndSettle();
+
+      final saveBtn = find.byKey(const ValueKey('save_note_button'));
+      await tester.ensureVisible(saveBtn);
+      await tester.tap(saveBtn);
+      await tester.pumpAndSettle();
+
+      // 1. Team-not-in-match dialog appears first
+      expect(find.byKey(const ValueKey('team_match_mismatch_warning_dialog')), findsOneWidget);
+      expect(find.byKey(const ValueKey('multiple_violation_warning_dialog')), findsNothing);
+
+      // 2. Confirming team-not-in-match proceeds to multiple violation dialog
+      await tester.tap(find.byKey(const ValueKey('team_match_mismatch_confirm_button')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('team_match_mismatch_warning_dialog')), findsNothing);
+      expect(find.byKey(const ValueKey('multiple_violation_warning_dialog')), findsOneWidget);
+
+      // 3. Confirming multiple violation saves the note and closes the sheet
+      await tester.tap(find.byKey(const ValueKey('multiple_violation_confirm_button')));
+      await tester.runAsync(() async => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AddIncidentSheet), findsNothing);
+      final notes = await testDb.select(testDb.incidentNotes).get();
+      expect(notes.length, 2);
+      expect(notes.any((n) => n.teamNumber == '9999Z' && n.severity == 'major'), isTrue);
+
+      await teardownSheet(tester);
+    });
   });
 }
