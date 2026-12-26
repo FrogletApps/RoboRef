@@ -1,5 +1,9 @@
 # Change Log
 
+## Unreleased
+
+- **Notes**: Reduced vertical spacing between rule pills on mobile devices.
+
 ## 2026.12.26+525
 
 - **Event Sharing Safety**: Added options to report notes to the event admin, review reported notes, and hide other participants in shared events.
