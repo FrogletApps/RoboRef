@@ -215,13 +215,13 @@ void main() {
     );
 
     final now = DateTime.now().millisecondsSinceEpoch;
-    // Log 2 Minor and 1 Major for 1114A with <SG1> twice and <GG2> once
+    // Log P 2 notes for 1114A using format variants ('P 2', 'P2', 'Practice 2')
     await testDb.into(testDb.incidentNotes).insert(
       IncidentNotesCompanion(
         id: const Value('v1'),
         sku: const Value('RE-V5RC-26-4487'),
         teamNumber: const Value('1114A'),
-        matchId: const Value('P 1'),
+        matchId: const Value('P 2'),
         severity: const Value('minor'),
         notes: const Value('Early start'),
         refereeName: const Value('Ref A'),
@@ -236,7 +236,7 @@ void main() {
         id: const Value('v2'),
         sku: const Value('RE-V5RC-26-4487'),
         teamNumber: const Value('1114A'),
-        matchId: const Value('Q 1'),
+        matchId: const Value('P2'),
         severity: const Value('major'),
         notes: const Value('Repeated SG1 and GG2'),
         refereeName: const Value('Ref A'),
@@ -251,7 +251,7 @@ void main() {
         id: const Value('v3'),
         sku: const Value('RE-V5RC-26-4487'),
         teamNumber: const Value('1114A'),
-        matchId: const Value('Q 4'),
+        matchId: const Value('Practice 2'),
         severity: const Value('minor'),
         notes: const Value('Minor warning'),
         refereeName: const Value('Ref B'),
@@ -261,19 +261,97 @@ void main() {
         updatedAt: Value(now),
       ),
     );
+    // Notes for 1114A on OTHER matches and unattached (should NOT appear in P 2 details)
+    await testDb.into(testDb.incidentNotes).insert(
+      IncidentNotesCompanion(
+        id: const Value('v_other_p1'),
+        sku: const Value('RE-V5RC-26-4487'),
+        teamNumber: const Value('1114A'),
+        matchId: const Value('P 1'),
+        severity: const Value('minor'),
+        notes: const Value('Other match P1'),
+        refereeName: const Value('Ref A'),
+        deviceId: const Value('d1'),
+        ruleCodesJson: Value(jsonEncode(['<G4>'])),
+        createdAt: Value(now),
+        updatedAt: Value(now),
+      ),
+    );
+    await testDb.into(testDb.incidentNotes).insert(
+      IncidentNotesCompanion(
+        id: const Value('v_other_q1'),
+        sku: const Value('RE-V5RC-26-4487'),
+        teamNumber: const Value('1114A'),
+        matchId: const Value('Q 1'),
+        severity: const Value('major'),
+        notes: const Value('Other match Q1'),
+        refereeName: const Value('Ref A'),
+        deviceId: const Value('d1'),
+        ruleCodesJson: Value(jsonEncode(['<SG5>'])),
+        createdAt: Value(now),
+        updatedAt: Value(now),
+      ),
+    );
+    await testDb.into(testDb.incidentNotes).insert(
+      IncidentNotesCompanion(
+        id: const Value('v_other_unattached'),
+        sku: const Value('RE-V5RC-26-4487'),
+        teamNumber: const Value('1114A'),
+        matchId: const Value(null),
+        severity: const Value('minor'),
+        notes: const Value('Unattached note'),
+        refereeName: const Value('Ref A'),
+        deviceId: const Value('d1'),
+        ruleCodesJson: Value(jsonEncode(['<G1>'])),
+        createdAt: Value(now),
+        updatedAt: Value(now),
+      ),
+    );
 
-    // Log 1 Disabled for 217A
+    // Log 1 Disabled for 217A on P 2 and another note on Q 2 (should NOT appear in P 2 details)
     await testDb.into(testDb.incidentNotes).insert(
       IncidentNotesCompanion(
         id: const Value('v4'),
         sku: const Value('RE-V5RC-26-4487'),
         teamNumber: const Value('217A'),
-        matchId: const Value('Q 2'),
+        matchId: const Value('P 2'),
         severity: const Value('disabled'),
         notes: const Value('Safety disablement'),
         refereeName: const Value('Ref A'),
         deviceId: const Value('d1'),
         ruleCodesJson: Value(jsonEncode(['<S1>'])),
+        createdAt: Value(now),
+        updatedAt: Value(now),
+      ),
+    );
+    await testDb.into(testDb.incidentNotes).insert(
+      IncidentNotesCompanion(
+        id: const Value('v4_other_q2'),
+        sku: const Value('RE-V5RC-26-4487'),
+        teamNumber: const Value('217A'),
+        matchId: const Value('Q 2'),
+        severity: const Value('minor'),
+        notes: const Value('Other match Q2'),
+        refereeName: const Value('Ref A'),
+        deviceId: const Value('d1'),
+        ruleCodesJson: Value(jsonEncode(['<SG5>'])),
+        createdAt: Value(now),
+        updatedAt: Value(now),
+      ),
+    );
+
+    // Log a note for 2056A on Q 1 only (should NOT appear as a pill on P 2, only in Team Details)
+    await testDb.into(testDb.incidentNotes).insert(
+      IncidentNotesCompanion(
+        id: const Value('v5_other_q1'),
+        sku: const Value('RE-V5RC-26-4487'),
+        teamNumber: const Value('2056A'),
+        matchId: const Value('Q 1'),
+        severity: const Value('minor'),
+        notes: const Value('Prior match Q1 warning for 2056A'),
+        refereeName: const Value('Ref A'),
+        deviceId: const Value('d1'),
+        ruleCodesJson: Value(jsonEncode(['<G4>'])),
         createdAt: Value(now),
         updatedAt: Value(now),
       ),
@@ -303,7 +381,7 @@ void main() {
     expect(find.text('Actions for P 2'), findsNothing);
     expect(find.text('Add Note for P 2'), findsNothing);
 
-    // Verify 1114A combined violation pills (rule type and rule reference in the same pill)
+    // Verify 1114A combined violation pills ONLY reflect P 2 notes
     final team1114Card = find.byKey(const ValueKey('match_team_1114A'));
     expect(team1114Card, findsOneWidget);
     expect(find.descendant(of: team1114Card, matching: find.text('RED')), findsOneWidget);
@@ -311,6 +389,9 @@ void main() {
     expect(find.descendant(of: team1114Card, matching: find.text('Major <GG2> ×1')), findsOneWidget);
     expect(find.descendant(of: team1114Card, matching: find.text('Minor <SG1> ×1')), findsOneWidget);
     expect(find.descendant(of: team1114Card, matching: find.text('Minor ×1')), findsOneWidget);
+    expect(find.descendant(of: team1114Card, matching: find.text('Minor <G4> ×1')), findsNothing);
+    expect(find.descendant(of: team1114Card, matching: find.text('Major <SG5> ×1')), findsNothing);
+    expect(find.descendant(of: team1114Card, matching: find.text('Minor <G1> ×1')), findsNothing);
 
     // Ensure rule type and rule reference are NOT in separate pills
     expect(find.descendant(of: team1114Card, matching: find.text('1 Major')), findsNothing);
@@ -346,16 +427,24 @@ void main() {
     expect(majorColor, isNot(equals(teamRedColor)));
     expect(minorColor, equals(Colors.yellow.shade600));
 
-    // Verify 217A combined violation pill (Disabled <S1> ×1) and explicit BLUE alliance badge
+    // Verify 217A combined violation pill ONLY reflects P 2 (Disabled <S1> ×1) and not Q 2
     final team217Card = find.byKey(const ValueKey('match_team_217A'));
     expect(team217Card, findsOneWidget);
     expect(find.descendant(of: team217Card, matching: find.text('BLUE')), findsOneWidget);
     expect(find.descendant(of: team217Card, matching: find.text('Disabled <S1> ×1')), findsOneWidget);
+    expect(find.descendant(of: team217Card, matching: find.text('Minor <SG5> ×1')), findsNothing);
 
-    // Verify teams without notes show 'No notes logged'
+    // Verify 2056A (notes only on Q 1) shows 'No notes for this match' and no violation pills
     final team2056Card = find.byKey(const ValueKey('match_team_2056A'));
     expect(team2056Card, findsOneWidget);
-    expect(find.descendant(of: team2056Card, matching: find.text('No notes logged')), findsOneWidget);
+    expect(find.descendant(of: team2056Card, matching: find.text('No notes for this match')), findsOneWidget);
+    expect(find.descendant(of: team2056Card, matching: find.text('Minor <G4> ×1')), findsNothing);
+
+    // Tapping 2056A still opens TeamDetailsSheet with its full event history (including Q 1 note)
+    await tester.tap(find.descendant(of: team2056Card, matching: find.text('2056A')));
+    await tester.pumpAndSettle();
+    expect(find.text('Team 2056A'), findsOneWidget);
+    expect(find.text('Prior match Q1 warning for 2056A'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
