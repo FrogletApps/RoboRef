@@ -208,7 +208,6 @@ class _RuleSelectionSheetState extends State<RuleSelectionSheet> {
                           });
                         },
                         showCheckmark: false,
-                        visualDensity: VisualDensity.compact,
                         labelStyle: TextStyle(
                           fontSize: 12,
                           fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,

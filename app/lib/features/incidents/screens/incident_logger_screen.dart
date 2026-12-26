@@ -1516,7 +1516,6 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
                       ...matchTeams.map((team) {
                         final isSelected = _teamController.text.trim().toUpperCase() == team.toUpperCase();
                         return ChoiceChip(
-                          visualDensity: VisualDensity.compact,
                           label: Text(team, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                           selected: isSelected,
                           onSelected: (selected) {
@@ -1579,7 +1578,6 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
                     expandedInsets: EdgeInsets.zero,
                     showSelectedIcon: false,
                     style: const ButtonStyle(
-                      visualDensity: VisualDensity.compact,
                       padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 2)),
                     ),
                     segments: [
