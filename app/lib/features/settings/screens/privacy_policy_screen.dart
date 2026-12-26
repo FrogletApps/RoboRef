@@ -134,43 +134,44 @@ class _PrivacyPolicyScreenState extends State<PrivacyPolicyScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 20.0),
               children: [
                 // Markdown body
-                MarkdownBody(
-                  data: content,
-                  selectable: true,
-                  styleSheet: MarkdownStyleSheet(
-                    h1: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: isDark ? Colors.white : Colors.black87,
-                      height: 1.3,
-                    ),
-                    h2: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                      color: isDark ? Colors.white : Colors.black87,
-                      height: 1.3,
-                    ),
-                    h3: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                      color: theme.colorScheme.primary,
-                      height: 1.3,
-                    ),
-                    p: TextStyle(
-                      fontSize: 13.5,
-                      height: 1.5,
-                      color: isDark ? const Color(0xFFD1D5DB) : const Color(0xFF374151),
-                    ),
-                    listBullet: TextStyle(
-                      fontSize: 13.5,
-                      color: theme.colorScheme.primary,
-                      fontWeight: FontWeight.bold,
-                    ),
-                    horizontalRuleDecoration: BoxDecoration(
-                      border: Border(
-                        top: BorderSide(
-                          color: isDark ? const Color(0xFF374151) : const Color(0xFFE5E7EB),
-                          width: 1,
+                SelectionArea(
+                  child: MarkdownBody(
+                    data: content,
+                    styleSheet: MarkdownStyleSheet(
+                      h1: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        color: isDark ? Colors.white : Colors.black87,
+                        height: 1.3,
+                      ),
+                      h2: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
+                        color: isDark ? Colors.white : Colors.black87,
+                        height: 1.3,
+                      ),
+                      h3: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                        color: theme.colorScheme.primary,
+                        height: 1.3,
+                      ),
+                      p: TextStyle(
+                        fontSize: 13.5,
+                        height: 1.5,
+                        color: isDark ? const Color(0xFFD1D5DB) : const Color(0xFF374151),
+                      ),
+                      listBullet: TextStyle(
+                        fontSize: 13.5,
+                        color: theme.colorScheme.primary,
+                        fontWeight: FontWeight.bold,
+                      ),
+                      horizontalRuleDecoration: BoxDecoration(
+                        border: Border(
+                          top: BorderSide(
+                            color: isDark ? const Color(0xFF374151) : const Color(0xFFE5E7EB),
+                            width: 1,
+                          ),
                         ),
                       ),
                     ),

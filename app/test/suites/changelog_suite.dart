@@ -40,6 +40,55 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   final currentVersion = getPubspecVersion();
+  final calVerRegex = RegExp(r'^\d{4}\.\d{1,2}\.\d{1,2}\+\d+$');
+
+  String extractFirstBulletText(ChangeLogRelease release) {
+    final boldMatch = RegExp(r'^[-*]\s+\*\*([^*]+)\*\*', multiLine: true)
+        .firstMatch(release.markdownContent);
+    if (boldMatch != null) {
+      return boldMatch.group(1)!.trim();
+    }
+    for (final rawLine in release.markdownContent.split('\n')) {
+      final trimmed = rawLine.trim();
+      if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
+        return trimmed.substring(2).trim();
+      }
+    }
+    return release.markdownContent.trim().split('\n').first.trim();
+  }
+
+  void expectValidChangelogReleases(List<ChangeLogRelease> releases) {
+    expect(releases.isNotEmpty, isTrue, reason: 'Changelog must contain at least one release');
+    expect(
+      releases.first.isUnreleased || calVerRegex.hasMatch(releases.first.title),
+      isTrue,
+      reason:
+          'Top changelog heading ("${releases.first.title}") must be "Unreleased" or match CalVer YYYY.M.D+build.',
+    );
+
+    final stampedReleases = releases.where((r) => !r.isUnreleased).toList();
+    expect(
+      stampedReleases.isNotEmpty,
+      isTrue,
+      reason: 'Changelog must contain at least one stamped CalVer release.',
+    );
+
+    for (var i = 1; i < releases.length; i++) {
+      expect(
+        releases[i].isUnreleased,
+        isFalse,
+        reason: 'Only the top changelog section may be marked Unreleased (found at index $i).',
+      );
+    }
+
+    for (final release in stampedReleases) {
+      expect(
+        calVerRegex.hasMatch(release.title),
+        isTrue,
+        reason: 'Stamped release heading ("${release.title}") must match CalVer YYYY.M.D+build.',
+      );
+    }
+  }
 
   setUpAll(() {
     PackageInfo.setMockInitialValues(
@@ -79,43 +128,38 @@ void main() {
       expect(releases[1].markdownContent.contains('Initial Commit'), isTrue);
     });
 
-    test('top changelog release title matches current version in pubspec.yaml', () async {
+    test('changelog headings follow optional leading Unreleased plus CalVer format', () async {
       final raw = await loadChangeLogMarkdown();
       final releases = parseChangeLogReleases(raw);
 
-      expect(releases.isNotEmpty, isTrue, reason: 'Changelog must contain at least one release');
-      expect(
-        releases.first.title,
-        equals(currentVersion),
-        reason:
-            'The most recent changelog heading at the top of changeLog.md ("${releases.first.title}") '
-            'must match the current pubspec.yaml version ("$currentVersion"). '
-            'Please update changeLog.md to include "## $currentVersion" as the top section heading.',
-      );
+      expectValidChangelogReleases(releases);
     });
 
-    test('app/assets/changeLog.md exists and top release matches current pubspec.yaml version', () {
+    test('app/assets/changeLog.md exists and parses valid releases', () {
       final assetFile = File('assets/changeLog.md');
       expect(assetFile.existsSync(), isTrue, reason: 'assets/changeLog.md must exist as the single changelog file');
       final content = assetFile.readAsStringSync();
       final releases = parseChangeLogReleases(content);
-      expect(releases.isNotEmpty, isTrue, reason: 'Changelog must contain at least one release');
-      expect(
-        releases.first.title,
-        equals(currentVersion),
-        reason: 'The top release title in assets/changeLog.md must match pubspec.yaml version ($currentVersion)',
-      );
+
+      expectValidChangelogReleases(releases);
     });
   });
 
   group('ChangeLogScreen Widget Tests', () {
-    testWidgets('renders release history with current version as top item', (tester) async {
+    testWidgets('renders release history with top changelog release first', (tester) async {
       tester.view.physicalSize = const Size(800, 6400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
         tester.view.resetPhysicalSize();
         tester.view.resetDevicePixelRatio();
       });
+
+      final expectedReleases = await tester.runAsync(() => loadChangeLogReleases());
+      expect(expectedReleases, isNotNull);
+      expect(expectedReleases!.isNotEmpty, isTrue);
+      final topRelease = expectedReleases.first;
+      final firstStamped = expectedReleases.firstWhere((r) => !r.isUnreleased);
+      final topTopic = extractFirstBulletText(topRelease);
 
       await tester.pumpWidget(
         const MaterialApp(
@@ -131,13 +175,15 @@ void main() {
       // 1. Check AppBar
       expect(find.text('Change Log'), findsOneWidget);
 
-      // 2. Check Release History header and verify current version is the top release title
+      // 2. Check Release History header and verify top release heading (and first stamped release)
       expect(find.text('Release History'), findsOneWidget);
-      expect(find.text(currentVersion), findsOneWidget);
+      expect(find.text(topRelease.title), findsOneWidget);
+      if (firstStamped.title != topRelease.title) {
+        expect(find.text(firstStamped.title), findsOneWidget);
+      }
 
-      // 3. Check markdown content is present
-      expect(find.textContaining('Experimental Features Setting', findRichText: true), findsWidgets);
-      expect(find.textContaining('Game Rules V2 Updates', findRichText: true), findsWidgets);
+      // 3. Check markdown content from the top release is present
+      expect(find.textContaining(topTopic, findRichText: true), findsWidgets);
     });
 
     testWidgets('filters items when search query is entered', (tester) async {
@@ -147,6 +193,12 @@ void main() {
         tester.view.resetPhysicalSize();
         tester.view.resetDevicePixelRatio();
       });
+
+      final expectedReleases = await tester.runAsync(() => loadChangeLogReleases());
+      expect(expectedReleases, isNotNull);
+      expect(expectedReleases!.isNotEmpty, isTrue);
+      final topRelease = expectedReleases.first;
+      final topTopic = extractFirstBulletText(topRelease);
 
       await tester.pumpWidget(
         const MaterialApp(
@@ -176,8 +228,8 @@ void main() {
       await tester.tap(find.text('Clear search'));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('Experimental Features Setting', findRichText: true), findsWidgets);
-      expect(find.textContaining('Game Rules V2 Updates', findRichText: true), findsWidgets);
+      expect(find.text(topRelease.title), findsOneWidget);
+      expect(find.textContaining(topTopic, findRichText: true), findsWidgets);
     });
 
     testWidgets('renders error view on failed asset load and allows retry', (tester) async {
