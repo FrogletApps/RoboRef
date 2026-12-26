@@ -686,6 +686,40 @@ int computeOptimalRuleChipCount({
   return effectiveMin;
 }
 
+/// Computes vertical spacing around and between rule [FilterChip] rows,
+/// compensating for the transparent vertical tap-target padding added by
+/// [MaterialTapTargetSize.padded] on mobile while preserving full spacing
+/// on desktop (`shrinkWrap`) and at large text scales.
+@visibleForTesting
+({double runSpacing, double headerToChipsSpacing, double chipsToButtonSpacing})
+computeRuleChipVerticalSpacing({
+  required MaterialTapTargetSize materialTapTargetSize,
+  required TextScaler textScaler,
+  VisualDensity visualDensity = VisualDensity.standard,
+}) {
+  final isPaddedTapTarget =
+      materialTapTargetSize == MaterialTapTargetSize.padded;
+  final densityDy = visualDensity.baseSizeAdjustment.dy;
+  final effectiveTapTargetHeight = kMinInteractiveDimension + densityDy;
+  // Rule FilterChips use 12sp text (~17dp line height at 1x) with 16dp vertical
+  // chip padding and Material's 32dp minimum chip height.
+  final estimatedChipVisualHeight = math.max(
+    32.0 + densityDy / 2.0,
+    textScaler.scale(17.0) + 16.0 + densityDy / 2.0,
+  );
+  final tapTargetVerticalPadding = isPaddedTapTarget
+      ? (effectiveTapTargetHeight - estimatedChipVisualHeight)
+          .clamp(0.0, 16.0)
+      : 0.0;
+  return (
+    runSpacing: (6.0 - tapTargetVerticalPadding).clamp(0.0, 6.0),
+    headerToChipsSpacing:
+        (8.0 - tapTargetVerticalPadding / 2.0).clamp(0.0, 8.0),
+    chipsToButtonSpacing:
+        (10.0 - tapTargetVerticalPadding).clamp(0.0, 10.0),
+  );
+}
+
 class _RuleChipMeasurementRequest {
   final List<({RuleModel rule, bool isSelected})> allCandidateChips;
   final List<({RuleModel rule, bool isSelected})> displayedChips;
@@ -693,6 +727,7 @@ class _RuleChipMeasurementRequest {
   final double availableContentHeight;
   final int minCount;
   final int maxCount;
+  final double runSpacing;
 
   const _RuleChipMeasurementRequest({
     required this.allCandidateChips,
@@ -701,6 +736,7 @@ class _RuleChipMeasurementRequest {
     required this.availableContentHeight,
     required this.minCount,
     required this.maxCount,
+    required this.runSpacing,
   });
 }
 
@@ -1168,7 +1204,7 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
         minCount: currentRequest.minCount,
         maxCount: currentRequest.maxCount,
         spacing: 6.0,
-        runSpacing: 6.0,
+        runSpacing: currentRequest.runSpacing,
       );
 
       if (optimalCount != currentRequest.displayedChips.length) {
@@ -1282,6 +1318,11 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
         final colorScheme = theme.colorScheme;
         final visualDensity = theme.visualDensity;
         final tapTargetSize = theme.materialTapTargetSize;
+        final ruleChipSpacing = computeRuleChipVerticalSpacing(
+          materialTapTargetSize: tapTargetSize,
+          textScaler: MediaQuery.textScalerOf(context),
+          visualDensity: visualDensity,
+        );
         final requiresRule = severityRequiresRuleViolation(_severity);
 
         return LayoutBuilder(
@@ -1337,6 +1378,7 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
                   availableContentHeight: availableContentHeight,
                   minCount: minCount,
                   maxCount: maxCount,
+                  runSpacing: ruleChipSpacing.runSpacing,
                 ),
               );
             }
@@ -1654,7 +1696,7 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
                       ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                SizedBox(height: ruleChipSpacing.headerToChipsSpacing),
                       ],
                     ),
 
@@ -1663,7 +1705,7 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
                   Wrap(
                     key: _chipsWrapKey,
                     spacing: 6,
-                    runSpacing: 6,
+                    runSpacing: ruleChipSpacing.runSpacing,
                     children: visibleRuleChips.map((item) {
                       final rule = item.rule;
                       final isSelected = item.isSelected;
@@ -1701,7 +1743,8 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (visibleRuleChips.isNotEmpty) const SizedBox(height: 10),
+                    if (visibleRuleChips.isNotEmpty)
+                      SizedBox(height: ruleChipSpacing.chipsToButtonSpacing),
 
                 // "Show More Rules" button positioned below the most commonly selected rules
                 SizedBox(
