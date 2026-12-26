@@ -1202,6 +1202,24 @@ void main() {
           tester.getSemantics(teamErrorFinder).getSemanticsData().flagsCollection.isLiveRegion,
           isTrue,
         );
+
+        // 5. AddIncidentSheet inline rule violation validation warning
+        final minorSegment = find.text('Minor');
+        await tester.ensureVisible(minorSegment);
+        await tester.tap(minorSegment);
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(saveNoteButton);
+        await tester.tap(saveNoteButton);
+        await tester.pumpAndSettle();
+
+        final ruleErrorFinder = find.text(
+          'Please select at least one rule violation for a Minor or Major note',
+        );
+        expect(ruleErrorFinder, findsOneWidget);
+        expect(
+          tester.getSemantics(ruleErrorFinder).getSemanticsData().flagsCollection.isLiveRegion,
+          isTrue,
+        );
       } finally {
         handle.dispose();
       }

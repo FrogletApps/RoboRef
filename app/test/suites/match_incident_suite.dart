@@ -1953,7 +1953,7 @@ void main() {
         sku: 'RE-V5RC-26-4487',
         teamNumber: '1114A',
         matchId: 'Q 12',
-        ruleCodesJson: '[]',
+        ruleCodesJson: jsonEncode(['<SG1>']),
         severity: 'minor',
         notes: 'Original note',
         refereeName: 'Head Referee Jane',
@@ -2100,6 +2100,301 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('team_match_mismatch_cancel_button')));
       await tester.pumpAndSettle();
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+    });
+  });
+
+  group('AddIncidentSheet rule violation requirement for Minor/Major', () {
+    Future<void> openSheet(WidgetTester tester, {IncidentNote? existingNote}) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            databaseProvider.overrideWithValue(testDb),
+          ],
+          child: MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (ctx) => ElevatedButton(
+                  onPressed: () {
+                    showModalBottomSheet(
+                      context: ctx,
+                      isScrollControlled: true,
+                      builder: (_) => AddIncidentSheet(existingNote: existingNote),
+                    );
+                  },
+                  child: const Text('Open Note Sheet'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open Note Sheet'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('Minor note without a rule shows Required badge and inline liveRegion error, clears on chip tap, and saves', (WidgetTester tester) async {
+      final semanticsHandle = tester.ensureSemantics();
+      try {
+        await openSheet(tester);
+
+        // General does not require a rule
+        expect(find.byKey(const ValueKey('rule_violations_required_badge')), findsNothing);
+
+        await tester.enterText(find.widgetWithText(TextField, 'Team Number *'), '1114A');
+        await tester.tap(find.text('Minor'));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const ValueKey('rule_violations_required_badge')), findsOneWidget);
+        expect(find.text('Required'), findsOneWidget);
+
+        final saveButton = find.byKey(const ValueKey('save_note_button'));
+        await tester.ensureVisible(saveButton);
+        await tester.tap(saveButton);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(SnackBar), findsNothing);
+        final errorBanner = find.descendant(
+          of: find.byType(AddIncidentSheet),
+          matching: find.byKey(const ValueKey('rule_validation_error')),
+        );
+        expect(errorBanner, findsOneWidget);
+        expect(
+          find.text('Please select at least one rule violation for a Minor or Major note'),
+          findsOneWidget,
+        );
+        expect(
+          tester
+              .getSemantics(find.text('Please select at least one rule violation for a Minor or Major note'))
+              .getSemanticsData()
+              .flagsCollection
+              .isLiveRegion,
+          isTrue,
+        );
+        expect(find.byType(AddIncidentSheet), findsOneWidget);
+        expect(await testDb.select(testDb.incidentNotes).get(), isEmpty);
+
+        // Selecting a common rule chip clears the inline validation error
+        final firstChip = find.byType(FilterChip).first;
+        await tester.ensureVisible(firstChip);
+        await tester.tap(firstChip);
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const ValueKey('rule_validation_error')), findsNothing);
+
+        await tester.ensureVisible(saveButton);
+        await tester.tap(saveButton);
+        await tester.runAsync(() async {
+          await Future.delayed(const Duration(milliseconds: 50));
+        });
+        await tester.pumpAndSettle();
+
+        expect(find.byType(AddIncidentSheet), findsNothing);
+        final notes = await testDb.select(testDb.incidentNotes).get();
+        expect(notes.length, 1);
+        expect(notes.first.severity, 'minor');
+        expect((jsonDecode(notes.first.ruleCodesJson) as List), isNotEmpty);
+
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 1));
+      } finally {
+        semanticsHandle.dispose();
+      }
+    });
+
+    testWidgets('Major note without a rule is blocked until a rule is chosen via Show More Rules', (WidgetTester tester) async {
+      await openSheet(tester);
+
+      await tester.enterText(find.widgetWithText(TextField, 'Team Number *'), '2056A');
+      await tester.tap(find.text('Major'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('rule_violations_required_badge')), findsOneWidget);
+
+      final saveButton = find.byKey(const ValueKey('save_note_button'));
+      await tester.ensureVisible(saveButton);
+      await tester.tap(saveButton);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('rule_validation_error')), findsOneWidget);
+      expect(await testDb.select(testDb.incidentNotes).get(), isEmpty);
+
+      final showMoreRules = find.widgetWithText(OutlinedButton, 'Show More Rules');
+      await tester.ensureVisible(showMoreRules);
+      await tester.tap(showMoreRules);
+      await tester.pumpAndSettle();
+
+      final firstRuleTile = find.descendant(
+        of: find.byType(RuleSelectionSheet),
+        matching: find.text('<SG1>'),
+      );
+      await tester.tap(firstRuleTile);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Done (1)'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('rule_validation_error')), findsNothing);
+
+      await tester.ensureVisible(saveButton);
+      await tester.tap(saveButton);
+      await tester.runAsync(() async {
+        await Future.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AddIncidentSheet), findsNothing);
+      final notes = await testDb.select(testDb.incidentNotes).get();
+      expect(notes.length, 1);
+      expect(notes.first.severity, 'major');
+      expect((jsonDecode(notes.first.ruleCodesJson) as List), isNotEmpty);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('switching from Minor/Major to General, Inspection, or Disabled clears error and allows saving without rules', (WidgetTester tester) async {
+      for (final targetLabel in ['General', 'Inspection', 'Disabled']) {
+        await testDb.delete(testDb.incidentNotes).go();
+        await openSheet(tester);
+
+        await tester.enterText(find.widgetWithText(TextField, 'Team Number *'), '148A');
+        await tester.tap(find.text('Minor'));
+        await tester.pumpAndSettle();
+
+        final saveButton = find.byKey(const ValueKey('save_note_button'));
+        await tester.ensureVisible(saveButton);
+        await tester.tap(saveButton);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('rule_validation_error')), findsOneWidget);
+
+        final targetSegment = find.text(targetLabel);
+        await tester.ensureVisible(targetSegment);
+        await tester.tap(targetSegment);
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const ValueKey('rule_validation_error')), findsNothing);
+        expect(find.byKey(const ValueKey('rule_violations_required_badge')), findsNothing);
+
+        await tester.ensureVisible(saveButton);
+        await tester.tap(saveButton);
+        await tester.runAsync(() async {
+          await Future.delayed(const Duration(milliseconds: 50));
+        });
+        await tester.pumpAndSettle();
+
+        expect(find.byType(AddIncidentSheet), findsNothing);
+        final notes = await testDb.select(testDb.incidentNotes).get();
+        expect(notes.length, 1);
+        expect(notes.first.severity, targetLabel.toLowerCase());
+        expect(jsonDecode(notes.first.ruleCodesJson), isEmpty);
+
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 1));
+      }
+    });
+
+    testWidgets('editing a Minor/Major note with all rules removed or switching General to Major without a rule blocks saving', (WidgetTester tester) async {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final minorNote = IncidentNote(
+        id: 'edit-minor-no-rules',
+        sku: 'RE-V5RC-26-4487',
+        teamNumber: '1114A',
+        matchId: 'Q 12',
+        ruleCodesJson: jsonEncode(['<SG1>']),
+        severity: 'minor',
+        notes: 'Existing minor note',
+        refereeName: 'Ref A',
+        deviceId: 'd1',
+        createdAt: now,
+        updatedAt: now,
+        editHistoryJson: '[]',
+        photoIdsJson: '[]',
+        reportsJson: '[]',
+        forJudges: false,
+        isDeleted: false,
+        version: 1,
+        isSynced: false,
+      );
+      await testDb.into(testDb.incidentNotes).insert(minorNote.toCompanion(false));
+
+      await openSheet(tester, existingNote: minorNote);
+
+      // Deselect the only attached rule
+      final sg1Chip = find.widgetWithText(FilterChip, '<SG1> Starting a Match');
+      await tester.ensureVisible(sg1Chip);
+      await tester.tap(sg1Chip);
+      await tester.pumpAndSettle();
+
+      final saveButton = find.byKey(const ValueKey('save_note_button'));
+      await tester.ensureVisible(saveButton);
+      await tester.tap(saveButton);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('rule_validation_error')), findsOneWidget);
+      expect(find.byType(AddIncidentSheet), findsOneWidget);
+
+      final unchanged = await (testDb.select(testDb.incidentNotes)..where((t) => t.id.equals(minorNote.id))).getSingle();
+      expect(jsonDecode(unchanged.ruleCodesJson), ['<SG1>']);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+
+      // Now edit a General note with no rules and switch it to Major without adding a rule
+      final generalNote = IncidentNote(
+        id: 'edit-general-to-major',
+        sku: 'RE-V5RC-26-4487',
+        teamNumber: '2056A',
+        matchId: 'Q 13',
+        ruleCodesJson: '[]',
+        severity: 'general',
+        notes: 'Existing general note',
+        refereeName: 'Ref A',
+        deviceId: 'd1',
+        createdAt: now,
+        updatedAt: now,
+        editHistoryJson: '[]',
+        photoIdsJson: '[]',
+        reportsJson: '[]',
+        forJudges: false,
+        isDeleted: false,
+        version: 1,
+        isSynced: false,
+      );
+      await testDb.into(testDb.incidentNotes).insert(generalNote.toCompanion(false));
+
+      await openSheet(tester, existingNote: generalNote);
+
+      await tester.tap(find.text('Major'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(saveButton);
+      await tester.tap(saveButton);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('rule_validation_error')), findsOneWidget);
+      final stillGeneral = await (testDb.select(testDb.incidentNotes)..where((t) => t.id.equals(generalNote.id))).getSingle();
+      expect(stillGeneral.severity, 'general');
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('missing both team and rule on Minor note displays both inline validation errors', (WidgetTester tester) async {
+      await openSheet(tester);
+
+      await tester.tap(find.text('Minor'));
+      await tester.pumpAndSettle();
+
+      final saveButton = find.byKey(const ValueKey('save_note_button'));
+      await tester.ensureVisible(saveButton);
+      await tester.tap(saveButton);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('team_validation_error')), findsOneWidget);
+      expect(find.byKey(const ValueKey('rule_validation_error')), findsOneWidget);
+      expect(await testDb.select(testDb.incidentNotes).get(), isEmpty);
 
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 1));
