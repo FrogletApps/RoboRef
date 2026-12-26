@@ -1784,6 +1784,329 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
+  group('Team/match mismatch warning dialog (Issue #271)', () {
+    testWidgets('warns when saving a new note for a team not in the selected match and supports Go Back and Save Anyway', (WidgetTester tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            databaseProvider.overrideWithValue(testDb),
+          ],
+          child: MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (ctx) => ElevatedButton(
+                  onPressed: () {
+                    showModalBottomSheet(
+                      context: ctx,
+                      isScrollControlled: true,
+                      builder: (_) => const AddIncidentSheet(),
+                    );
+                  },
+                  child: const Text('Open Note Sheet'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open Note Sheet'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.widgetWithText(TextField, 'Team Number *'), '9999Z');
+      await tester.enterText(find.widgetWithText(TextField, 'Match (Optional)'), 'Q 12');
+      await tester.pumpAndSettle();
+
+      // Match teams quick-pick chips should update live while typing the match
+      expect(find.text('Teams in match:'), findsOneWidget);
+      expect(find.text('1114A'), findsOneWidget);
+
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Describe details, warnings given, or match conditions...'),
+        'Observed from adjacent field',
+      );
+      await tester.pumpAndSettle();
+
+      final saveButton = find.byKey(const ValueKey('save_note_button'));
+      await tester.ensureVisible(saveButton);
+      await tester.tap(saveButton);
+      await tester.pumpAndSettle();
+
+      // Warning dialog appears with team, match, and assigned teams
+      expect(find.byKey(const ValueKey('team_match_mismatch_warning_dialog')), findsOneWidget);
+      expect(find.text('Team Not in Match'), findsOneWidget);
+      expect(find.text('Team 9999Z is not listed in Q 12.'), findsOneWidget);
+      expect(find.text('Teams in Q 12: 1114A, 2056A, 148A, 217A'), findsOneWidget);
+      expect(find.text('Do you still want to save this note?'), findsOneWidget);
+
+      // Go Back keeps the sheet open with entered values intact and saves nothing
+      await tester.tap(find.byKey(const ValueKey('team_match_mismatch_cancel_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('team_match_mismatch_warning_dialog')), findsNothing);
+      expect(find.byType(AddIncidentSheet), findsOneWidget);
+      expect(find.widgetWithText(TextField, '9999Z'), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'Q 12'), findsOneWidget);
+      expect(await testDb.select(testDb.incidentNotes).get(), isEmpty);
+
+      // Tap Save again and choose Save Anyway
+      await tester.ensureVisible(saveButton);
+      await tester.tap(saveButton);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('team_match_mismatch_warning_dialog')), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('team_match_mismatch_confirm_button')));
+      await tester.runAsync(() async {
+        await Future.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('team_match_mismatch_warning_dialog')), findsNothing);
+      expect(find.byType(AddIncidentSheet), findsNothing);
+
+      final notes = await testDb.select(testDb.incidentNotes).get();
+      expect(notes.length, 1);
+      expect(notes.first.teamNumber, '9999Z');
+      expect(notes.first.matchId, 'Q 12');
+      expect(notes.first.notes, 'Observed from adjacent field');
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('saves immediately without warning for valid team/match, unscheduled match, or empty match', (WidgetTester tester) async {
+      Future<void> openSheet() async {
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              sharedPreferencesProvider.overrideWithValue(prefs),
+              databaseProvider.overrideWithValue(testDb),
+            ],
+            child: MaterialApp(
+              home: Scaffold(
+                body: Builder(
+                  builder: (ctx) => ElevatedButton(
+                    onPressed: () {
+                      showModalBottomSheet(
+                        context: ctx,
+                        isScrollControlled: true,
+                        builder: (_) => const AddIncidentSheet(),
+                      );
+                    },
+                    child: const Text('Open Note Sheet'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('Open Note Sheet'));
+        await tester.pumpAndSettle();
+      }
+
+      // 1. Valid team/match using full name ("Qualification 12")
+      await openSheet();
+      await tester.enterText(find.widgetWithText(TextField, 'Team Number *'), '1114A');
+      await tester.enterText(find.widgetWithText(TextField, 'Match (Optional)'), 'Qualification 12');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const ValueKey('save_note_button')));
+      await tester.tap(find.byKey(const ValueKey('save_note_button')));
+      await tester.runAsync(() async => Future.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('team_match_mismatch_warning_dialog')), findsNothing);
+      expect(find.byType(AddIncidentSheet), findsNothing);
+
+      // 2. Unscheduled match ("F 1-1")
+      await openSheet();
+      await tester.enterText(find.widgetWithText(TextField, 'Team Number *'), '9999Z');
+      await tester.enterText(find.widgetWithText(TextField, 'Match (Optional)'), 'F 1-1');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const ValueKey('save_note_button')));
+      await tester.tap(find.byKey(const ValueKey('save_note_button')));
+      await tester.runAsync(() async => Future.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('team_match_mismatch_warning_dialog')), findsNothing);
+      expect(find.byType(AddIncidentSheet), findsNothing);
+
+      // 3. Empty match
+      await openSheet();
+      await tester.enterText(find.widgetWithText(TextField, 'Team Number *'), '9999Z');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const ValueKey('save_note_button')));
+      await tester.tap(find.byKey(const ValueKey('save_note_button')));
+      await tester.runAsync(() async => Future.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('team_match_mismatch_warning_dialog')), findsNothing);
+      expect(find.byType(AddIncidentSheet), findsNothing);
+
+      final notes = await testDb.select(testDb.incidentNotes).get();
+      expect(notes.length, 3);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('warns when editing an existing note to an invalid team/match combo', (WidgetTester tester) async {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final existingNote = IncidentNote(
+        id: 'edit-mismatch-1',
+        sku: 'RE-V5RC-26-4487',
+        teamNumber: '1114A',
+        matchId: 'Q 12',
+        ruleCodesJson: jsonEncode(['<SG1>']),
+        severity: 'minor',
+        notes: 'Original note',
+        refereeName: 'Head Referee Jane',
+        deviceId: 'test-device-uuid',
+        createdAt: now,
+        updatedAt: now,
+        editHistoryJson: '[]',
+        photoIdsJson: '[]',
+        reportsJson: '[]',
+        forJudges: false,
+        isDeleted: false,
+        version: 1,
+        isSynced: true,
+      );
+      await testDb.into(testDb.incidentNotes).insert(existingNote);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            databaseProvider.overrideWithValue(testDb),
+          ],
+          child: MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (ctx) => ElevatedButton(
+                  onPressed: () {
+                    showModalBottomSheet(
+                      context: ctx,
+                      isScrollControlled: true,
+                      builder: (_) => AddIncidentSheet(existingNote: existingNote),
+                    );
+                  },
+                  child: const Text('Open Edit Sheet'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open Edit Sheet'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.widgetWithText(TextField, '1114A'), '9999Z');
+      await tester.pumpAndSettle();
+
+      final saveButton = find.byKey(const ValueKey('save_note_button'));
+      await tester.ensureVisible(saveButton);
+      await tester.tap(saveButton);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('team_match_mismatch_warning_dialog')), findsOneWidget);
+
+      // Go Back leaves DB unchanged
+      await tester.tap(find.byKey(const ValueKey('team_match_mismatch_cancel_button')));
+      await tester.pumpAndSettle();
+
+      var noteInDb = await (testDb.select(testDb.incidentNotes)..where((t) => t.id.equals('edit-mismatch-1'))).getSingle();
+      expect(noteInDb.teamNumber, '1114A');
+
+      // Save Anyway updates the note
+      await tester.ensureVisible(saveButton);
+      await tester.tap(saveButton);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('team_match_mismatch_confirm_button')));
+      await tester.runAsync(() async => Future.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+
+      noteInDb = await (testDb.select(testDb.incidentNotes)..where((t) => t.id.equals('edit-mismatch-1'))).getSingle();
+      expect(noteInDb.teamNumber, '9999Z');
+      expect(noteInDb.matchId, 'Q 12');
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('handles multi-division Q 12 by allowing Division 2 teams and omitting single-match teams line on mismatch', (WidgetTester tester) async {
+      await testDb.into(testDb.matches).insert(
+        MatchesCompanion(
+          matchId: const Value('m_div2_q12'),
+          divisionId: const Value(2),
+          sku: const Value('RE-V5RC-26-4487'),
+          name: const Value('Q12'),
+          field: const Value('Field 2'),
+          scheduledTime: const Value('09:30 AM'),
+          redTeamsJson: Value(jsonEncode(['5000A', '6000B'])),
+          blueTeamsJson: Value(jsonEncode(['7000C', '8000D'])),
+        ),
+      );
+
+      Future<void> openSheet() async {
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              sharedPreferencesProvider.overrideWithValue(prefs),
+              databaseProvider.overrideWithValue(testDb),
+            ],
+            child: MaterialApp(
+              home: Scaffold(
+                body: Builder(
+                  builder: (ctx) => ElevatedButton(
+                    onPressed: () {
+                      showModalBottomSheet(
+                        context: ctx,
+                        isScrollControlled: true,
+                        builder: (_) => const AddIncidentSheet(),
+                      );
+                    },
+                    child: const Text('Open Note Sheet'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('Open Note Sheet'));
+        await tester.pumpAndSettle();
+      }
+
+      // Team in Division 2 Q 12 saves without warning
+      await openSheet();
+      await tester.enterText(find.widgetWithText(TextField, 'Team Number *'), '6000B');
+      await tester.enterText(find.widgetWithText(TextField, 'Match (Optional)'), 'Q 12');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const ValueKey('save_note_button')));
+      await tester.tap(find.byKey(const ValueKey('save_note_button')));
+      await tester.runAsync(() async => Future.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('team_match_mismatch_warning_dialog')), findsNothing);
+      expect(find.byType(AddIncidentSheet), findsNothing);
+
+      // Team in neither division shows warning without the single-match "Teams in Q 12:" line
+      await openSheet();
+      await tester.enterText(find.widgetWithText(TextField, 'Team Number *'), '9999Z');
+      await tester.enterText(find.widgetWithText(TextField, 'Match (Optional)'), 'Q 12');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const ValueKey('save_note_button')));
+      await tester.tap(find.byKey(const ValueKey('save_note_button')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('team_match_mismatch_warning_dialog')), findsOneWidget);
+      expect(find.text('Team 9999Z is not listed in Q 12.'), findsOneWidget);
+      expect(find.textContaining('Teams in Q 12:'), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('team_match_mismatch_cancel_button')));
+      await tester.pumpAndSettle();
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+    });
+  });
+
   group('AddIncidentSheet rule violation requirement for Minor/Major', () {
     Future<void> openSheet(WidgetTester tester, {IncidentNote? existingNote}) async {
       await tester.pumpWidget(
