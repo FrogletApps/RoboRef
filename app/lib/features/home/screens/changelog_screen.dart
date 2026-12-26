@@ -532,10 +532,10 @@ class _ChangeLogScreenState extends State<ChangeLogScreen> {
             const SizedBox(height: 12),
 
             // Authentic Markdown Rendering
-            MarkdownBody(
-              data: release.markdownContent,
-              selectable: true,
-              styleSheet: MarkdownStyleSheet(
+            SelectionArea(
+              child: MarkdownBody(
+                data: release.markdownContent,
+                styleSheet: MarkdownStyleSheet(
                 p: TextStyle(
                   fontSize: 13.5,
                   height: 1.45,
@@ -570,17 +570,18 @@ class _ChangeLogScreenState extends State<ChangeLogScreen> {
                   decoration: TextDecoration.underline,
                 ),
               ),
-              onTapLink: (text, href, title) {
-                if (href != null) {
-                  Clipboard.setData(ClipboardData(text: href));
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(context.l10n.changelogLinkCopied(href)),
-                      duration: const Duration(seconds: 2),
-                    ),
-                  );
-                }
-              },
+                onTapLink: (text, href, title) {
+                  if (href != null) {
+                    Clipboard.setData(ClipboardData(text: href));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(context.l10n.changelogLinkCopied(href)),
+                        duration: const Duration(seconds: 2),
+                      ),
+                    );
+                  }
+                },
+              ),
             ),
           ],
         ),
