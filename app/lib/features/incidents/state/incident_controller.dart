@@ -11,6 +11,17 @@ import '../models/note_edit_entry.dart';
 import '../models/note_report_entry.dart';
 import '../services/photo_constants.dart';
 
+/// Returns true if a note with [severity] requires at least one rule violation.
+bool severityRequiresRuleViolation(String severity) {
+  final normalized = severity.trim().toLowerCase();
+  return normalized == 'minor' || normalized == 'major';
+}
+
+/// Returns true if [ruleCodes] contains at least one non-empty rule code.
+bool hasValidRuleViolation(Iterable<String> ruleCodes) {
+  return ruleCodes.any((code) => code.trim().isNotEmpty);
+}
+
 class PendingPhotoAttachment {
   final String id;
   final Uint8List bytes;
@@ -98,6 +109,14 @@ class IncidentController extends Notifier<AsyncValue<void>> {
     List<PendingPhotoAttachment> photos = const [],
     bool forJudges = false,
   }) async {
+    if (severityRequiresRuleViolation(severity) && !hasValidRuleViolation(ruleCodes)) {
+      throw ArgumentError.value(
+        ruleCodes,
+        'ruleCodes',
+        'Minor and Major notes require at least one rule violation.',
+      );
+    }
+
     final now = DateTime.now().millisecondsSinceEpoch;
     final noteId = const Uuid().v4();
     final cappedPhotos = photos.take(kMaxPhotosPerNote).toList();
@@ -169,6 +188,14 @@ class IncidentController extends Notifier<AsyncValue<void>> {
     List<PendingPhotoAttachment> addedPhotos = const [],
     bool? forJudges,
   }) async {
+    if (severityRequiresRuleViolation(severity) && !hasValidRuleViolation(ruleCodes)) {
+      throw ArgumentError.value(
+        ruleCodes,
+        'ruleCodes',
+        'Minor and Major notes require at least one rule violation.',
+      );
+    }
+
     final existing = await (_db.select(_db.incidentNotes)..where((tbl) => tbl.id.equals(id))).getSingleOrNull();
     if (existing == null) return;
 

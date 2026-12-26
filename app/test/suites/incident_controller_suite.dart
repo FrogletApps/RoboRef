@@ -1384,6 +1384,111 @@ void main() {
       expect(unsynced.map((n) => n.id).toSet(), {'part-note-1', 'part-note-2'});
     });
   });
+
+  group('IncidentController - rule violation required for Minor/Major', () {
+    test('severityRequiresRuleViolation matches minor and major case-insensitively', () {
+      expect(severityRequiresRuleViolation('minor'), isTrue);
+      expect(severityRequiresRuleViolation('MINOR'), isTrue);
+      expect(severityRequiresRuleViolation('  Major  '), isTrue);
+      expect(severityRequiresRuleViolation('general'), isFalse);
+      expect(severityRequiresRuleViolation('inspection'), isFalse);
+      expect(severityRequiresRuleViolation('disabled'), isFalse);
+      expect(severityRequiresRuleViolation(''), isFalse);
+    });
+
+    test('addNote throws ArgumentError for minor/major without valid rules and allows other severities', () async {
+      final container = createContainer();
+      addTearDown(container.dispose);
+      final controller = container.read(incidentControllerProvider.notifier);
+
+      for (final severity in ['minor', 'MAJOR', '  Minor ']) {
+        await expectLater(
+          controller.addNote(
+            teamNumber: '1114A',
+            ruleCodes: const [],
+            severity: severity,
+            notes: 'Missing rule',
+          ),
+          throwsA(isA<ArgumentError>()),
+        );
+        await expectLater(
+          controller.addNote(
+            teamNumber: '1114A',
+            ruleCodes: const ['   ', ''],
+            severity: severity,
+            notes: 'Whitespace-only rule',
+          ),
+          throwsA(isA<ArgumentError>()),
+        );
+      }
+
+      expect(await db.select(db.incidentNotes).get(), isEmpty);
+
+      for (final severity in ['general', 'inspection', 'disabled']) {
+        await controller.addNote(
+          teamNumber: '1114A',
+          ruleCodes: const [],
+          severity: severity,
+          notes: 'Allowed without rule',
+        );
+      }
+
+      final notes = await db.select(db.incidentNotes).get();
+      expect(notes.length, 3);
+      expect(notes.map((n) => n.severity).toSet(), {'general', 'inspection', 'disabled'});
+    });
+
+    test('updateNote throws ArgumentError for minor/major without valid rules and preserves existing row', () async {
+      final container = createContainer();
+      addTearDown(container.dispose);
+      final controller = container.read(incidentControllerProvider.notifier);
+
+      const noteId = 'existing-valid-minor';
+      const sku = 'RE-V5RC-24-1234';
+      await db.into(db.incidentNotes).insert(
+        IncidentNotesCompanion.insert(
+          id: noteId,
+          sku: sku,
+          teamNumber: '2056A',
+          ruleCodesJson: jsonEncode(['<SG1>']),
+          severity: 'minor',
+          notes: 'Initial minor note',
+          refereeName: 'Ref Alice',
+          deviceId: 'device-test-123',
+          createdAt: 1000,
+          updatedAt: 1000,
+        ),
+      );
+
+      await expectLater(
+        controller.updateNote(
+          id: noteId,
+          teamNumber: '2056A',
+          ruleCodes: const [],
+          severity: 'minor',
+          notes: 'Removed all rules',
+        ),
+        throwsA(isA<ArgumentError>()),
+      );
+
+      await expectLater(
+        controller.updateNote(
+          id: noteId,
+          teamNumber: '2056A',
+          ruleCodes: const ['  '],
+          severity: 'major',
+          notes: 'Upgraded to major without rule',
+        ),
+        throwsA(isA<ArgumentError>()),
+      );
+
+      final unchanged = await (db.select(db.incidentNotes)..where((t) => t.id.equals(noteId))).getSingle();
+      expect(unchanged.severity, 'minor');
+      expect(jsonDecode(unchanged.ruleCodesJson), ['<SG1>']);
+      expect(unchanged.notes, 'Initial minor note');
+      expect(unchanged.updatedAt, 1000);
+    });
+  });
 }
 
 class _ThrowingNotesAppDatabase extends AppDatabase {

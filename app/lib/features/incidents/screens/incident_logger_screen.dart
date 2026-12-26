@@ -733,6 +733,7 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
   bool _isProcessingPhoto = false;
   String? _photoError;
   String? _teamError;
+  String? _ruleError;
   int _teamFieldVersion = 0;
 
   final GlobalKey _topSectionKey = GlobalKey();
@@ -1101,8 +1102,14 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
 
   Future<void> _handleSaveNote() async {
     final team = _teamController.text.trim();
-    if (team.isEmpty) {
-      setState(() => _teamError = context.l10n.incidentsEnterTeamValidation);
+    final missingTeam = team.isEmpty;
+    final missingRule = severityRequiresRuleViolation(_severity) &&
+        !hasValidRuleViolation(_selectedRules);
+    if (missingTeam || missingRule) {
+      setState(() {
+        _teamError = missingTeam ? context.l10n.incidentsEnterTeamValidation : null;
+        _ruleError = missingRule ? context.l10n.incidentsSelectRuleValidation : null;
+      });
       return;
     }
 
@@ -1383,6 +1390,7 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
         final colorScheme = theme.colorScheme;
         final visualDensity = theme.visualDensity;
         final tapTargetSize = theme.materialTapTargetSize;
+        final requiresRule = severityRequiresRuleViolation(_severity);
 
         return LayoutBuilder(
           builder: (context, outerConstraints) {
@@ -1662,7 +1670,12 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
                         ),
                         onSelected: (selected) {
                           if (selected) {
-                            setState(() => _severity = option.value);
+                            setState(() {
+                              _severity = option.value;
+                              if (!severityRequiresRuleViolation(_severity) && _ruleError != null) {
+                                _ruleError = null;
+                              }
+                            });
                           }
                         },
                       );
@@ -1684,7 +1697,12 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
                       ButtonSegment(value: 'disabled', label: FittedBox(fit: BoxFit.scaleDown, child: Text(context.l10n.severityDisabled))),
                     ],
                     selected: {_severity},
-                    onSelectionChanged: (val) => setState(() => _severity = val.first),
+                    onSelectionChanged: (val) => setState(() {
+                      _severity = val.first;
+                      if (!severityRequiresRuleViolation(_severity) && _ruleError != null) {
+                        _ruleError = null;
+                      }
+                    }),
                   ),
                 if (currentTeam.isNotEmpty && pendingEscalation.isRecommended) ...[
                   const SizedBox(height: 12),
@@ -1710,7 +1728,41 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
                   ),
                 ],
                 const SizedBox(height: 16),
-                Text(context.l10n.incidentsRuleViolationsLabel, style: const TextStyle(fontWeight: FontWeight.w600)),
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    Text(
+                      context.l10n.incidentsRuleViolationsLabel,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: _ruleError != null ? colorScheme.error : null,
+                      ),
+                    ),
+                    if (requiresRule)
+                      Container(
+                        key: const ValueKey('rule_violations_required_badge'),
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: _ruleError != null
+                              ? colorScheme.errorContainer
+                              : colorScheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          context.l10n.incidentsRuleViolationsRequiredBadge,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: _ruleError != null
+                                ? colorScheme.onErrorContainer
+                                : colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
                 const SizedBox(height: 8),
                       ],
                     ),
@@ -1744,6 +1796,9 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
                               _selectedRules.remove(rule.cleanCode);
                               _selectedRules.remove(rule.formattedCode);
                             }
+                            if (_ruleError != null && hasValidRuleViolation(_selectedRules)) {
+                              _ruleError = null;
+                            }
                           });
                         },
                       );
@@ -1774,6 +1829,9 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
                           _selectedRules
                             ..clear()
                             ..addAll(updated);
+                          if (_ruleError != null && hasValidRuleViolation(_selectedRules)) {
+                            _ruleError = null;
+                          }
                         });
                       }
                     },
@@ -2058,9 +2116,16 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
                     key: const ValueKey('team_validation_error'),
                     message: _teamError!,
                   ),
+                ],
+                if (_ruleError != null) ...[
                   const SizedBox(height: 12),
-                ] else
-                  const SizedBox(height: 20),
+                  _buildInlineErrorBanner(
+                    context,
+                    key: const ValueKey('rule_validation_error'),
+                    message: _ruleError!,
+                  ),
+                ],
+                SizedBox(height: (_teamError != null || _ruleError != null) ? 12 : 20),
                 Row(
                   children: [
                     Expanded(
