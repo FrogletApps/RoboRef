@@ -857,9 +857,9 @@
   "@matchScheduleNoTeamsAssigned": {
     "description": "Message in the match details sheet when a match has no teams"
   },
-  "matchScheduleNoNotesLogged": "No notes logged",
+  "matchScheduleNoNotesLogged": "No notes for this match",
   "@matchScheduleNoNotesLogged": {
-    "description": "Label when a team has no incident notes logged"
+    "description": "Label in the match details sheet when a team has no incident notes logged for that match"
   },
   "matchScheduleOldSchedule": "{matchName} (Old schedule)",
   "@matchScheduleOldSchedule": {

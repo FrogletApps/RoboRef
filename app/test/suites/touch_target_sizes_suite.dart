@@ -620,7 +620,7 @@ void main() {
           final addNote148 = find.byKey(const ValueKey('add_note_148A'));
           final noNotes148 = find.descendant(
             of: find.byKey(const ValueKey('match_team_148A')),
-            matching: find.text('No notes logged'),
+            matching: find.text('No notes for this match'),
           );
           final card148Rect = tester.getRect(card148);
           final addNote148Rect = tester.getRect(addNote148);
@@ -636,7 +636,7 @@ void main() {
           expect(
             noNotes148Rect.right,
             lessThanOrEqualTo(addNote148Rect.left),
-            reason: '"No notes logged" should sit to the left of the centered Add Note button',
+            reason: '"No notes for this match" should sit to the left of the centered Add Note button',
           );
 
           // Case 2: Team with 1 violation pill (2056A) -> fits beside Add Note, centered vertically

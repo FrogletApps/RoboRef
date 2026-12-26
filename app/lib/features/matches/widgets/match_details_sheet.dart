@@ -20,8 +20,8 @@ import '../../teams/state/team_controller.dart';
 import '../../teams/widgets/team_details_sheet.dart';
 import 'match_card.dart';
 
-/// Opens the modal bottom sheet showing teams in a match, their violation summaries,
-/// and quick Add Note actions.
+/// Opens the modal bottom sheet showing teams in a match, their match-specific
+/// violation summaries, and quick Add Note actions.
 Future<void> showMatchDetailsSheet(
   BuildContext context, {
   required String matchName,
@@ -105,6 +105,7 @@ Future<void> showMatchDetailsSheet(
                                 teamNumber: teamStr,
                                 teamName: normalizeTeamDisplayName(registered?.teamName, teamStr),
                                 school: normalizeTeamSchool(registered?.organization),
+                                matchName: matchName,
                                 displayMatchName: displayMatchName,
                                 allianceColor: isSingleAlliance
                                     ? Theme.of(context).colorScheme.primary
@@ -131,6 +132,7 @@ Future<void> showMatchDetailsSheet(
                                 teamNumber: teamStr,
                                 teamName: normalizeTeamDisplayName(registered?.teamName, teamStr),
                                 school: normalizeTeamSchool(registered?.organization),
+                                matchName: matchName,
                                 displayMatchName: displayMatchName,
                                 allianceColor: Colors.blue.shade700,
                                 allianceLabel: context.l10n.matchScheduleAllianceBlue,
@@ -163,6 +165,7 @@ Widget _buildMatchTeamDetailsCard({
   required String teamNumber,
   String? teamName,
   String? school,
+  required String matchName,
   required String displayMatchName,
   required Color allianceColor,
   String? allianceLabel,
@@ -175,6 +178,9 @@ Widget _buildMatchTeamDetailsCard({
   final teamUpper = teamNumber.trim().toUpperCase();
   final teamNotes =
       allNotes.where((n) => n.teamNumber.trim().toUpperCase() == teamUpper).toList();
+  final matchTeamNotes = teamNotes
+      .where((n) => !n.isDeleted && matchNamesEquivalent(n.matchId, matchName))
+      .toList();
   final minorCountsByRule = countTeamMinorViolationsByRule(teamNotes, teamNumber: teamNumber);
   final escalationStatus = evaluateTeamEscalationByRule(
     minorCountsByRule: minorCountsByRule,
@@ -184,7 +190,7 @@ Widget _buildMatchTeamDetailsCard({
   const severityOrder = ['major', 'disabled', 'minor', 'inspection', 'general'];
   final Map<({String severity, String? ruleCode}), int> violationCounts = {};
 
-  for (final note in teamNotes) {
+  for (final note in matchTeamNotes) {
     final sev = note.severity.trim().toLowerCase();
     final normalizedSev = severityOrder.contains(sev) ? sev : 'general';
 
@@ -276,7 +282,7 @@ Widget _buildMatchTeamDetailsCard({
       textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
     ),
   );
-  final notesContent = teamNotes.isEmpty
+  final notesContent = matchTeamNotes.isEmpty
       ? Text(
           context.l10n.matchScheduleNoNotesLogged,
           style: TextStyle(

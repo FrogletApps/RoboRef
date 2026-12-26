@@ -795,4 +795,58 @@ void main() {
       expect(validateTeamInMatch(matches: unassigned, teamNumber: '9999Z', matchId: 'F 1-2').isMismatch, isFalse);
     });
   });
+
+  group('matchNamesEquivalent', () {
+    test('matches equivalent formats across qualification, practice, finals, QF, and RR', () {
+      const qualVariants = ['Q12', 'Q 12', 'Qualification 12', 'Qual #12', 'Teamwork 12', '12'];
+      for (final a in qualVariants) {
+        for (final b in qualVariants) {
+          expect(matchNamesEquivalent(a, b), isTrue, reason: '$a should match $b');
+        }
+      }
+
+      const practiceVariants = ['P2', 'P 2', 'Practice 2'];
+      for (final a in practiceVariants) {
+        for (final b in practiceVariants) {
+          expect(matchNamesEquivalent(a, b), isTrue, reason: '$a should match $b');
+        }
+      }
+
+      const finalsVariants = ['F1-1', 'F 1-1', 'Finals 1-1'];
+      for (final a in finalsVariants) {
+        for (final b in finalsVariants) {
+          expect(matchNamesEquivalent(a, b), isTrue, reason: '$a should match $b');
+        }
+      }
+
+      expect(matchNamesEquivalent('QF1-2', 'QF 1-2'), isTrue);
+      expect(matchNamesEquivalent('RR 1-1', 'RR1-1'), isTrue);
+    });
+
+    test('returns false for different matches and null/empty/whitespace inputs', () {
+      expect(matchNamesEquivalent('Q 1', 'Q 12'), isFalse);
+      expect(matchNamesEquivalent('P 1', 'Q 1'), isFalse);
+      expect(matchNamesEquivalent('F 1-1', 'F 1-2'), isFalse);
+      expect(matchNamesEquivalent(null, 'Q 1'), isFalse);
+      expect(matchNamesEquivalent('Q 1', null), isFalse);
+      expect(matchNamesEquivalent('', 'Q 1'), isFalse);
+      expect(matchNamesEquivalent('   ', '   '), isFalse);
+      expect(matchNamesEquivalent(null, null), isFalse);
+    });
+
+    test('enforces old-schedule parity', () {
+      expect(
+        matchNamesEquivalent('Q 12 (Old schedule)', 'Qualification 12 (Old schedule)'),
+        isTrue,
+      );
+      expect(
+        matchNamesEquivalent('Q 12 (Old schedule)', 'Q 12'),
+        isFalse,
+      );
+      expect(
+        matchNamesEquivalent('Q 12', 'Qualification 12 (Old schedule)'),
+        isFalse,
+      );
+    });
+  });
 }
