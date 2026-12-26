@@ -11,6 +11,7 @@ import 'package:roboref/features/event_selection/state/event_controller.dart';
 import 'package:roboref/features/event_workspace/screens/event_workspace_screen.dart';
 import 'package:roboref/features/incidents/screens/incident_logger_screen.dart';
 import 'package:roboref/features/incidents/state/incident_controller.dart';
+import 'package:roboref/features/incidents/widgets/rule_selection_sheet.dart';
 import 'package:roboref/features/matches/screens/match_schedule_screen.dart';
 import 'package:roboref/features/rules/data/default_rules.dart';
 import 'package:roboref/features/rules/models/rule_model.dart';
