@@ -818,32 +818,38 @@ class _EventSelectionScreenState extends ConsumerState<EventSelectionScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 // Top Row: SKU Badge + Dates
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                      decoration: BoxDecoration(
-                                        color: color.withValues(alpha: 0.15),
-                                        borderRadius: BorderRadius.circular(6),
-                                        border: Border.all(color: color.withValues(alpha: 0.4)),
-                                      ),
-                                      child: Text(
-                                        event.sku,
-                                        style: TextStyle(
-                                          color: skuTextColor,
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 12,
-                                          fontFamily: 'monospace',
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: Wrap(
+                                    alignment: WrapAlignment.spaceBetween,
+                                    crossAxisAlignment: WrapCrossAlignment.center,
+                                    spacing: 8,
+                                    runSpacing: 4,
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                        decoration: BoxDecoration(
+                                          color: color.withValues(alpha: 0.15),
+                                          borderRadius: BorderRadius.circular(6),
+                                          border: Border.all(color: color.withValues(alpha: 0.4)),
+                                        ),
+                                        child: Text(
+                                          event.sku,
+                                          style: TextStyle(
+                                            color: skuTextColor,
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 12,
+                                            fontFamily: 'monospace',
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                    if (dateRange.isNotEmpty)
-                                      Text(
-                                        dateRange,
-                                        style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
-                                      ),
-                                  ],
+                                      if (dateRange.isNotEmpty)
+                                        Text(
+                                          dateRange,
+                                          style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
+                                        ),
+                                    ],
+                                  ),
                                 ),
                                 const SizedBox(height: 8),
 
