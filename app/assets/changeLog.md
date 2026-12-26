@@ -11,6 +11,9 @@
 - **Notes**: Require at least one rule violation when saving a Minor or Major note.
 - **Notes**: Added a warning when saving a note for a team that did not play in the selected match, while still allowing you to save it.
 - **Notes**: Added a confirmation warning before saving multiple minor or major violations for the same team and rule in the same match.
+- **Notes**: Made Note Type buttons and rule category filters easier to tap.
+- **Change Log & Privacy Policy**: Improved text selection and screen reader support.
+- **Event Selection**: Fixed text overlapping on event cards when using larger system font sizes.
 
 ## 2026.12.20+470
 
