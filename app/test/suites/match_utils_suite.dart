@@ -646,4 +646,153 @@ void main() {
       expect(result.map((m) => m.matchId).toList(), ['p1', 'q2', 'q10', 'f1']);
     });
   });
+
+  group('validateTeamInMatch & match query matching', () {
+    Matche buildMatch({
+      required String matchId,
+      required String name,
+      List<String> red = const [],
+      List<String> blue = const [],
+      int divisionId = 1,
+    }) {
+      return Matche(
+        matchId: matchId,
+        sku: 'RE-V5RC-26-4487',
+        divisionId: divisionId,
+        name: name,
+        redTeamsJson: '[${red.map((t) => '"$t"').join(',')}]',
+        blueTeamsJson: '[${blue.map((t) => '"$t"').join(',')}]',
+      );
+    }
+
+    final sampleMatches = [
+      buildMatch(matchId: '1', name: 'Practice 1', red: ['100A', '101A'], blue: ['102A', '103A']),
+      buildMatch(matchId: 'm_q1', name: 'Qualification 1', red: ['11A', '21A'], blue: ['31A', '41A']),
+      buildMatch(matchId: 'm_q12', name: 'Qualification 12', red: ['1114A', '2056A'], blue: ['217A', '148A']),
+      buildMatch(matchId: 'm_f1', name: 'Finals 1-1', red: ['1114A', '2056A'], blue: ['217A', '148A']),
+      buildMatch(matchId: 'm_qf1', name: 'QF 1-1', red: ['1A', '2A'], blue: ['3A', '4A']),
+    ];
+
+    test('matches exact valid teams across normalized and abbreviated match formats', () {
+      for (final query in ['Q12', 'Q 12', 'Qualification 12', 'Qual #12', '12', ' q 12 ']) {
+        final result = validateTeamInMatch(
+          matches: sampleMatches,
+          teamNumber: '1114a',
+          matchId: query,
+        );
+        expect(result.isMismatch, isFalse, reason: 'Expected valid match for query "$query"');
+        expect(result.matchedMatches.map((m) => m.matchId).toList(), ['m_q12']);
+        expect(result.assignedTeams, ['1114A', '2056A', '148A', '217A']);
+      }
+
+      expect(
+        validateTeamInMatch(matches: sampleMatches, teamNumber: ' 103a ', matchId: 'P1').isMismatch,
+        isFalse,
+      );
+      expect(
+        validateTeamInMatch(matches: sampleMatches, teamNumber: '217A', matchId: 'F1-1').isMismatch,
+        isFalse,
+      );
+      expect(
+        validateTeamInMatch(matches: sampleMatches, teamNumber: '4A', matchId: 'QF 1-1').isMismatch,
+        isFalse,
+      );
+    });
+
+    test('detects mismatches with assigned teams and avoids substring false positives', () {
+      final mismatch = validateTeamInMatch(
+        matches: sampleMatches,
+        teamNumber: '9999Z',
+        matchId: 'Q 12',
+      );
+      expect(mismatch.isMismatch, isTrue);
+      expect(mismatch.matchedMatches.length, 1);
+      expect(mismatch.assignedTeams, ['1114A', '2056A', '148A', '217A']);
+
+      // 1A must not substring-match 11A in Qualification 1
+      final substringMismatch = validateTeamInMatch(
+        matches: sampleMatches,
+        teamNumber: '1A',
+        matchId: 'Qualification 1',
+      );
+      expect(substringMismatch.isMismatch, isTrue);
+      expect(substringMismatch.assignedTeams, ['11A', '21A', '31A', '41A']);
+    });
+
+    test('does not collide numeric matchId with user-entered match number', () {
+      // Practice 1 has matchId: '1', but typing '1' means Qualification 1
+      final matched = findMatchingMatches(sampleMatches, '1');
+      expect(matched.map((m) => m.matchId).toList(), ['m_q1']);
+      expect(
+        validateTeamInMatch(matches: sampleMatches, teamNumber: '100A', matchId: '1').isMismatch,
+        isTrue,
+      );
+      expect(
+        validateTeamInMatch(matches: sampleMatches, teamNumber: '11A', matchId: '1').isMismatch,
+        isFalse,
+      );
+    });
+
+    test('enforces old-schedule vs current-schedule parity', () {
+      final matchesWithOld = [
+        buildMatch(matchId: 'old_q1', name: 'Qualification 1 (Old schedule)', red: ['1114A', '2056A'], blue: ['217A', '148A']),
+        buildMatch(matchId: 'new_q1', name: 'Qualification 1', red: ['1114A', '9999Z'], blue: ['217A', '148A']),
+      ];
+
+      expect(
+        validateTeamInMatch(matches: matchesWithOld, teamNumber: '2056A', matchId: 'Q 1').isMismatch,
+        isTrue,
+      );
+      expect(
+        validateTeamInMatch(matches: matchesWithOld, teamNumber: '9999Z', matchId: 'Q 1').isMismatch,
+        isFalse,
+      );
+      expect(
+        validateTeamInMatch(
+          matches: matchesWithOld,
+          teamNumber: '2056A',
+          matchId: 'Q 1 (Old schedule)',
+        ).isMismatch,
+        isFalse,
+      );
+      expect(
+        validateTeamInMatch(
+          matches: matchesWithOld,
+          teamNumber: '9999Z',
+          matchId: 'Qualification 1 (Old schedule)',
+        ).isMismatch,
+        isTrue,
+      );
+    });
+
+    test('supports multi-division matches sharing the same match name', () {
+      final multiDiv = [
+        buildMatch(matchId: 'd1_q1', divisionId: 1, name: 'Qualification 1', red: ['11A', '21A'], blue: ['31A', '41A']),
+        buildMatch(matchId: 'd2_q1', divisionId: 2, name: 'Qualification 1', red: ['51B', '61B'], blue: ['71B', '81B']),
+      ];
+
+      expect(
+        validateTeamInMatch(matches: multiDiv, teamNumber: '61B', matchId: 'Q 1').isMismatch,
+        isFalse,
+      );
+
+      final mismatch = validateTeamInMatch(matches: multiDiv, teamNumber: '9999Z', matchId: 'Q 1');
+      expect(mismatch.isMismatch, isTrue);
+      expect(mismatch.matchedMatches.length, 2);
+      expect(mismatch.assignedTeams, ['11A', '21A', '31A', '41A', '51B', '61B', '71B', '81B']);
+    });
+
+    test('returns no mismatch for empty inputs, empty schedule, unknown matches, or unassigned teams', () {
+      expect(validateTeamInMatch(matches: sampleMatches, teamNumber: '9999Z', matchId: null).isMismatch, isFalse);
+      expect(validateTeamInMatch(matches: sampleMatches, teamNumber: '9999Z', matchId: '   ').isMismatch, isFalse);
+      expect(validateTeamInMatch(matches: sampleMatches, teamNumber: '', matchId: 'Q 12').isMismatch, isFalse);
+      expect(validateTeamInMatch(matches: const [], teamNumber: '9999Z', matchId: 'Q 12').isMismatch, isFalse);
+      expect(validateTeamInMatch(matches: sampleMatches, teamNumber: '9999Z', matchId: 'Skills 1').isMismatch, isFalse);
+
+      final unassigned = [
+        buildMatch(matchId: 'm_empty', name: 'Finals 1-2'),
+      ];
+      expect(validateTeamInMatch(matches: unassigned, teamNumber: '9999Z', matchId: 'F 1-2').isMismatch, isFalse);
+    });
+  });
 }

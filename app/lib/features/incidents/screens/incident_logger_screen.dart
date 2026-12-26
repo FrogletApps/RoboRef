@@ -733,6 +733,7 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
   bool _isProcessingPhoto = false;
   String? _photoError;
   String? _teamError;
+  bool _isConfirmingSave = false;
   String? _ruleError;
   int _teamFieldVersion = 0;
 
@@ -1100,94 +1101,6 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
     );
   }
 
-  Future<void> _handleSaveNote() async {
-    final team = _teamController.text.trim();
-    final missingTeam = team.isEmpty;
-    final missingRule = severityRequiresRuleViolation(_severity) &&
-        !hasValidRuleViolation(_selectedRules);
-    if (missingTeam || missingRule) {
-      setState(() {
-        _teamError = missingTeam ? context.l10n.incidentsEnterTeamValidation : null;
-        _ruleError = missingRule ? context.l10n.incidentsSelectRuleValidation : null;
-      });
-      return;
-    }
-
-    final matchText = _matchController.text.trim();
-    final matchId = matchText.isEmpty ? null : matchText;
-
-    final tournamentNotes =
-        ref.read(activeTournamentNotesProvider).value ?? const <IncidentNote>[];
-    final conflict = evaluateSameMatchViolationConflict(
-      existingNotes: tournamentNotes,
-      teamNumber: team,
-      matchId: matchId,
-      pendingSeverity: _severity,
-      pendingRuleCodes: _selectedRules,
-      editingNote: widget.existingNote,
-    );
-
-    if (conflict.hasConflict) {
-      final confirmed = await _confirmMultipleViolationWarning(conflict);
-      if (!mounted || confirmed != true) return;
-    }
-
-    if (widget.existingNote != null) {
-      final keepIds = _photosDirty
-          ? _photos.where((p) => p.isExisting).map((p) => p.id).toList()
-          : null;
-      final addedPhotos = _photosDirty
-          ? _photos
-              .where((p) => !p.isExisting && p.bytes != null)
-              .map(
-                (p) => PendingPhotoAttachment(
-                  id: p.id,
-                  bytes: p.bytes!,
-                  mimeType: p.mimeType,
-                  isExisting: false,
-                ),
-              )
-              .toList()
-          : const <PendingPhotoAttachment>[];
-
-      ref.read(incidentControllerProvider.notifier).updateNote(
-            id: widget.existingNote!.id,
-            teamNumber: team,
-            matchId: matchId,
-            ruleCodes: _selectedRules.toList(),
-            severity: _severity,
-            notes: _notesController.text.trim(),
-            keepPhotoIds: keepIds,
-            addedPhotos: addedPhotos,
-            forJudges: _forJudges,
-          );
-    } else {
-      final newPhotos = _photos
-          .where((p) => p.bytes != null)
-          .map(
-            (p) => PendingPhotoAttachment(
-              id: p.id,
-              bytes: p.bytes!,
-              mimeType: p.mimeType,
-              isExisting: false,
-            ),
-          )
-          .toList();
-
-      ref.read(incidentControllerProvider.notifier).addNote(
-            teamNumber: team,
-            matchId: matchId,
-            ruleCodes: _selectedRules.toList(),
-            severity: _severity,
-            notes: _notesController.text.trim(),
-            photos: newPhotos,
-            forJudges: _forJudges,
-          );
-    }
-
-    Navigator.pop(context);
-  }
-
   @override
   void dispose() {
     _teamController.dispose();
@@ -1359,29 +1272,8 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
         ];
 
         // Extract teams involved in the selected match if any
-        final currentMatchQuery = _matchController.text.trim().toLowerCase();
-        List<String> matchTeams = [];
-        if (currentMatchQuery.isNotEmpty) {
-          final cleanCurrent = currentMatchQuery.replaceAll(' ', '');
-          final matchedMatch = tournamentMatches.cast<dynamic>().firstWhere(
-            (m) {
-              final mName = m.name.toString().toLowerCase();
-              final short = getMatchShortCode(m.name.toString()).toLowerCase();
-              return mName == currentMatchQuery ||
-                  short == currentMatchQuery ||
-                  mName.replaceAll(' ', '') == cleanCurrent ||
-                  short.replaceAll(' ', '') == cleanCurrent;
-            },
-            orElse: () => null,
-          );
-          if (matchedMatch != null) {
-            try {
-              final red = (jsonDecode(matchedMatch.redTeamsJson) as List).map((e) => e.toString()).toList()..sort(compareTeamNumbers);
-              final blue = (jsonDecode(matchedMatch.blueTeamsJson) as List).map((e) => e.toString()).toList()..sort(compareTeamNumbers);
-              matchTeams = [...red, ...blue];
-            } catch (_) {}
-          }
-        }
+        final matchedMatches = findMatchingMatches(tournamentMatches, _matchController.text);
+        final List<String> matchTeams = collectAssignedTeamsForMatches(matchedMatches);
 
         final textScale = MediaQuery.textScalerOf(context).scale(1.0);
         final scaledChipFontSize = MediaQuery.textScalerOf(context).scale(12.0);
@@ -1598,6 +1490,7 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
                             ),
                             onChanged: (v) {
                               _matchController.text = v;
+                              setState(() {});
                             },
                           );
                         },
@@ -2148,7 +2041,7 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
                   constraints: const BoxConstraints(minHeight: 48),
                   child: ElevatedButton(
                     key: const ValueKey('save_note_button'),
-                    onPressed: _isProcessingPhoto ? null : _handleSaveNote,
+                    onPressed: (_isProcessingPhoto || _isConfirmingSave) ? null : _handleSave,
                     child: Text(
                       widget.existingNote != null
                           ? context.l10n.commonSaveChanges
@@ -2169,5 +2062,213 @@ class _AddIncidentSheetState extends ConsumerState<AddIncidentSheet> {
             );
           },
         );
+  }
+
+  Future<void> _handleSave() async {
+    final team = _teamController.text.trim();
+    final missingTeam = team.isEmpty;
+    final missingRule = severityRequiresRuleViolation(_severity) &&
+        !hasValidRuleViolation(_selectedRules);
+    if (missingTeam || missingRule) {
+      setState(() {
+        _teamError = missingTeam ? context.l10n.incidentsEnterTeamValidation : null;
+        _ruleError = missingRule ? context.l10n.incidentsSelectRuleValidation : null;
+      });
+      return;
+    }
+
+    final matchText = _matchController.text.trim();
+    final matchId = matchText.isEmpty ? null : matchText;
+    final matches = ref.read(activeTournamentMatchesProvider).value ?? const <Matche>[];
+    final validation = validateTeamInMatch(
+      matches: matches,
+      teamNumber: team,
+      matchId: matchId,
+    );
+
+    final tournamentNotes =
+        ref.read(activeTournamentNotesProvider).value ?? const <IncidentNote>[];
+    final conflict = evaluateSameMatchViolationConflict(
+      existingNotes: tournamentNotes,
+      teamNumber: team,
+      matchId: matchId,
+      pendingSeverity: _severity,
+      pendingRuleCodes: _selectedRules,
+      editingNote: widget.existingNote,
+    );
+
+    if (!validation.isMismatch && !conflict.hasConflict) {
+      _persistNoteAndClose(team: team, matchId: matchId);
+      return;
+    }
+
+    setState(() => _isConfirmingSave = true);
+    try {
+      if (validation.isMismatch) {
+        final formatted = formatMatchShortName(matchId);
+        final matchLabel = formatted.isNotEmpty ? formatted : matchId!;
+        final proceed = await _confirmTeamNotInMatch(
+          teamUpper: team.toUpperCase(),
+          matchLabel: matchLabel,
+          validation: validation,
+        );
+        if (!mounted || !proceed) return;
+      }
+
+      if (conflict.hasConflict) {
+        final confirmed = await _confirmMultipleViolationWarning(conflict);
+        if (!mounted || confirmed != true) return;
+      }
+
+      _persistNoteAndClose(team: team, matchId: matchId);
+    } finally {
+      if (mounted) {
+        setState(() => _isConfirmingSave = false);
+      }
+    }
+  }
+
+  Future<bool> _confirmTeamNotInMatch({
+    required String teamUpper,
+    required String matchLabel,
+    required TeamMatchValidationResult validation,
+  }) async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        final theme = Theme.of(dialogContext);
+        final colorScheme = theme.colorScheme;
+        final isDark = theme.brightness == Brightness.dark;
+        return AlertDialog(
+          key: const ValueKey('team_match_mismatch_warning_dialog'),
+          title: Row(
+            children: [
+              ExcludeSemantics(
+                child: Icon(
+                  Icons.warning_amber_rounded,
+                  color: isDark ? const Color(0xFFFFCC80) : const Color(0xFFB45309),
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  dialogContext.l10n.incidentsTeamNotInMatchTitle,
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ],
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  dialogContext.l10n.incidentsTeamNotInMatchMessage(teamUpper, matchLabel),
+                  style: const TextStyle(fontSize: 14, height: 1.4),
+                ),
+                if (validation.matchedMatches.length == 1 && validation.assignedTeams.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    dialogContext.l10n.incidentsTeamNotInMatchAssignedTeams(
+                      matchLabel,
+                      validation.assignedTeams.join(', '),
+                    ),
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: colorScheme.onSurfaceVariant,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                Text(
+                  dialogContext.l10n.incidentsTeamNotInMatchConfirm,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              key: const ValueKey('team_match_mismatch_cancel_button'),
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(dialogContext.l10n.incidentsTeamNotInMatchGoBack),
+            ),
+            FilledButton(
+              key: const ValueKey('team_match_mismatch_confirm_button'),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(dialogContext.l10n.incidentsTeamNotInMatchSaveAnyway),
+            ),
+          ],
+        );
+      },
+    );
+    return result == true;
+  }
+
+  void _persistNoteAndClose({
+    required String team,
+    required String? matchId,
+  }) {
+    if (widget.existingNote != null) {
+      final keepIds = _photosDirty
+          ? _photos.where((p) => p.isExisting).map((p) => p.id).toList()
+          : null;
+      final addedPhotos = _photosDirty
+          ? _photos
+              .where((p) => !p.isExisting && p.bytes != null)
+              .map(
+                (p) => PendingPhotoAttachment(
+                  id: p.id,
+                  bytes: p.bytes!,
+                  mimeType: p.mimeType,
+                  isExisting: false,
+                ),
+              )
+              .toList()
+          : const <PendingPhotoAttachment>[];
+
+      ref.read(incidentControllerProvider.notifier).updateNote(
+        id: widget.existingNote!.id,
+        teamNumber: team,
+        matchId: matchId,
+        ruleCodes: _selectedRules.toList(),
+        severity: _severity,
+        notes: _notesController.text.trim(),
+        keepPhotoIds: keepIds,
+        addedPhotos: addedPhotos,
+        forJudges: _forJudges,
+      );
+    } else {
+      final newPhotos = _photos
+          .where((p) => p.bytes != null)
+          .map(
+            (p) => PendingPhotoAttachment(
+              id: p.id,
+              bytes: p.bytes!,
+              mimeType: p.mimeType,
+              isExisting: false,
+            ),
+          )
+          .toList();
+
+      ref.read(incidentControllerProvider.notifier).addNote(
+        teamNumber: team,
+        matchId: matchId,
+        ruleCodes: _selectedRules.toList(),
+        severity: _severity,
+        notes: _notesController.text.trim(),
+        photos: newPhotos,
+        forJudges: _forJudges,
+      );
+    }
+
+    Navigator.pop(context);
   }
 }

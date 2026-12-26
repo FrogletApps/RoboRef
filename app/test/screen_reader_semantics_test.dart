@@ -1301,7 +1301,7 @@ void main() {
           IncidentNotesCompanion.insert(
             id: 'sr-multi-violation-1',
             sku: 'RE-V5RC-26-4487',
-            teamNumber: '7777A',
+            teamNumber: '2056A',
             matchId: const Value('Q 12'),
             ruleCodesJson: '["SG1"]',
             severity: 'minor',
@@ -1316,7 +1316,7 @@ void main() {
         await tester.pumpWidget(
           buildTestableScreen(
             child: const Scaffold(
-              body: AddIncidentSheet(initialTeam: '7777A', initialMatch: 'Q 12'),
+              body: AddIncidentSheet(initialTeam: '2056A', initialMatch: 'Q 12'),
             ),
           ),
         );
@@ -1335,6 +1335,36 @@ void main() {
         await expectPassesScreenReaderTreeAudit(
           tester,
           screenName: 'AddIncidentSheet (Multiple Violation Warning Dialog)',
+        );
+      } finally {
+        handle.dispose();
+      }
+    });
+
+    testWidgets('AddIncidentSheet team-not-in-match warning dialog passes screen reader audit', (tester) async {
+      final handle = tester.ensureSemantics();
+      try {
+        await tester.pumpWidget(
+          buildTestableScreen(
+            child: const Scaffold(
+              body: AddIncidentSheet(
+                initialTeam: '9999Z',
+                initialMatch: 'Q 12',
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final saveBtn = find.byKey(const ValueKey('save_note_button'));
+        await tester.ensureVisible(saveBtn);
+        await tester.tap(saveBtn);
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const ValueKey('team_match_mismatch_warning_dialog')), findsOneWidget);
+        await expectPassesScreenReaderTreeAudit(
+          tester,
+          screenName: 'AddIncidentSheet (Team Not in Match Warning Dialog)',
         );
       } finally {
         handle.dispose();

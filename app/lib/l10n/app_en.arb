@@ -3254,5 +3254,45 @@
         "type": "String"
       }
     }
+  },
+  "incidentsTeamNotInMatchTitle": "Team Not in Match",
+  "@incidentsTeamNotInMatchTitle": {
+    "description": "Title of the warning dialog shown when saving a note for a team that did not play in the selected match"
+  },
+  "incidentsTeamNotInMatchMessage": "Team {teamNumber} is not listed in {matchName}.",
+  "@incidentsTeamNotInMatchMessage": {
+    "description": "Body message warning that the entered team is not listed in the selected match",
+    "placeholders": {
+      "teamNumber": {
+        "type": "String"
+      },
+      "matchName": {
+        "type": "String"
+      }
+    }
+  },
+  "incidentsTeamNotInMatchAssignedTeams": "Teams in {matchName}: {teams}",
+  "@incidentsTeamNotInMatchAssignedTeams": {
+    "description": "Lists the teams that are assigned to the selected match",
+    "placeholders": {
+      "matchName": {
+        "type": "String"
+      },
+      "teams": {
+        "type": "String"
+      }
+    }
+  },
+  "incidentsTeamNotInMatchConfirm": "Do you still want to save this note?",
+  "@incidentsTeamNotInMatchConfirm": {
+    "description": "Confirmation prompt asking if the user still wants to save the note despite the team/match mismatch"
+  },
+  "incidentsTeamNotInMatchGoBack": "Go Back",
+  "@incidentsTeamNotInMatchGoBack": {
+    "description": "Button label to dismiss the team/match mismatch warning dialog and keep editing the note"
+  },
+  "incidentsTeamNotInMatchSaveAnyway": "Save Anyway",
+  "@incidentsTeamNotInMatchSaveAnyway": {
+    "description": "Button label to save the note even though the team is not listed in the selected match"
   }
 }
