@@ -300,6 +300,7 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
           shareId: shareId,
           sku: currentSku,
           deviceId: deviceId,
+          sessionToken: shareState.effectiveSessionToken,
         ),
       );
     } else {
