@@ -1,6 +1,6 @@
 # Change Log
 
-## Unreleased
+## 2026.12.27+534
 
 - **Notes**: Reduced vertical spacing between rule pills on mobile devices.
 - **Matches**: Match details now only show notes for that match instead of all notes from the event.
