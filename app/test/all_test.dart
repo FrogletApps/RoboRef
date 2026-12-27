@@ -32,6 +32,7 @@ import 'suites/routing_suite.dart' as routing_suite;
 import 'suites/rules_suite.dart' as rules_suite;
 import 'suites/server_info_sanitizer_suite.dart' as server_info_sanitizer_suite;
 import 'suites/settings_suite.dart' as settings_suite;
+import 'suites/share_realtime_suite.dart' as share_realtime_suite;
 import 'suites/share_screen_suite.dart' as share_screen_suite;
 import 'suites/share_suite.dart' as share_suite;
 import 'suites/sku_suite.dart' as sku_suite;
@@ -85,6 +86,7 @@ void main() {
   group('rules_suite', rules_suite.main);
   group('server_info_sanitizer_suite', server_info_sanitizer_suite.main);
   group('settings_suite', settings_suite.main);
+  group('share_realtime_suite', share_realtime_suite.main);
   group('share_screen_suite', share_screen_suite.main);
   group('share_suite', share_suite.main);
   group('sku_suite', sku_suite.main);

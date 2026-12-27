@@ -25,6 +25,8 @@ import '../../sharing/widgets/event_share_sheet.dart';
 import '../../sharing/state/moderation_controller.dart';
 import '../../sharing/state/share_controller.dart';
 import '../../sharing/models/share_models.dart';
+import '../../sharing/services/share_realtime_service.dart';
+import '../../sharing/services/share_realtime_transport.dart';
 
 class EventWorkspaceScreen extends ConsumerStatefulWidget {
   final int initialTabIndex;
@@ -46,11 +48,56 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
   late int _currentIndex;
   Timer? _pollingTimer;
   AppLifecycleListener? _lifecycleListener;
+  late final ShareRealtimeService _realtimeService;
+  ShareRealtimeStatus _realtimeStatus = ShareRealtimeStatus.disconnected;
+  bool _isForeground = true;
 
   @override
   void initState() {
     super.initState();
     _currentIndex = widget.initialTabIndex;
+
+    final initialLifecycleState = WidgetsBinding.instance.lifecycleState;
+    _isForeground = initialLifecycleState != AppLifecycleState.hidden &&
+        initialLifecycleState != AppLifecycleState.paused &&
+        initialLifecycleState != AppLifecycleState.detached;
+
+    final transport = ref.read(shareRealtimeTransportProvider) ??
+        DefaultShareRealtimeTransport(
+          httpClient: ref.read(syncSettingsHttpClientProvider),
+        );
+    _realtimeService = ShareRealtimeService(
+      transport: transport,
+      onStatusChanged: (status) {
+        _realtimeStatus = status;
+      },
+      onNotesOrPhotosChanged: () {
+        if (!mounted) return;
+        final shareState = ref.read(shareControllerProvider);
+        if (shareState.isShared) {
+          ref.read(incidentControllerProvider.notifier).triggerSync(quiet: true);
+        }
+      },
+      onSessionUpdated: () {
+        if (!mounted) return;
+        final shareState = ref.read(shareControllerProvider);
+        if (shareState.isShared) {
+          ref.read(shareControllerProvider.notifier).refreshShareStatus(shareState.sku);
+        }
+      },
+      onSessionInvalidated: () {
+        if (!mounted) return;
+        final shareState = ref.read(shareControllerProvider);
+        if (shareState.isShared) {
+          ref.read(shareControllerProvider.notifier).refreshShareStatus(shareState.sku);
+        }
+      },
+      onReconnectedSync: () {
+        _checkSyncIfShared(quiet: true);
+      },
+    );
+    _realtimeService.setForeground(_isForeground);
+
     Future.microtask(() async {
       await _activateSku(
         widget.initialSku,
@@ -58,10 +105,7 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
       );
     });
 
-    final initialLifecycleState = WidgetsBinding.instance.lifecycleState;
-    if (initialLifecycleState != AppLifecycleState.hidden &&
-        initialLifecycleState != AppLifecycleState.paused &&
-        initialLifecycleState != AppLifecycleState.detached) {
+    if (_isForeground) {
       _startPollingTimer();
     }
 
@@ -142,6 +186,7 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
 
     if (!mounted) return;
     ref.read(shareControllerProvider.notifier).loadEventShareState(activeSku);
+    _syncRealtimeSubscription();
     _autoFetchMissingTournamentData(activeSku);
   }
 
@@ -193,9 +238,73 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
     _pollingTimer?.cancel();
     _pollingTimer = Timer.periodic(const Duration(seconds: 60), (_) {
       if (mounted) {
-        _checkSyncIfShared(quiet: true);
+        _handlePollingTick();
       }
     });
+  }
+
+  void _handlePollingTick() {
+    if (!mounted) return;
+    if (_realtimeStatus == ShareRealtimeStatus.connected) {
+      unawaited(_retryLocalUnsyncedIfNeeded());
+    } else {
+      _checkSyncIfShared(quiet: true);
+    }
+  }
+
+  Future<void> _retryLocalUnsyncedIfNeeded() async {
+    if (!mounted) return;
+    final shareState = ref.read(shareControllerProvider);
+    final settings = ref.read(syncSettingsProvider);
+    final currentSku = settings.currentSku.trim().toUpperCase();
+    if (!shareState.isShared ||
+        shareState.sku.trim().toUpperCase() != currentSku ||
+        currentSku.isEmpty) {
+      return;
+    }
+
+    try {
+      final db = ref.read(databaseProvider);
+      final unsyncedNotes = (await db.getUnsyncedNotes())
+          .where((n) => n.sku.trim().toUpperCase() == currentSku)
+          .toList();
+      if (!mounted) return;
+      final hasUnsyncedPhotos = unsyncedNotes.isEmpty
+          ? (await db.getUnsyncedPhotosForSku(currentSku)).isNotEmpty
+          : false;
+      if (!mounted) return;
+      if (unsyncedNotes.isNotEmpty || hasUnsyncedPhotos) {
+        ref.read(incidentControllerProvider.notifier).triggerSync(quiet: true);
+      }
+    } catch (_) {}
+  }
+
+  void _syncRealtimeSubscription() {
+    if (!mounted) return;
+    final shareState = ref.read(shareControllerProvider);
+    final settings = ref.read(syncSettingsProvider);
+    final currentSku = settings.currentSku.trim().toUpperCase();
+    final shareSku = shareState.sku.trim().toUpperCase();
+    final shareId = shareState.shareId?.trim().toUpperCase() ?? '';
+    final serverUrl = settings.serverUrl.trim();
+    final deviceId = settings.deviceId.trim();
+
+    if (shareState.isShared &&
+        shareId.isNotEmpty &&
+        shareSku == currentSku &&
+        serverUrl.isNotEmpty &&
+        deviceId.isNotEmpty) {
+      _realtimeService.updateTarget(
+        ShareRealtimeTarget(
+          serverUrl: serverUrl,
+          shareId: shareId,
+          sku: currentSku,
+          deviceId: deviceId,
+        ),
+      );
+    } else {
+      _realtimeService.updateTarget(null);
+    }
   }
 
   void _stopPollingTimer() {
@@ -208,12 +317,17 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
       case AppLifecycleState.hidden:
       case AppLifecycleState.paused:
       case AppLifecycleState.detached:
+        _isForeground = false;
         _stopPollingTimer();
+        _realtimeService.setForeground(false);
         break;
       case AppLifecycleState.resumed:
+        _isForeground = true;
         if (mounted) {
           _startPollingTimer();
           _checkSyncIfShared(quiet: true);
+          _syncRealtimeSubscription();
+          _realtimeService.setForeground(true);
         }
         break;
       case AppLifecycleState.inactive:
@@ -233,6 +347,7 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
   @override
   void dispose() {
     _stopPollingTimer();
+    _realtimeService.dispose();
     _lifecycleListener?.dispose();
     super.dispose();
   }
@@ -263,6 +378,7 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
   Widget build(BuildContext context) {
     ref.listen<EventShareState>(shareControllerProvider, (previous, next) {
       if (!mounted) return;
+      _syncRealtimeSubscription();
       final sameSku = previous != null &&
           previous.sku.trim().toUpperCase() == next.sku.trim().toUpperCase();
       final justDisconnected = sameSku && previous.isShared && !next.isShared;
@@ -277,6 +393,14 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
             duration: const Duration(seconds: 4),
           ),
         );
+      }
+    });
+    ref.listen<SyncSettingsState>(syncSettingsProvider, (previous, next) {
+      if (!mounted) return;
+      if (previous?.currentSku != next.currentSku ||
+          previous?.serverUrl != next.serverUrl ||
+          previous?.deviceId != next.deviceId) {
+        _syncRealtimeSubscription();
       }
     });
 
