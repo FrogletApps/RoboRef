@@ -1,8 +1,9 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/utils/external_url_launcher.dart';
 import '../../../core/widgets/roboref_app_bar.dart';
 
 /// Screen displaying the RoboRef Privacy Policy offline from local assets.
@@ -42,7 +43,7 @@ class _PrivacyPolicyScreenState extends State<PrivacyPolicyScreen> {
     const urlStr = 'https://roboref.app/privacy';
     final uri = Uri.parse(urlStr);
     try {
-      final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      final launched = await launchExternalUrl(uri);
       if (!launched && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -56,6 +57,35 @@ class _PrivacyPolicyScreenState extends State<PrivacyPolicyScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(context.l10n.privacyCouldNotOpenLink),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _openMarkdownLink(BuildContext context, String? href) async {
+    final trimmed = href?.trim();
+    if (trimmed == null || trimmed.isEmpty) return;
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null) return;
+    final scheme = uri.scheme.toLowerCase();
+    if (scheme != 'mailto' && scheme != 'https' && scheme != 'http') return;
+
+    final copyValue = scheme == 'mailto' && uri.path.isNotEmpty ? uri.path : trimmed;
+    bool launched = false;
+    try {
+      launched = await launchExternalUrl(uri);
+    } catch (_) {
+      launched = false;
+    }
+
+    if (!launched) {
+      await Clipboard.setData(ClipboardData(text: copyValue));
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(context.l10n.commonLinkCopiedToClipboard(copyValue)),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -174,7 +204,13 @@ class _PrivacyPolicyScreenState extends State<PrivacyPolicyScreen> {
                           ),
                         ),
                       ),
+                      a: TextStyle(
+                        color: theme.colorScheme.primary,
+                        decoration: TextDecoration.underline,
+                        decorationColor: theme.colorScheme.primary,
+                      ),
                     ),
+                    onTapLink: (text, href, title) => _openMarkdownLink(context, href),
                   ),
                 ),
                 const SizedBox(height: 32),
