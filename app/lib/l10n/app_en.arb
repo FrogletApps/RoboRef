@@ -2238,7 +2238,7 @@
   "@eventShareCannotLeaveTitle": {
     "description": "Dialog title when the admin tries to leave while others are connected"
   },
-  "eventShareCannotLeaveContent": "You cannot leave or close this session while {count} other referees are connected. Please remove all participants first or wait for them to leave.",
+  "eventShareCannotLeaveContent": "{count, plural, =1{You cannot leave or close this session while 1 other referee is connected. Please remove them first or wait for them to leave.} other{You cannot leave or close this session while {count} other referees are connected. Please remove all participants first or wait for them to leave.}}",
   "@eventShareCannotLeaveContent": {
     "description": "Dialog body when the admin tries to leave while others are connected",
     "placeholders": {
