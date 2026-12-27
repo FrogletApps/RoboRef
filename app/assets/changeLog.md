@@ -4,6 +4,7 @@
 
 - **Notes**: Reduced vertical spacing between rule pills on mobile devices.
 - **Matches**: Match details now only show notes for that match instead of all notes from the event.
+- **Sharing**: Shared notes, photos, and referee updates now appear within seconds on connected devices, with automatic fallback when offline or on poor connections.
 
 ## 2026.12.26+525
 
