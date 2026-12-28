@@ -6,6 +6,7 @@
 - **Privacy Policy**: Made sure all text is readable in dark mode.
 - **Fixed bug**: Leaving a shared session now shows the correct number of other connected referees.
 - **Event Sharing**: Improved session security and fixed an issue where removed referees could still appear as sharing instead of offline.
+- **Notes**: Hide the Report Content option on local-only events and on your own notes.
 
 ## 2026.12.27+534
 
