@@ -12,13 +12,13 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:roboref/core/theme/app_theme.dart';
 import 'package:roboref/core/utils/escalation_utils.dart';
 import 'package:roboref/core/utils/event_regions.dart';
 import 'package:roboref/core/utils/server_info_sanitizer.dart';
+import 'package:roboref/core/widgets/qr_image_view.dart';
 import 'package:roboref/core/widgets/sheet_drag_handle.dart';
 import 'package:roboref/database/app_database.dart';
 import 'package:roboref/features/event_data/screens/event_import_sheet.dart';
@@ -434,6 +434,9 @@ void main() {
 
       for (final entity in libDir.listSync(recursive: true)) {
         if (entity is! File || !entity.path.endsWith('.dart')) continue;
+        if (entity.path.replaceAll('\\', '/').endsWith('/core/widgets/qr_image_view.dart')) {
+          continue;
+        }
         final content = entity.readAsStringSync();
         for (final match in qrPattern.allMatches(content)) {
           final lookbackStart = (match.start - 400).clamp(0, match.start);

@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:qr_flutter/qr_flutter.dart';
+import '../../../core/widgets/qr_image_view.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/utils/sku_utils.dart';
 import '../../../core/widgets/roboref_app_bar.dart';
@@ -105,11 +105,10 @@ class ShareScreen extends StatelessWidget {
                           excludeSemantics: true,
                           child: QrImageView(
                             data: url,
-                            version: QrVersions.auto,
                             size: 200,
                             backgroundColor: Colors.white,
                             padding: const EdgeInsets.all(8.0),
-                            errorCorrectionLevel: QrErrorCorrectLevel.M,
+                            errorCorrectionLevel: QrErrorCorrectLevel.medium,
                           ),
                         ),
                         const SizedBox(height: 12),
