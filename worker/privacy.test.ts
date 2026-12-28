@@ -24,6 +24,9 @@ describe("RoboRef Web Worker (/privacy & Static Assets)", () => {
     const html = await res.text();
     assert.match(html, /RoboRef Privacy Policy/);
     assert.match(html, /<li>No tracking<\/li>/);
+    assert.match(html, /Go to RoboRef/);
+    assert.doesNotMatch(html, /RoboRef Assistant/);
+    assert.doesNotMatch(html, /app-badge/);
   });
 
   it("serves raw markdown when requested via Accept header", async () => {
