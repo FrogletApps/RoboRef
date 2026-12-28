@@ -7,6 +7,7 @@
 - **Fixed bug**: Leaving a shared session now shows the correct number of other connected referees.
 - **Event Sharing**: Improved session security and fixed an issue where removed referees could still appear as sharing instead of offline.
 - **Notes**: Hide the Report Content option on local-only events and on your own notes.
+- **Privacy Policy**: Removed the RoboRef Assistant badge from the top of the web privacy policy.
 
 ## 2026.12.27+534
 
