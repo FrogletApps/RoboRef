@@ -29,6 +29,7 @@ RoboRef is available for Android on [Google Play](https://play.google.com/store/
 - [Configuration & Environment Variables](#-configuration--environment-variables)
 - [Testing & Code Quality](#-testing--code-quality)
 - [Versioning & Changelog](#-versioning--changelog)
+- [Scheduled Updates & Periodic Maintenance](#-scheduled-updates--periodic-maintenance)
 - [Contributing & AI Agent Guidelines](#-contributing--ai-agent-guidelines)
 
 ---
@@ -95,7 +96,7 @@ RoboRef/
 Before getting started, make sure you have installed:
 
 - **[Flutter SDK](https://docs.flutter.dev/get-started/install)** (`^3.5.0` or higher) with Dart `^3.5.0`
-- **[Node.js](https://nodejs.org/)** (`v18.x` or `v20.x` LTS) and `npm`
+- **[Node.js](https://nodejs.org/)** (`v22.19+` LTS) and `npm`
 - **Platform Toolchains** (depending on your target build):
   - **Android**: Android Studio & Android SDK (API 34+)
   - **iOS/macOS**: Xcode (macOS only)
@@ -269,6 +270,112 @@ npm run test:worker
 - **CalVer Scheme**: Releases follow `YYYY.M.D+<commit_count>` (e.g. `2026.8.27+1`).
 - **In-App Changelog**: RoboRef dynamically renders release notes directly from [app/assets/changeLog.md](app/assets/changeLog.md) inside the application.
 - **Fragment Workflow (`changelog.d/`)**: To avoid merge conflicts, add a `.md` fragment named `YYYY.M.D-<4chars>.md` (current unpadded CalVer date + 4 random lowercase alphanumeric characters, e.g. `changelog.d/2026.12.19-a7k3.md`, or via `npm run changelog:new -- "- **Topic**: Brief summary."`) containing `- **Topic**: Brief summary.` bullet line(s) inside [changelog.d/](changelog.d/) instead of editing `app/assets/changeLog.md` directly. Pending fragments are validated on pull requests (`npm run changelog:check`) and compiled into an `## Unreleased` section at the top of `app/assets/changeLog.md` automatically on merge to `main` (or manually via `npm run changelog:release`). Local/test builds (`scripts/build.ps1` / `scripts/build.sh` with `APP_ENV=local|dev|test|staging` or `--debug`/`--profile`, or `npm run changelog:stage`) preview pending fragments under **Unreleased**, while live/default Web and Android AAB release builds automatically replace `## Unreleased` with `YYYY.M.D+<buildNumber>` and clear staged fragments (you can also run `npm run changelog:stamp` directly). iOS builds (`ipa`/`ios`) skip changelog checks because the in-app Change Log is not present on iOS, and `AppEnvironment.production` never renders unreleased entries.
+
+---
+
+## 🔄 Scheduled Updates & Periodic Maintenance
+
+Use this checklist to keep RoboRef's SDKs, dependencies, runtime binaries, platform toolchains, and VEX season data healthy over time.
+
+| Cadence | What to Check |
+| :--- | :--- |
+| **Monthly / Before Releases** | Flutter SDK, Dart/Flutter dependencies, `drift_worker.js` + `sqlite3.wasm` (whenever `drift` updates), `cf` / `wrangler` / `workerd`, `npm audit` |
+| **Per VEX Manual Update** | Rule codes, summaries, and manual links in `app/lib/features/rules/data/default_rules.dart` |
+| **Annually (Spring / Post-Worlds)** | VEX season rollover (rulesets + RobotEvents season IDs), Android/iOS SDK & Gradle/Xcode updates, store privacy declarations, Cloudflare `compatibilityDate`, GitHub Actions versions, and companion `RoboAppsServer` maintenance |
+
+### 1. Flutter & Dart SDK
+
+```bash
+flutter upgrade
+flutter --version
+cd app && flutter pub get && flutter analyze && flutter test
+```
+
+SDK-pinned transitive packages (such as `material_color_utilities` and `test_api`) stay aligned with the installed Flutter SDK and update automatically when you run `flutter upgrade`. Re-running `flutter analyze` and `flutter test` catches new lint rules or deprecations across `flutter`, `material_ui`, and `cupertino_ui`.
+
+### 2. Flutter & Dart Package Dependencies (`app/pubspec.yaml`)
+
+```bash
+cd app
+
+# Inspect outdated packages
+flutter pub outdated
+
+# Apply compatible upgrades within current constraints
+flutter pub upgrade
+
+# Upgrade major versions (review each package's changelog for breaking changes)
+flutter pub upgrade --major-versions
+```
+
+If `drift` or `drift_dev` code generation changes (or database tables/DAOs are updated), regenerate `app/lib/database/app_database.g.dart`:
+
+```bash
+cd app
+dart run build_runner build --delete-conflicting-outputs
+```
+
+### 3. Drift Web Worker & SQLite Wasm Binaries (`app/web/`)
+
+Native builds (Android, iOS, desktop) bundle SQLite automatically through `package:sqlite3` v3's Dart Native Assets build hooks. Web builds cannot use native build hooks and instead load `app/web/sqlite3.wasm` and `app/web/drift_worker.js` at runtime (see [app/lib/database/connection/web.dart](app/lib/database/connection/web.dart)).
+
+Whenever you upgrade `drift`, download **both** files together from the matching [`simolus3/drift` GitHub release](https://github.com/simolus3/drift/releases) (`drift-<version>`) so their WebAssembly FFI imports/exports remain ABI-matched:
+
+#### Windows (PowerShell)
+```powershell
+$driftVersion = "2.36.0" # Match the resolved drift version in app/pubspec.lock
+Invoke-WebRequest -Uri "https://github.com/simolus3/drift/releases/download/drift-$driftVersion/drift_worker.js" -OutFile "app/web/drift_worker.js" -UseBasicParsing
+Invoke-WebRequest -Uri "https://github.com/simolus3/drift/releases/download/drift-$driftVersion/sqlite3.wasm" -OutFile "app/web/sqlite3.wasm" -UseBasicParsing
+node --check app/web/drift_worker.js
+```
+
+#### Linux / macOS (Bash)
+```bash
+DRIFT_VERSION="2.36.0" # Match the resolved drift version in app/pubspec.lock
+curl -fsSL "https://github.com/simolus3/drift/releases/download/drift-${DRIFT_VERSION}/drift_worker.js" -o app/web/drift_worker.js
+curl -fsSL "https://github.com/simolus3/drift/releases/download/drift-${DRIFT_VERSION}/sqlite3.wasm" -o app/web/sqlite3.wasm
+node --check app/web/drift_worker.js
+```
+
+### 4. Node.js & Cloudflare Worker Tooling (`cf`, `wrangler`, `workerd`)
+
+At the repository root:
+
+```bash
+npm outdated
+npm audit
+npm install --save-dev cf@latest wrangler@latest
+```
+
+After updating, review the `"allowScripts"` block in [package.json](package.json) so its `workerd@<version>` entries match the versions resolved in `package-lock.json` (and prune old `workerd@...` entries that are no longer present in `package-lock.json`). Periodically review `compatibilityDate` in [cloudflare.config.ts](cloudflare.config.ts) and keep Node.js on an active LTS release (`v22.19+`, matching [.github/workflows/changelog.yml](.github/workflows/changelog.yml)).
+
+### 5. Platform Toolchains, Store Compliance & CI Workflows
+
+- **Android (`app/android/`)**: Keep the Gradle wrapper ([app/android/gradle/wrapper/gradle-wrapper.properties](app/android/gradle/wrapper/gradle-wrapper.properties)), Android Gradle Plugin (`com.android.application`), and Kotlin plugin (`org.jetbrains.kotlin.android`) in [app/android/settings.gradle](app/android/settings.gradle) current, and confirm `compileSdk` / `targetSdk` ahead of annual Google Play target API deadlines.
+- **iOS (`app/ios/`)**: Keep Xcode, `IPHONEOS_DEPLOYMENT_TARGET`, annual Apple App Store SDK requirements, and App Privacy declarations ([app/ios/Runner/PrivacyInfo.xcprivacy](app/ios/Runner/PrivacyInfo.xcprivacy) and [app/ios/APP_STORE_PRIVACY.md](app/ios/APP_STORE_PRIVACY.md)) up to date.
+- **GitHub Actions**: Periodically bump action versions (e.g. `actions/checkout`, `actions/setup-node`) and runner `node-version` in [.github/workflows/changelog.yml](.github/workflows/changelog.yml).
+
+### 6. VEX Game Manuals, Season Rollovers & Companion Server
+
+- **In-Season Game Manual Revisions**: Update rule codes, summaries, and manual version links in [app/lib/features/rules/data/default_rules.dart](app/lib/features/rules/data/default_rules.dart) when official VEX Game Manual updates are published.
+- **Annual Season Rollover (Post-VEX Worlds)**: Add new season rulesets in [app/lib/features/rules/data/default_rules.dart](app/lib/features/rules/data/default_rules.dart), update active RobotEvents season ID mappings in [app/lib/features/event_data/services/vex_events_client.dart](app/lib/features/event_data/services/vex_events_client.dart), and run a corresponding dependency/season update pass on the companion **RoboApps Server** (`RoboAppsServer`) repository.
+
+### 7. Post-Update Verification Checklist
+
+```bash
+# Root script & worker tests
+npm run test:changelog
+npm run test:worker
+
+# Flutter analysis & tests (includes screen reader semantics)
+cd app && flutter analyze && flutter test
+```
+
+Then run non-production builds and verify on `test.roboref.app` before promoting to live:
+
+- **Windows**: `.\scripts\build.ps1 apk "--dart-define=APP_ENV=test"` and `.\scripts\build.ps1 web "--dart-define=APP_ENV=test"`
+- **iOS (macOS + Xcode)**: `cd app && flutter build ipa --release`
+- **Test Web Deploy**: `npm run deploy:test` (verify app loads, database initializes, and offline notes persist)
 
 ---
 

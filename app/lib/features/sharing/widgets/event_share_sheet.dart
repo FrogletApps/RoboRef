@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:qr_flutter/qr_flutter.dart';
+import '../../../core/widgets/qr_image_view.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/sku_utils.dart';
@@ -1011,10 +1011,9 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
                     padding: const EdgeInsets.all(8),
                     child: QrImageView(
                       data: joinUrl,
-                      version: QrVersions.auto,
                       size: 160,
                       backgroundColor: Colors.white,
-                      errorCorrectionLevel: QrErrorCorrectLevel.M,
+                      errorCorrectionLevel: QrErrorCorrectLevel.medium,
                     ),
                   ),
                 ),
