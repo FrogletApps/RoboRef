@@ -10,6 +10,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:roboref/core/theme/app_theme.dart';
 import 'package:roboref/core/utils/external_url_launcher.dart';
 import 'package:roboref/core/utils/sku_utils.dart';
 import 'package:roboref/features/settings/screens/privacy_policy_screen.dart';
@@ -269,6 +270,73 @@ void main() {
       expect(channelUrls, hasLength(3));
       expect(fallbackCalls, isEmpty);
       expect(find.text('Could not open https://roboref.app/privacy in browser.'), findsOneWidget);
+    });
+
+    TextSpan? findTextSpanContaining(InlineSpan span, String target) {
+      if (span is TextSpan) {
+        if (span.text != null && span.text!.contains(target)) {
+          return span;
+        }
+        for (final child in span.children ?? const <InlineSpan>[]) {
+          final match = findTextSpanContaining(child, target);
+          if (match != null) return match;
+        }
+      }
+      return null;
+    }
+
+    testWidgets('styles inline code with readable contrast in dark and light mode', (tester) async {
+      tester.view.physicalSize = const Size(800, 1600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final cases = [
+        (
+          theme: AppTheme.darkTheme,
+          expectedBg: const Color(0xFF27272A),
+          modeName: 'dark',
+        ),
+        (
+          theme: AppTheme.lightTheme,
+          expectedBg: const Color(0xFFF4F4F5),
+          modeName: 'light',
+        ),
+      ];
+
+      for (final testCase in cases) {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: testCase.theme,
+            home: const PrivacyPolicyScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final paragraphFinder = find.textContaining('roboref.local', findRichText: true);
+        await tester.scrollUntilVisible(
+          paragraphFinder,
+          400,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+
+        final renderObject = tester.element(paragraphFinder.first).renderObject as RenderParagraph;
+        final codeSpan = findTextSpanContaining(renderObject.text, 'roboref.local');
+        expect(codeSpan, isNotNull, reason: 'Expected roboref.local TextSpan in ${testCase.modeName} mode');
+        expect(
+          codeSpan!.style?.color,
+          equals(testCase.theme.colorScheme.primary),
+          reason: 'Expected primary color for inline code in ${testCase.modeName} mode',
+        );
+        expect(
+          codeSpan.style?.backgroundColor,
+          equals(testCase.expectedBg),
+          reason: 'Expected explicit background color for inline code in ${testCase.modeName} mode',
+        );
+      }
     });
   });
 

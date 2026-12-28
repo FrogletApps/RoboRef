@@ -196,6 +196,23 @@ class _PrivacyPolicyScreenState extends State<PrivacyPolicyScreen> {
                         color: theme.colorScheme.primary,
                         fontWeight: FontWeight.bold,
                       ),
+                      strong: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: isDark ? Colors.white : Colors.black87,
+                      ),
+                      code: TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 12,
+                        color: theme.colorScheme.primary,
+                        backgroundColor: isDark ? const Color(0xFF27272A) : const Color(0xFFF4F4F5),
+                      ),
+                      codeblockDecoration: BoxDecoration(
+                        color: isDark ? const Color(0xFF18181B) : const Color(0xFFF4F4F5),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: isDark ? const Color(0xFF3F3F46) : const Color(0xFFE4E4E7),
+                        ),
+                      ),
                       horizontalRuleDecoration: BoxDecoration(
                         border: Border(
                           top: BorderSide(
