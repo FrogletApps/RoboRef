@@ -187,11 +187,6 @@ export function renderPrivacyHtml(markdown: string): string {
       color: var(--primary-hover);
       text-decoration: underline;
     }
-    .app-badge {
-      font-size: 0.85rem;
-      color: var(--muted);
-      font-weight: 500;
-    }
     h1 {
       font-size: 2rem;
       font-weight: 800;
@@ -258,7 +253,6 @@ export function renderPrivacyHtml(markdown: string): string {
   <div class="container">
     <div class="header-nav">
       <a href="/" class="back-btn">&#8592; Go to RoboRef</a>
-      <span class="app-badge">RoboRef Assistant</span>
     </div>
     ${contentHtml}
     <footer>
