@@ -16,6 +16,7 @@ import 'package:roboref/features/incidents/state/incident_controller.dart';
 import 'package:roboref/core/utils/sku_utils.dart';
 import 'package:roboref/features/event_selection/state/event_controller.dart';
 import 'package:roboref/features/event_workspace/screens/event_workspace_screen.dart';
+import 'package:roboref/features/home/screens/home_screen.dart';
 import 'package:roboref/features/settings/screens/settings_screen.dart';
 import 'package:roboref/features/sharing/models/share_models.dart';
 import 'package:roboref/features/sharing/services/share_client.dart';
@@ -3766,6 +3767,548 @@ void main() {
       expect(pullSinceValues, contains('0'));
       expect(pushedIds, contains('pre-existing-local'));
       expect((await db.getNotesByIds(['join-remote-v1'])).length, 1);
+    });
+  });
+
+  group('Hardened share session auth & kick detection (Issues #294 & #156)', () {
+    test('ShareClient.getShareStatusResult detects explicit non-member 403/401/200 responses without treating HTML/CORS 403 as removed', () async {
+      final mockClient = MockClient((request) async {
+        final shareId = request.url.queryParameters['shareId'];
+        switch (shareId) {
+          case 'MEMB403':
+            return http.Response(
+              jsonEncode({'error': 'Device is not a member of this share session'}),
+              403,
+            );
+          case 'FLAG403':
+            return http.Response(jsonEncode({'isParticipant': false}), 403);
+          case 'FLAG200':
+            return http.Response(jsonEncode({'success': true, 'isParticipant': false}), 200);
+          case 'FLAG200S':
+            return http.Response(
+              jsonEncode({
+                'success': true,
+                'isParticipant': false,
+                'session': {
+                  'id': 'FLAG200S',
+                  'sku': 'SKU1',
+                  'adminDeviceId': 'admin-1',
+                  'adminRefereeName': 'Admin',
+                  'createdAt': 1000,
+                  'updatedAt': 1000,
+                  'participants': [],
+                },
+              }),
+              200,
+            );
+          case 'TOK401':
+            return http.Response(jsonEncode({'error': 'Invalid session token'}), 401);
+          case 'HTML403':
+            return http.Response('<html><body>Captive Portal</body></html>', 403);
+          case 'EMPTY403':
+            return http.Response('{}', 403);
+          case 'CORS403':
+            return http.Response(jsonEncode({'error': 'Origin not allowed'}), 403);
+          default:
+            return http.Response('{}', 500);
+        }
+      });
+
+      final client = ShareClient(baseUrl: 'https://test.roboref.app', httpClient: mockClient);
+
+      for (final id in ['MEMB403', 'FLAG403', 'FLAG200', 'FLAG200S', 'TOK401']) {
+        final res = await client.getShareStatusResult(id, deviceId: 'dev-1');
+        expect(res.isRemoved, isTrue, reason: 'Expected isRemoved=true for $id');
+        expect(res.isActive, isFalse, reason: 'Expected isActive=false for $id');
+        expect(res.isEnded, isFalse, reason: 'Expected isEnded=false for $id');
+      }
+
+      for (final id in ['HTML403', 'EMPTY403', 'CORS403']) {
+        final res = await client.getShareStatusResult(id, deviceId: 'dev-1');
+        expect(res.isRemoved, isFalse, reason: 'Expected isRemoved=false for $id');
+        expect(res.isActive, isFalse, reason: 'Expected isActive=false for $id');
+        expect(res.isEnded, isFalse, reason: 'Expected isEnded=false for $id');
+      }
+    });
+
+    test('ShareClient parses tokens, attaches Bearer auth headers, stays backward-compatible without tokens, and treats 403 leave as clean disconnect', () async {
+      final authHeadersByPath = <String, String?>{};
+      final mockClient = MockClient((request) async {
+        authHeadersByPath[request.url.path] = request.headers['authorization'];
+        final sessionJson = {
+          'id': 'TOK123',
+          'sku': 'RE-V5RC-26-1000',
+          'adminDeviceId': 'admin-1',
+          'adminRefereeName': 'Alice',
+          'createdAt': 1000,
+          'updatedAt': 1000,
+          'participants': [
+            {
+              'deviceId': 'admin-1',
+              'refereeName': 'Alice',
+              'role': 'admin',
+              'joinedAt': 1000,
+            }
+          ],
+        };
+        if (request.url.path == '/api/share/create') {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'session': sessionJson,
+              if (body['sku'] == 'WITH-TOKENS') 'sessionToken': 'sess-create',
+              if (body['sku'] == 'WITH-TOKENS') 'adminToken': 'admin-create',
+            }),
+            200,
+          );
+        }
+        if (request.url.path == '/api/share/join') {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'session': sessionJson,
+              if (body['sku'] == 'WITH-TOKENS') 'sessionToken': 'sess-join',
+            }),
+            200,
+          );
+        }
+        if (request.url.path == '/api/share/leave') {
+          return http.Response(
+            jsonEncode({'error': 'Device is not a member of this share session'}),
+            403,
+          );
+        }
+        return http.Response(jsonEncode({'success': true, 'session': sessionJson}), 200);
+      });
+
+      final client = ShareClient(baseUrl: 'https://test.roboref.app', httpClient: mockClient);
+
+      final createWithTokens = await client.createShareSession(
+        sku: 'WITH-TOKENS',
+        adminDeviceId: 'admin-1',
+        adminRefereeName: 'Alice',
+      );
+      expect(createWithTokens.sessionToken, 'sess-create');
+      expect(createWithTokens.adminToken, 'admin-create');
+
+      final createLegacy = await client.createShareSession(
+        sku: 'LEGACY',
+        adminDeviceId: 'admin-1',
+        adminRefereeName: 'Alice',
+      );
+      expect(createLegacy.success, isTrue);
+      expect(createLegacy.sessionToken, isNull);
+      expect(createLegacy.adminToken, isNull);
+
+      final joinWithToken = await client.joinShareSessionResult(
+        shareId: 'TOK123',
+        sku: 'WITH-TOKENS',
+        deviceId: 'member-1',
+        refereeName: 'Bob',
+      );
+      expect(joinWithToken.success, isTrue);
+      expect(joinWithToken.sessionToken, 'sess-join');
+      expect(joinWithToken.adminToken, isNull);
+
+      final legacyJoinSession = await client.joinShareSession(
+        shareId: 'TOK123',
+        sku: 'LEGACY',
+        deviceId: 'member-1',
+        refereeName: 'Bob',
+      );
+      expect(legacyJoinSession, isNotNull);
+
+      // Token omitted -> no Authorization header
+      await client.getShareStatusResult('TOK123', deviceId: 'member-1');
+      expect(authHeadersByPath['/api/share/status'], isNull);
+
+      // Token supplied -> Authorization: Bearer <token>
+      await client.getShareStatusResult('TOK123', deviceId: 'member-1', sessionToken: 'tok-status');
+      expect(authHeadersByPath['/api/share/status'], 'Bearer tok-status');
+
+      await client.removeParticipant(
+        shareId: 'TOK123',
+        adminDeviceId: 'admin-1',
+        targetDeviceId: 'member-1',
+        sessionToken: 'tok-admin',
+      );
+      expect(authHeadersByPath['/api/share/remove-participant'], 'Bearer tok-admin');
+
+      await client.updateShareSettings(
+        shareId: 'TOK123',
+        adminDeviceId: 'admin-1',
+        escalateToDqThreshold: 4,
+        sessionToken: 'tok-settings',
+      );
+      expect(authHeadersByPath['/api/share/update-settings'], 'Bearer tok-settings');
+
+      await client.updateRefereeName(
+        deviceId: 'member-1',
+        refereeName: 'Bobby',
+        shareId: 'TOK123',
+        sessionToken: 'tok-name',
+      );
+      expect(authHeadersByPath['/api/share/update-name'], 'Bearer tok-name');
+
+      final leaveRes = await client.leaveShareSession(
+        shareId: 'TOK123',
+        deviceId: 'member-1',
+        sessionToken: 'tok-leave',
+      );
+      expect(authHeadersByPath['/api/share/leave'], 'Bearer tok-leave');
+      expect(leaveRes.success, isTrue);
+      expect(leaveRes.deleted, isFalse);
+    });
+
+    test('ShareController persists tokens across create/join/reload, sends them, and disconnects cleanly on 403/isParticipant:false', () async {
+      SharedPreferences.setMockInitialValues({
+        'current_sku': 'RE-V5RC-26-AUTH',
+        'referee_name': 'Member Ref',
+        'device_id': 'device-member-1',
+        'server_url': 'https://test.roboref.app',
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+
+      const sku = 'RE-V5RC-26-AUTH';
+      await db.upsertEvent(
+        EventsCompanion.insert(
+          sku: sku,
+          name: 'Auth Test Event',
+          program: 'V5RC',
+          season: '2026-2027',
+          startDate: '2026-12-01',
+          endDate: '2026-12-02',
+          updatedAt: 1000,
+        ),
+      );
+
+      final capturedAuth = <String, String?>{};
+      var statusMode = 'active';
+      final mockClient = MockClient((request) async {
+        capturedAuth[request.url.path] = request.headers['authorization'];
+        if (request.url.path == '/api/share/join') {
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'sessionToken': 'member-session-token',
+              'session': {
+                'id': 'AUTH01',
+                'sku': sku,
+                'adminDeviceId': 'admin-dev',
+                'adminRefereeName': 'Admin Ref',
+                'createdAt': 1000,
+                'updatedAt': 1000,
+                'participants': [
+                  {
+                    'deviceId': 'admin-dev',
+                    'refereeName': 'Admin Ref',
+                    'role': 'admin',
+                    'joinedAt': 1000,
+                  },
+                  {
+                    'deviceId': 'device-member-1',
+                    'refereeName': 'Member Ref',
+                    'role': 'member',
+                    'joinedAt': 1000,
+                  },
+                ],
+              },
+            }),
+            200,
+          );
+        }
+        if (request.url.path == '/api/share/status') {
+          if (statusMode == 'removed403') {
+            return http.Response(
+              jsonEncode({'error': 'Device is not a member', 'isParticipant': false}),
+              403,
+            );
+          }
+          if (statusMode == 'removed200') {
+            return http.Response(
+              jsonEncode({'success': true, 'isParticipant': false}),
+              200,
+            );
+          }
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'session': {
+                'id': 'AUTH01',
+                'sku': sku,
+                'adminDeviceId': 'admin-dev',
+                'adminRefereeName': 'Admin Ref',
+                'createdAt': 1000,
+                'updatedAt': 1000,
+                'participants': [
+                  {
+                    'deviceId': 'device-member-1',
+                    'refereeName': 'Member Ref',
+                    'role': 'member',
+                    'joinedAt': 1000,
+                  },
+                ],
+              },
+            }),
+            200,
+          );
+        }
+        if (request.url.path == '/api/sync/pull') {
+          return http.Response(
+            jsonEncode({'sku': sku, 'latestVersion': 0, 'changes': []}),
+            200,
+          );
+        }
+        return http.Response('{}', 200);
+      });
+
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(db),
+          syncSettingsHttpClientProvider.overrideWithValue(mockClient),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final joined = await container
+          .read(shareControllerProvider.notifier)
+          .joinShare(shareId: 'AUTH01', sku: sku);
+      expect(joined, isTrue);
+
+      var event = await db.getEventBySku(sku);
+      expect(event!.shareSessionToken, 'member-session-token');
+      expect(container.read(shareControllerProvider).effectiveSessionToken, 'member-session-token');
+
+      await container.read(shareControllerProvider.notifier).loadEventShareState(sku);
+      await Future<void>.delayed(Duration.zero);
+      expect(capturedAuth['/api/share/status'], 'Bearer member-session-token');
+
+      statusMode = 'removed403';
+      await container.read(shareControllerProvider.notifier).refreshShareStatus(sku);
+      expect(container.read(shareControllerProvider).isShared, isFalse);
+      expect(container.read(shareControllerProvider).isSessionTimedOut, isFalse);
+      expect(
+        container.read(shareControllerProvider).errorMessage,
+        'You were removed from this shared event session.',
+      );
+      event = await db.getEventBySku(sku);
+      expect(event!.isShared, isFalse);
+      expect(event.shareSessionToken, isNull);
+      expect(event.shareAdminToken, isNull);
+
+      // Verify 200 { isParticipant: false } without session also disconnects cleanly
+      await db.updateEventShareState(
+        sku,
+        isShared: true,
+        shareId: 'AUTH01',
+        shareRole: 'member',
+        shareSessionToken: const Value('tok-2'),
+      );
+      statusMode = 'removed200';
+      await container.read(shareControllerProvider.notifier).refreshAllSharedEventsStatus();
+      event = await db.getEventBySku(sku);
+      expect(event!.isShared, isFalse);
+      expect(event.shareSessionToken, isNull);
+    });
+
+    testWidgets('EventWorkspaceScreen hides Sharing icon and shows offline state after kick (403 without session payload)', (tester) async {
+      const sku = 'RE-V5RC-26-KICK';
+      SharedPreferences.setMockInitialValues({
+        'current_sku': sku,
+        'referee_name': 'Kicked Ref',
+        'device_id': 'device-kicked-1',
+        'server_url': 'https://test.roboref.app',
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+
+      await db.upsertEvent(
+        EventsCompanion.insert(
+          sku: sku,
+          name: 'Kick Test Event',
+          program: 'V5RC',
+          season: '2026-2027',
+          startDate: '2026-12-01',
+          endDate: '2026-12-02',
+          isShared: const Value(true),
+          shareId: const Value('KICK01'),
+          shareRole: const Value('member'),
+          shareSessionToken: const Value('kicked-token'),
+          updatedAt: DateTime.now().millisecondsSinceEpoch,
+        ),
+      );
+
+      var kicked = false;
+      final mockClient = MockClient((request) async {
+        if (request.url.path == '/api/share/status') {
+          if (kicked) {
+            return http.Response(
+              jsonEncode({'isParticipant': false, 'error': 'Removed'}),
+              403,
+            );
+          }
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'session': {
+                'id': 'KICK01',
+                'sku': sku,
+                'adminDeviceId': 'admin-dev',
+                'adminRefereeName': 'Admin Ref',
+                'createdAt': 1000,
+                'updatedAt': 1000,
+                'participants': [
+                  {
+                    'deviceId': 'admin-dev',
+                    'refereeName': 'Admin Ref',
+                    'role': 'admin',
+                    'joinedAt': 1000,
+                  },
+                  {
+                    'deviceId': 'device-kicked-1',
+                    'refereeName': 'Kicked Ref',
+                    'role': 'member',
+                    'joinedAt': 1000,
+                  },
+                ],
+              },
+            }),
+            200,
+          );
+        }
+        if (request.url.path == '/api/sync/pull') {
+          return http.Response(
+            jsonEncode({'sku': sku, 'latestVersion': 0, 'changes': []}),
+            200,
+          );
+        }
+        return http.Response('{}', 200);
+      });
+
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(db),
+          syncSettingsHttpClientProvider.overrideWithValue(mockClient),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            home: EventWorkspaceScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Initially shows active sharing icon + badge
+      expect(find.byIcon(Icons.share), findsOneWidget);
+      expect(find.byIcon(Icons.share_outlined), findsNothing);
+
+      // Simulate admin kick and next poll
+      kicked = true;
+      await tester.pump(const Duration(seconds: 60));
+      await tester.pumpAndSettle();
+
+      // Active sharing icon disappears; offline Share Event Online icon appears
+      expect(find.byIcon(Icons.share), findsNothing);
+      expect(find.byIcon(Icons.share_outlined), findsOneWidget);
+      expect(find.byTooltip('Share Event Online'), findsOneWidget);
+      expect(find.text('You were removed from this shared event session.'), findsOneWidget);
+
+      // Manage tab shows "Sharing Not Enabled" and hides the "Sharing:" badge
+      await tester.tap(find.text('Manage'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Sharing:'), findsNothing);
+      final manageList = find.descendant(
+        of: find.byType(SettingsScreen),
+        matching: find.byType(Scrollable),
+      ).first;
+      await tester.scrollUntilVisible(
+        find.text('Sharing Not Enabled'),
+        200,
+        scrollable: manageList,
+      );
+      expect(find.text('Sharing Not Enabled'), findsOneWidget);
+      expect(find.textContaining('Sharing:'), findsNothing);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('HomeScreen removes Sharing badge from recent event after kick detection', (tester) async {
+      HomeScreen.resetDeepLinkCheckForTesting();
+      const sku = 'RE-V5RC-26-HOMEK';
+      SharedPreferences.setMockInitialValues({
+        'current_sku': sku,
+        'referee_name': 'Kicked Ref',
+        'device_id': 'device-kicked-home',
+        'server_url': 'https://test.roboref.app',
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+
+      await db.upsertEvent(
+        EventsCompanion.insert(
+          sku: sku,
+          name: 'Home Kick Event',
+          program: 'V5RC',
+          season: '2026-2027',
+          startDate: '2026-12-01',
+          endDate: '2026-12-02',
+          isShared: const Value(true),
+          shareId: const Value('HMKICK'),
+          shareRole: const Value('member'),
+          shareSessionToken: const Value('home-kick-tok'),
+          updatedAt: DateTime.now().millisecondsSinceEpoch,
+        ),
+      );
+
+      final mockClient = MockClient((request) async {
+        if (request.url.path == '/api/share/status') {
+          expect(request.headers['authorization'], 'Bearer home-kick-tok');
+          return http.Response(jsonEncode({'isParticipant': false}), 403);
+        }
+        return http.Response('{}', 200);
+      });
+
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(db),
+          syncSettingsHttpClientProvider.overrideWithValue(mockClient),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            home: HomeScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Home Kick Event'), findsOneWidget);
+      expect(find.textContaining('Sharing:'), findsNothing);
+      final updatedEvent = await db.getEventBySku(sku);
+      expect(updatedEvent!.isShared, isFalse);
+      expect(updatedEvent.shareSessionToken, isNull);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
     });
   });
 }

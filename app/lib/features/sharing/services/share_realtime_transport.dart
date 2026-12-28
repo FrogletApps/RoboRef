@@ -66,6 +66,7 @@ ShareRealtimeConnectStatus classifyRealtimeHttpStatus(
       return ShareRealtimeConnectStatus.unsupported;
     case 410:
       return ShareRealtimeConnectStatus.sessionExpired;
+    case 401:
     case 403:
       return ShareRealtimeConnectStatus.unauthorized;
     case 404:
@@ -94,10 +95,12 @@ abstract class ShareRealtimeTransport {
     required String shareId,
     required String deviceId,
     required String sku,
+    String? sessionToken,
   });
 
   Future<ShareRealtimeConnectResult> connectSse({
     required Uri uri,
+    String? sessionToken,
     Duration connectTimeout = const Duration(seconds: 10),
   });
 
@@ -135,6 +138,7 @@ class DefaultShareRealtimeTransport implements ShareRealtimeTransport {
     required String shareId,
     required String deviceId,
     required String sku,
+    String? sessionToken,
   }) {
     final httpUri = buildHttpUri(
       baseUrl: baseUrl,
@@ -142,18 +146,28 @@ class DefaultShareRealtimeTransport implements ShareRealtimeTransport {
       deviceId: deviceId,
       sku: sku,
     );
+    final cleanToken = sessionToken?.trim();
+    final queryParams = <String, String>{
+      ...httpUri.queryParameters,
+      if (cleanToken != null && cleanToken.isNotEmpty) 'token': cleanToken,
+    };
     final wsScheme = httpUri.scheme == 'https' ? 'wss' : 'ws';
-    return httpUri.replace(scheme: wsScheme);
+    return httpUri.replace(
+      scheme: wsScheme,
+      queryParameters: queryParams,
+    );
   }
 
   @override
   Future<ShareRealtimeConnectResult> connectSse({
     required Uri uri,
+    String? sessionToken,
     Duration connectTimeout = const Duration(seconds: 10),
   }) {
     return impl.connectSsePlatform(
       uri: uri,
       httpClient: httpClient,
+      sessionToken: sessionToken,
       connectTimeout: connectTimeout,
     );
   }

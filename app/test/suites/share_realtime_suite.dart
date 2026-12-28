@@ -120,6 +120,7 @@ class _FakeRealtimeTransport implements ShareRealtimeTransport {
     required String shareId,
     required String deviceId,
     required String sku,
+    String? sessionToken,
   }) {
     final httpUri = buildHttpUri(
       baseUrl: baseUrl,
@@ -127,12 +128,21 @@ class _FakeRealtimeTransport implements ShareRealtimeTransport {
       deviceId: deviceId,
       sku: sku,
     );
-    return httpUri.replace(scheme: httpUri.scheme == 'https' ? 'wss' : 'ws');
+    final cleanToken = sessionToken?.trim();
+    final queryParams = <String, String>{
+      ...httpUri.queryParameters,
+      if (cleanToken != null && cleanToken.isNotEmpty) 'token': cleanToken,
+    };
+    return httpUri.replace(
+      scheme: httpUri.scheme == 'https' ? 'wss' : 'ws',
+      queryParameters: queryParams,
+    );
   }
 
   @override
   Future<ShareRealtimeConnectResult> connectSse({
     required Uri uri,
+    String? sessionToken,
     Duration connectTimeout = const Duration(seconds: 10),
   }) async {
     sseAttempts.add(uri);
@@ -397,15 +407,44 @@ void main() {
       expect(wsUri.scheme, 'ws');
       expect(wsUri.path, '/api/share/events');
       expect(wsUri.queryParameters['shareId'], 'SHARE1');
+      expect(wsUri.queryParameters.containsKey('token'), isFalse);
 
       final wssUri = transport.buildWebSocketUri(
         baseUrl: 'https://roboref.app',
         shareId: 'share2',
         deviceId: 'dev-2',
         sku: 're-v5rc-26-0002',
+        sessionToken: 'ws-secret-tok',
       );
       expect(wssUri.scheme, 'wss');
       expect(wssUri.host, 'roboref.app');
+      expect(wssUri.queryParameters['token'], 'ws-secret-tok');
+    });
+
+    test('SSE sends Authorization Bearer header when sessionToken is provided and omits it when null; 401 is unauthorized', () async {
+      final capturedAuth = <String?>[];
+      final client = _StreamingMockClient((request) async {
+        capturedAuth.add(request.headers['Authorization']);
+        return http.StreamedResponse(
+          Stream.value(utf8.encode('{"error":"Unauthorized"}')),
+          401,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      final transport = DefaultShareRealtimeTransport(httpClient: client);
+      final uri = transport.buildHttpUri(
+        baseUrl: 'https://roboref.app',
+        shareId: 'share1',
+        deviceId: 'dev-1',
+        sku: 're-v5rc-26-0001',
+      );
+
+      final resWithToken = await transport.connectSse(uri: uri, sessionToken: 'sse-tok-1');
+      expect(resWithToken.status, ShareRealtimeConnectStatus.unauthorized);
+      final resWithoutToken = await transport.connectSse(uri: uri);
+      expect(resWithoutToken.status, ShareRealtimeConnectStatus.unauthorized);
+      expect(capturedAuth, ['Bearer sse-tok-1', null]);
     });
   });
 
@@ -662,8 +701,8 @@ void main() {
       expect(transport.sseAttempts.length, 1);
     });
 
-    test('handles terminal WebSocket close codes 4003, 4004, and 4010 without reconnecting', () async {
-      for (final code in [4003, 4004, 4010]) {
+    test('handles terminal WebSocket close codes 4001, 4003, 4004, and 4010 without reconnecting', () async {
+      for (final code in [4001, 4003, 4004, 4010]) {
         final transport = _FakeRealtimeTransport();
         var invalidations = 0;
 
@@ -1051,6 +1090,86 @@ void main() {
         ),
         findsOneWidget,
       );
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets(
+        'disconnects stream, hides active Sharing icon, and shows removed message on participant_removed + 403 status',
+        (WidgetTester tester) async {
+      var removed = false;
+      final transport = _FakeRealtimeTransport();
+      final mockClient = MockClient((request) async {
+        if (request.url.path == '/api/share/status') {
+          if (removed) {
+            return http.Response(
+              jsonEncode({'isParticipant': false, 'error': 'Removed from session'}),
+              403,
+            );
+          }
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'session': {
+                'id': 'RT1234',
+                'sku': 'RE-V5RC-26-7777',
+                'adminDeviceId': 'admin-dev',
+                'adminRefereeName': 'Admin Ref',
+                'createdAt': 1000,
+                'updatedAt': 1000,
+                'participants': [
+                  {
+                    'deviceId': 'local-device-1',
+                    'refereeName': 'Head Ref Alice',
+                    'role': 'member',
+                    'joinedAt': 1000,
+                  }
+                ],
+              },
+            }),
+            200,
+          );
+        }
+        return http.Response('{}', 200);
+      });
+
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(db),
+          syncSettingsHttpClientProvider.overrideWithValue(mockClient),
+          shareRealtimeTransportProvider.overrideWithValue(transport),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            home: EventWorkspaceScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(container.read(shareControllerProvider).isShared, isTrue);
+      expect(find.byIcon(Icons.share), findsOneWidget);
+      final conn = transport.createdConnections.single;
+
+      removed = true;
+      conn.emitEvent(const ShareRealtimeEvent(
+        type: ShareRealtimeEventType.participantRemoved,
+        rawType: 'participant_removed',
+      ));
+      await tester.pumpAndSettle();
+
+      expect(conn.isClosed, isTrue);
+      expect(container.read(shareControllerProvider).isShared, isFalse);
+      expect(find.byIcon(Icons.share), findsNothing);
+      expect(find.byIcon(Icons.share_outlined), findsOneWidget);
+      expect(find.text('You were removed from this shared event session.'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();

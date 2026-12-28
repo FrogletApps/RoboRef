@@ -1617,4 +1617,50 @@ Q2,Field 1,09:10 AM,1002B,1004D
     expect(created!.sku, missingSku);
     expect(created.escalateToDqThreshold, 4);
   });
+
+  test('updateEventShareState persists share tokens when shared and clears them when disconnected', () async {
+    const sku = 'RE-V5RC-26-TOK1';
+    await db.upsertEvent(
+      EventsCompanion.insert(
+        sku: sku,
+        name: 'Token Test Event',
+        program: 'V5RC',
+        season: '2026-2027',
+        startDate: '2026-12-01',
+        endDate: '2026-12-02',
+        updatedAt: 1000,
+      ),
+    );
+
+    await db.updateEventShareState(
+      sku,
+      isShared: true,
+      shareId: 'TOK123',
+      shareRole: 'admin',
+      shareSessionToken: const Value('sess-tok-1'),
+      shareAdminToken: const Value('admin-tok-1'),
+      adminRefereeName: 'Alice',
+      adminDeviceId: 'dev-alice',
+    );
+
+    var event = await db.getEventBySku(sku);
+    expect(event!.isShared, isTrue);
+    expect(event.shareSessionToken, 'sess-tok-1');
+    expect(event.shareAdminToken, 'admin-tok-1');
+
+    // Disconnecting without passing token overrides clears both tokens automatically.
+    await db.updateEventShareState(
+      sku,
+      isShared: false,
+      shareId: null,
+      shareRole: null,
+      adminRefereeName: null,
+      adminDeviceId: null,
+    );
+
+    event = await db.getEventBySku(sku);
+    expect(event!.isShared, isFalse);
+    expect(event.shareSessionToken, isNull);
+    expect(event.shareAdminToken, isNull);
+  });
 }

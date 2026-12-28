@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:drift/drift.dart';
@@ -7,6 +8,7 @@ import '../../../database/app_database.dart';
 import '../../../core/network/sync_client.dart';
 import '../../settings/state/sync_settings_controller.dart';
 import '../../sharing/state/moderation_controller.dart';
+import '../../sharing/state/share_controller.dart';
 import '../models/note_edit_entry.dart';
 import '../models/note_report_entry.dart';
 import '../services/photo_constants.dart';
@@ -383,6 +385,7 @@ class IncidentController extends Notifier<AsyncValue<void>> {
     final client = SyncClient(
       baseUrl: settings.serverUrl,
       deviceId: settings.deviceId,
+      sessionToken: event.shareSessionToken ?? event.shareAdminToken,
       httpClient: ref.read(syncClientHttpClientProvider) ??
           ref.read(syncSettingsHttpClientProvider),
     );
@@ -402,6 +405,11 @@ class IncidentController extends Notifier<AsyncValue<void>> {
       );
       return true;
     }
+    if (result.statusCode == 401 || result.statusCode == 403) {
+      unawaited(
+        ref.read(shareControllerProvider.notifier).refreshShareStatus(settings.currentSku),
+      );
+    }
     if (result.expired) {
       await _db.markPhotoServerExpired(photoId);
     }
@@ -409,6 +417,9 @@ class IncidentController extends Notifier<AsyncValue<void>> {
   }
 
   static const int _photoRetentionMs = 60 * 24 * 60 * 60 * 1000;
+
+  bool _isSessionAuthOrMissingStatus(int? statusCode) =>
+      statusCode == 401 || statusCode == 403 || statusCode == 404 || statusCode == 410;
 
   bool _isPhotoLikelyExpired(NotePhoto photo, PhotoDownloadResult result) {
     if (result.expired) return true;
@@ -585,6 +596,7 @@ class IncidentController extends Notifier<AsyncValue<void>> {
       final client = SyncClient(
         baseUrl: settings.serverUrl,
         deviceId: settings.deviceId,
+        sessionToken: event.shareSessionToken ?? event.shareAdminToken,
         httpClient: ref.read(syncClientHttpClientProvider) ??
             ref.read(syncSettingsHttpClientProvider),
       );
@@ -609,6 +621,17 @@ class IncidentController extends Notifier<AsyncValue<void>> {
         );
 
         if (!pushResult.success) {
+          if (_isSessionAuthOrMissingStatus(pushResult.statusCode)) {
+            await ref
+                .read(shareControllerProvider.notifier)
+                .refreshShareStatus(settings.currentSku);
+            if (!ref.mounted) return;
+            final refreshed = await _db.getEventBySku(settings.currentSku);
+            if (refreshed == null || !refreshed.isShared) {
+              syncError = null;
+              return;
+            }
+          }
           syncError ??= pushResult.errorMessage;
         } else {
           justPushedIds.addAll(await _markConfirmedPushedNotes(unsynced, pushResult));
@@ -626,6 +649,17 @@ class IncidentController extends Notifier<AsyncValue<void>> {
       );
 
       if (!pullResult.success) {
+        if (_isSessionAuthOrMissingStatus(pullResult.statusCode)) {
+          await ref
+              .read(shareControllerProvider.notifier)
+              .refreshShareStatus(settings.currentSku);
+          if (!ref.mounted) return;
+          final refreshed = await _db.getEventBySku(settings.currentSku);
+          if (refreshed == null || !refreshed.isShared) {
+            syncError = null;
+            return;
+          }
+        }
         syncError ??= pullResult.errorMessage;
       } else {
         final remoteById = await _applyPulledChanges(pullResult.changes);

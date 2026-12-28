@@ -10,11 +10,16 @@ import 'share_realtime_transport.dart';
 Future<ShareRealtimeConnectResult> connectSsePlatform({
   required Uri uri,
   http.Client? httpClient,
+  String? sessionToken,
   required Duration connectTimeout,
 }) async {
   final abortController = web.AbortController();
   final headers = web.Headers();
   headers.set('Accept', 'text/event-stream');
+  final cleanToken = sessionToken?.trim();
+  if (cleanToken != null && cleanToken.isNotEmpty) {
+    headers.set('Authorization', 'Bearer $cleanToken');
+  }
 
   final init = web.RequestInit(
     method: 'GET',
