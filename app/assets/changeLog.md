@@ -1,6 +1,6 @@
 # Change Log
 
-## Unreleased
+## 2026.12.28+554
 
 - **Privacy Policy**: Fixed links in the in-app privacy policy not opening.
 - **Privacy Policy**: Made sure all text is readable in dark mode.
