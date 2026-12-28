@@ -1,5 +1,10 @@
 # Change Log
 
+## Unreleased
+
+- **Privacy Policy**: Fixed links in the in-app privacy policy not opening.
+- **Privacy Policy**: Made sure all text is readable in dark mode.
+
 ## 2026.12.27+534
 
 - **Notes**: Reduced vertical spacing between rule pills on mobile devices.
