@@ -5,6 +5,7 @@
 - **Privacy Policy**: Fixed links in the in-app privacy policy not opening.
 - **Privacy Policy**: Made sure all text is readable in dark mode.
 - **Fixed bug**: Leaving a shared session now shows the correct number of other connected referees.
+- **Event Sharing**: Improved session security and fixed an issue where removed referees could still appear as sharing instead of offline.
 
 ## 2026.12.27+534
 
