@@ -9,7 +9,7 @@
 
 RoboRef enables referees to quickly log rule violations, check a team's information, and synchronise notes seamlessly across devices in real-time.
 
-RoboRef is available for Android on [Google Play](https://play.google.com/store/apps/details?id=app.roboref), and on the web at [roboref.app](https://roboref.app).
+RoboRef is available for Android on [Google Play](https://play.google.com/store/apps/details?id=app.roboref), for Amazon Fire OS tablets on the [Amazon Appstore](https://www.amazon.com/dp/B0HX677CQG), and on the web at [roboref.app](https://roboref.app).
 
 ---
 
