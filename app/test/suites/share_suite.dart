@@ -3355,6 +3355,213 @@ void main() {
       await tester.pump(Duration.zero);
     });
 
+    testWidgets('EventShareSheet warns about 2 other referees when 3 total participants are connected', (tester) async {
+      await db.updateEventShareState(
+        'RE-VRC-24-9999',
+        isShared: true,
+        shareId: 'TRIO03',
+        shareRole: 'admin',
+        adminRefereeName: 'Alice Host',
+        adminDeviceId: 'device-host-1',
+      );
+
+      var leaveCalled = false;
+      final mockClient = MockClient((request) async {
+        if (request.url.path == '/api/share/status') {
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'session': {
+                'id': 'TRIO03',
+                'sku': 'RE-VRC-24-9999',
+                'adminDeviceId': 'device-host-1',
+                'adminRefereeName': 'Alice Host',
+                'createdAt': 1000,
+                'updatedAt': 2000,
+                'participants': [
+                  {
+                    'deviceId': 'device-host-1',
+                    'refereeName': 'Alice Host',
+                    'role': 'admin',
+                    'joinedAt': 1000,
+                  },
+                  {
+                    'deviceId': 'device-member-2',
+                    'refereeName': 'Bob Member',
+                    'role': 'member',
+                    'joinedAt': 2000,
+                  },
+                  {
+                    'deviceId': 'device-member-3',
+                    'refereeName': 'Carol Member',
+                    'role': 'member',
+                    'joinedAt': 3000,
+                  },
+                ],
+              },
+            }),
+            200,
+          );
+        }
+        if (request.url.path == '/api/share/leave') {
+          leaveCalled = true;
+          return http.Response(jsonEncode({'success': false}), 400);
+        }
+        return http.Response('{}', 200);
+      });
+
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(db),
+          activeEventProvider.overrideWith((ref) => Stream.value(null)),
+          syncSettingsHttpClientProvider.overrideWithValue(mockClient),
+        ],
+      );
+
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            home: Scaffold(
+              body: EventShareSheet(sku: 'RE-VRC-24-9999'),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Connected Referees (3)'), findsOneWidget);
+      expect(
+        find.text('Note: The admin cannot leave until all other referees have left or been removed.'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Close Share Session'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Cannot Leave Share'), findsOneWidget);
+      expect(
+        find.text(
+          'You cannot leave or close this session while 2 other referees are connected. Please remove all participants first or wait for them to leave.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('3 other referees'), findsNothing);
+      expect(leaveCalled, isFalse);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      container.dispose();
+      await tester.pump(Duration.zero);
+    });
+
+    testWidgets('EventShareSheet uses singular wording when 1 other referee is connected', (tester) async {
+      await db.updateEventShareState(
+        'RE-VRC-24-9999',
+        isShared: true,
+        shareId: 'DUO002',
+        shareRole: 'admin',
+        adminRefereeName: 'Alice Host',
+        adminDeviceId: 'device-host-1',
+      );
+
+      var leaveCalled = false;
+      final mockClient = MockClient((request) async {
+        if (request.url.path == '/api/share/status') {
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'session': {
+                'id': 'DUO002',
+                'sku': 'RE-VRC-24-9999',
+                'adminDeviceId': 'device-host-1',
+                'adminRefereeName': 'Alice Host',
+                'createdAt': 1000,
+                'updatedAt': 2000,
+                'participants': [
+                  {
+                    'deviceId': 'device-host-1',
+                    'refereeName': 'Alice Host',
+                    'role': 'admin',
+                    'joinedAt': 1000,
+                  },
+                  {
+                    'deviceId': 'device-member-2',
+                    'refereeName': 'Bob Member',
+                    'role': 'member',
+                    'joinedAt': 2000,
+                  },
+                ],
+              },
+            }),
+            200,
+          );
+        }
+        if (request.url.path == '/api/share/leave') {
+          leaveCalled = true;
+          return http.Response(jsonEncode({'success': false}), 400);
+        }
+        return http.Response('{}', 200);
+      });
+
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(db),
+          activeEventProvider.overrideWith((ref) => Stream.value(null)),
+          syncSettingsHttpClientProvider.overrideWithValue(mockClient),
+        ],
+      );
+
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            home: Scaffold(
+              body: EventShareSheet(sku: 'RE-VRC-24-9999'),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Connected Referees (2)'), findsOneWidget);
+
+      await tester.tap(find.text('Close Share Session'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Cannot Leave Share'), findsOneWidget);
+      expect(
+        find.text(
+          'You cannot leave or close this session while 1 other referee is connected. Please remove them first or wait for them to leave.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('2 other referees'), findsNothing);
+      expect(find.textContaining('1 other referees'), findsNothing);
+      expect(leaveCalled, isFalse);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      container.dispose();
+      await tester.pump(Duration.zero);
+    });
+
     test('createShare and joinShare reset SKU sync cursor and run full resync on changed shareId', () async {
       const sku = 'RE-VRC-24-9999';
       await db.upsertEvent(
