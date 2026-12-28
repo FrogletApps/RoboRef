@@ -64,6 +64,8 @@ class _IncidentLoggerScreenState extends State<IncidentLoggerScreen> {
         final notesAsync = ref.watch(activeTournamentNotesProvider);
         final settings = ref.watch(syncSettingsProvider);
         final activeEventAsync = ref.watch(activeEventProvider);
+        final isEventShared = activeEventAsync.value?.isShared ?? false;
+        final localDeviceId = settings.deviceId.trim();
         final program = activeEventAsync.value?.program ?? getSkuProgram(settings.currentSku);
         final season = activeEventAsync.value?.season ?? '2026-2027';
         final ruleset = getGameRuleset(
@@ -286,6 +288,8 @@ class _IncidentLoggerScreenState extends State<IncidentLoggerScreen> {
                       ruleCodes = jsonDecode(note.ruleCodesJson);
                     } catch (_) {}
                     final editHistory = parseNoteEditHistory(note.editHistoryJson);
+                    final canReportNote =
+                        isEventShared && note.deviceId.trim() != localDeviceId;
 
                     return Card(
                       child: Padding(
@@ -411,32 +415,33 @@ class _IncidentLoggerScreenState extends State<IncidentLoggerScreen> {
                                       tooltip: context.l10n.incidentsDeleteNoteTooltip,
                                       onPressed: () => _confirmDelete(context, ref, note.id),
                                     ),
-                                    PopupMenuButton<String>(
-                                      key: ValueKey('note_more_menu_${note.id}'),
-                                      icon: const Icon(Icons.more_vert, size: 18),
-                                      tooltip: context.l10n.incidentsMoreOptionsTooltip,
-                                      onSelected: (value) {
-                                        if (value == 'report') {
-                                          _confirmReport(context, ref, note);
-                                        }
-                                      },
-                                      itemBuilder: (menuContext) => [
-                                        PopupMenuItem<String>(
-                                          key: ValueKey('note_report_content_${note.id}'),
-                                          value: 'report',
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              const ExcludeSemantics(
-                                                child: Icon(Icons.flag_outlined, size: 18),
-                                              ),
-                                              const SizedBox(width: 8),
-                                              Text(menuContext.l10n.incidentsReportContentAction),
-                                            ],
+                                    if (canReportNote)
+                                      PopupMenuButton<String>(
+                                        key: ValueKey('note_more_menu_${note.id}'),
+                                        icon: const Icon(Icons.more_vert, size: 18),
+                                        tooltip: context.l10n.incidentsMoreOptionsTooltip,
+                                        onSelected: (value) {
+                                          if (value == 'report') {
+                                            _confirmReport(context, ref, note);
+                                          }
+                                        },
+                                        itemBuilder: (menuContext) => [
+                                          PopupMenuItem<String>(
+                                            key: ValueKey('note_report_content_${note.id}'),
+                                            value: 'report',
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                const ExcludeSemantics(
+                                                  child: Icon(Icons.flag_outlined, size: 18),
+                                                ),
+                                                const SizedBox(width: 8),
+                                                Text(menuContext.l10n.incidentsReportContentAction),
+                                              ],
+                                            ),
                                           ),
-                                        ),
-                                      ],
-                                    ),
+                                        ],
+                                      ),
                                   ],
                                 ),
                               ],
