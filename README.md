@@ -46,7 +46,7 @@ RoboRef is available for Android on [Google Play](https://play.google.com/store/
 - 🔄 **Dual Sync Protocol**:
   - **Venue LAN Sync**: Connect to a local venue Raspberry Pi or laptop (`http://roboref.local:8080`) over local Wi-Fi / Ethernet without WAN access.
   - **Cloud Sync**: Global replication powered by Cloudflare Workers and D1 database.
-- 📱 **Mobile-First Material Design 3**: High-contrast, touch-friendly UI designed for rapid handheld operation on the competition field with full dark/light theme support.
+- 📱 **Adaptive Material Design 3**: High-contrast, touch-friendly UI designed for rapid handheld operation on the competition field with full dark/light theme support.
 
 ---
 
