@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
@@ -45,8 +46,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   late TextEditingController _nameController;
   late TextEditingController _serverController;
   final FocusNode _nameFocusNode = FocusNode();
+  final FocusNode _serverFocusNode = FocusNode();
   bool _initialized = false;
-  String _selectedServerOption = 'cloud';
+  SyncServerPreset _selectedServerPreset = SyncServerPreset.local;
+  String _lastSyncedServerUrl = '';
   bool _isTestingConnection = false;
   String _version = '2026.10.16+167';
 
@@ -129,32 +132,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ref.read(shareControllerProvider.notifier).flushRefereeNameChange();
     } catch (_) {}
     _nameFocusNode.dispose();
+    _serverFocusNode.dispose();
     _nameController.dispose();
     _serverController.dispose();
     super.dispose();
-  }
-
-  String _getOptionForUrl(String url, String cloudUrl, String venueLanUrl) {
-    final clean = url.trim().toLowerCase().replaceAll(RegExp(r'/+$'), '');
-    final cleanCloud = cloudUrl.trim().toLowerCase().replaceAll(RegExp(r'/+$'), '');
-    final cleanVenue = venueLanUrl.trim().toLowerCase().replaceAll(RegExp(r'/+$'), '');
-
-    if (clean == cleanCloud ||
-        clean == 'https://test.roboref.app' ||
-        clean == 'http://test.roboref.app' ||
-        clean == 'https://roboref.app' ||
-        clean == 'http://roboref.app') {
-      return 'cloud';
-    }
-    if (clean == cleanVenue ||
-        clean == 'http://roboref.local:8080' ||
-        clean == 'https://roboref.local:8080' ||
-        clean == 'roboref.local:8080' ||
-        clean == 'http://roboref.local' ||
-        clean == 'https://roboref.local') {
-      return 'lan';
-    }
-    return 'custom';
   }
 
   @override
@@ -193,8 +174,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ? 'https://events.vex.com/$currentSku.html'
             : 'https://events.vex.com';
         final env = ref.watch(syncSettingsEnvironmentProvider) ?? getAppEnvironment();
-        final cloudUrl = (env == AppEnvironment.test) ? 'https://test.roboref.app' : 'https://roboref.app';
-        const venueLanUrl = 'http://roboref.local:8080';
+        final isNonLiveEnv = env == AppEnvironment.local || env == AppEnvironment.test;
+        final showSyncServerConfig = isNonLiveEnv;
+        final canEditSyncServer = !_isEventManagePage || !isEventShared || isShareAdmin;
         final colorScheme = Theme.of(context).colorScheme;
         final isDark = Theme.of(context).brightness == Brightness.dark;
         final successGreen = isDark ? Colors.green.shade300 : Colors.green.shade800;
@@ -204,15 +186,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         if (!_initialized) {
           _nameController = TextEditingController(text: settings.refereeName);
           _serverController = TextEditingController(text: settings.serverUrl);
-          _selectedServerOption = _getOptionForUrl(settings.serverUrl, cloudUrl, venueLanUrl);
+          _lastSyncedServerUrl = settings.serverUrl;
+          _selectedServerPreset = detectSyncServerPreset(settings.serverUrl);
           _initialized = true;
         } else {
           if (!_nameFocusNode.hasFocus && _nameController.text != settings.refereeName) {
             _nameController.text = settings.refereeName;
           }
-          if (_serverController.text != settings.serverUrl && !_isTestingConnection) {
-            _serverController.text = settings.serverUrl;
-            _selectedServerOption = _getOptionForUrl(settings.serverUrl, cloudUrl, venueLanUrl);
+          if (settings.serverUrl != _lastSyncedServerUrl && !_isTestingConnection) {
+            _lastSyncedServerUrl = settings.serverUrl;
+            if (!_serverFocusNode.hasFocus && _serverController.text != settings.serverUrl) {
+              _serverController.text = settings.serverUrl;
+            }
+            _selectedServerPreset = detectSyncServerPreset(settings.serverUrl);
           }
         }
 
@@ -621,22 +607,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 const SizedBox(height: 24),
               ],
 
-              // Sync Server Configuration (ONLY visible when on event manage page AND sharing is enabled)
-              if (_isEventManagePage && isEventShared) ...[
+              // Sync Server Configuration (Test/Local builds only)
+              if (showSyncServerConfig) ...[
                 Text(
                   context.l10n.settingsSyncServerConfigSection,
                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  isShareAdmin
+                  canEditSyncServer
                       ? context.l10n.settingsSyncServerConfigAdminDesc
                       : context.l10n.settingsSyncServerConfigMemberDesc,
                   style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 13),
                 ),
                 const SizedBox(height: 12),
 
-                if (!isShareAdmin) ...[
+                if (!canEditSyncServer) ...[
                   // Member View: Notice that host manages the sync server
                   Container(
                     padding: const EdgeInsets.all(12),
@@ -647,7 +633,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ),
                     child: Row(
                       children: [
-                        Icon(Icons.lock_outline, size: 20, color: infoBlue),
+                        ExcludeSemantics(
+                          child: Icon(Icons.lock_outline, size: 20, color: infoBlue),
+                        ),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
@@ -668,7 +656,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ),
                     ),
                     child: ListTile(
-                      leading: const Icon(Icons.dns_outlined),
+                      leading: const ExcludeSemantics(child: Icon(Icons.dns_outlined)),
                       title: Text(
                         settings.serverUrl,
                         style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
@@ -681,9 +669,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ),
                   ),
                 ] else ...[
-                  // Admin View: Sync Server Mode Dropdown
-                  DropdownButtonFormField<String>(
-                    initialValue: _selectedServerOption,
+                  // Admin / Main Settings View: Sync Server Mode Dropdown
+                  DropdownButtonFormField<SyncServerPreset>(
+                    key: ValueKey('sync_server_mode_dropdown_${_selectedServerPreset.name}'),
+                    initialValue: _selectedServerPreset,
                     isExpanded: true,
                     decoration: InputDecoration(
                       labelText: context.l10n.settingsSyncServerModeLabel,
@@ -693,51 +682,58 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ),
                     items: [
                       DropdownMenuItem(
-                        value: 'cloud',
+                        value: SyncServerPreset.local,
                         child: Text(
-                          context.l10n.settingsServerOptionCloud(cloudUrl),
+                          context.l10n.settingsServerOptionLocal,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
                       DropdownMenuItem(
-                        value: 'lan',
+                        value: SyncServerPreset.test,
                         child: Text(
-                          context.l10n.settingsServerOptionLan,
+                          context.l10n.settingsServerOptionTest,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
                       DropdownMenuItem(
-                        value: 'custom',
-                        child: Text(context.l10n.settingsServerOptionCustom),
+                        value: SyncServerPreset.live,
+                        child: Text(
+                          context.l10n.settingsServerOptionLive,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      DropdownMenuItem(
+                        value: SyncServerPreset.custom,
+                        child: Text(
+                          context.l10n.settingsServerOptionCustom,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ],
-                    onChanged: (newOption) {
-                      if (newOption == null) return;
+                    onChanged: (newPreset) {
+                      if (newPreset == null) return;
+                      final presetUrl = urlForSyncServerPreset(newPreset);
                       setState(() {
-                        _selectedServerOption = newOption;
-                        if (newOption == 'cloud') {
-                          _serverController.text = cloudUrl;
-                          ref.read(syncSettingsProvider.notifier).setServerUrl(cloudUrl, sku: currentSku);
-                        } else if (newOption == 'lan') {
-                          _serverController.text = venueLanUrl;
-                          ref.read(syncSettingsProvider.notifier).setServerUrl(venueLanUrl, sku: currentSku);
-                        } else if (newOption == 'custom') {
-                          final current = _serverController.text.trim();
-                          if (current.isEmpty || current == cloudUrl || current == venueLanUrl) {
-                            const defaultCustom = 'http://localhost:8080';
-                            _serverController.text = defaultCustom;
-                            ref.read(syncSettingsProvider.notifier).setServerUrl(defaultCustom, sku: currentSku);
-                          }
+                        _selectedServerPreset = newPreset;
+                        if (presetUrl != null) {
+                          _serverController.text = presetUrl;
+                          _lastSyncedServerUrl = presetUrl;
+                          ref.read(syncSettingsProvider.notifier).setServerUrl(
+                                presetUrl,
+                                sku: _isEventManagePage ? currentSku : null,
+                                clearEventOverrides: !_isEventManagePage,
+                              );
                         }
                       });
                     },
                   ),
 
                   // Custom Server URL free-text input
-                  if (_selectedServerOption == 'custom') ...[
+                  if (_selectedServerPreset == SyncServerPreset.custom) ...[
                     const SizedBox(height: 12),
                     TextField(
                       controller: _serverController,
+                      focusNode: _serverFocusNode,
                       decoration: InputDecoration(
                         labelText: context.l10n.settingsServerOptionCustom,
                         hintText: context.l10n.settingsCustomServerUrlHint,
@@ -745,7 +741,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         isDense: true,
                         prefixIcon: const Icon(Icons.link),
                       ),
-                      onChanged: (val) => ref.read(syncSettingsProvider.notifier).setServerUrl(val.trim(), sku: currentSku),
+                      onChanged: (val) {
+                        final trimmed = val.trim();
+                        _lastSyncedServerUrl = trimmed;
+                        ref.read(syncSettingsProvider.notifier).setServerUrl(
+                              trimmed,
+                              sku: _isEventManagePage ? currentSku : null,
+                              clearEventOverrides: !_isEventManagePage,
+                            );
+                      },
                     ),
                   ],
                 ],
@@ -836,105 +840,106 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: (settings.isSyncing || _isTestingConnection)
-                            ? null
-                            : () {
-                                ref.read(incidentControllerProvider.notifier).triggerSync(fullResync: true);
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text(context.l10n.settingsTriggeredSyncSnackbar)),
-                                );
-                              },
-                        icon: const Icon(Icons.sync),
-                        label: Text(context.l10n.settingsSyncNowButton),
-                      ),
-                    ),
-                    if (isShareAdmin) ...[
-                      const SizedBox(width: 12),
-                      OutlinedButton.icon(
-                        onPressed: _isTestingConnection
-                            ? null
-                            : () async {
-                                final targetUrl = _serverController.text.trim();
-                                ref.read(syncSettingsProvider.notifier).setServerUrl(targetUrl, sku: currentSku);
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    key: const ValueKey('settings_test_connection_button'),
+                    onPressed: (_isTestingConnection || settings.isSyncing)
+                        ? null
+                        : () async {
+                            final targetUrl = canEditSyncServer
+                                ? _serverController.text.trim()
+                                : settings.serverUrl.trim();
+                            if (canEditSyncServer) {
+                              _lastSyncedServerUrl = targetUrl;
+                              ref.read(syncSettingsProvider.notifier).setServerUrl(
+                                    targetUrl,
+                                    sku: _isEventManagePage ? currentSku : null,
+                                    clearEventOverrides: !_isEventManagePage,
+                                    checkHealth: false,
+                                  );
+                            }
 
-                                setState(() => _isTestingConnection = true);
+                            setState(() => _isTestingConnection = true);
 
-                                final messenger = ScaffoldMessenger.of(context);
-                                final testingMsg = context.l10n.settingsTestingConnectionTo(
-                                  targetUrl.isEmpty ? context.l10n.settingsTestingDefaultTarget : targetUrl,
-                                );
-                                messenger.hideCurrentSnackBar();
-                                messenger.showSnackBar(
-                                  SnackBar(
-                                    behavior: SnackBarBehavior.floating,
-                                    duration: const Duration(seconds: 4),
-                                    content: Row(
-                                      children: [
-                                        const SizedBox(
-                                          width: 16,
-                                          height: 16,
-                                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                                        ),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          child: Text(
-                                            testingMsg,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
-                                      ],
+                            final messenger = ScaffoldMessenger.of(context);
+                            final testingMsg = context.l10n.settingsTestingConnectionTo(
+                              targetUrl.isEmpty ? context.l10n.settingsTestingDefaultTarget : targetUrl,
+                            );
+                            messenger.hideCurrentSnackBar();
+                            messenger.showSnackBar(
+                              SnackBar(
+                                behavior: SnackBarBehavior.floating,
+                                duration: const Duration(seconds: 4),
+                                content: Row(
+                                  children: [
+                                    const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                                     ),
-                                  ),
-                                );
-
-                                final result = await ref
-                                    .read(syncSettingsProvider.notifier)
-                                    .checkServerHealth(targetUrl);
-
-                                if (!context.mounted) return;
-                                setState(() => _isTestingConnection = false);
-
-                                messenger.hideCurrentSnackBar();
-                                messenger.showSnackBar(
-                                  SnackBar(
-                                    backgroundColor: result.isSuccess ? Colors.green.shade800 : Colors.red.shade800,
-                                    behavior: SnackBarBehavior.floating,
-                                    duration: const Duration(seconds: 4),
-                                    content: Row(
-                                      children: [
-                                        Icon(
-                                          result.isSuccess ? Icons.check_circle_outline : Icons.error_outline,
-                                          color: Colors.white,
-                                        ),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          child: Text(
-                                            result.isSuccess
-                                                ? context.l10n.settingsConnectionSuccessful(result.message)
-                                                : context.l10n.settingsConnectionFailed(result.message),
-                                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                                          ),
-                                        ),
-                                      ],
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Text(
+                                        testingMsg,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
                                     ),
-                                  ),
-                                );
-                              },
-                        icon: _isTestingConnection
-                            ? const SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Icon(Icons.wifi_find),
-                        label: Text(_isTestingConnection ? context.l10n.settingsTestingButton : context.l10n.settingsTestConnectionButton),
-                      ),
-                    ],
-                  ],
+                                  ],
+                                ),
+                              ),
+                            );
+
+                            final result = await ref
+                                .read(syncSettingsProvider.notifier)
+                                .checkServerHealth(targetUrl);
+
+                            if (!context.mounted) return;
+                            setState(() => _isTestingConnection = false);
+
+                            messenger.hideCurrentSnackBar();
+                            messenger.showSnackBar(
+                              SnackBar(
+                                backgroundColor: result.isSuccess ? Colors.green.shade800 : Colors.red.shade800,
+                                behavior: SnackBarBehavior.floating,
+                                duration: const Duration(seconds: 4),
+                                content: Row(
+                                  children: [
+                                    Icon(
+                                      result.isSuccess ? Icons.check_circle_outline : Icons.error_outline,
+                                      color: Colors.white,
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Text(
+                                        result.isSuccess
+                                            ? context.l10n.settingsConnectionSuccessful(result.message)
+                                            : context.l10n.settingsConnectionFailed(result.message),
+                                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+
+                            if (result.isSuccess) {
+                              unawaited(
+                                ref
+                                    .read(incidentControllerProvider.notifier)
+                                    .triggerSync(fullResync: true),
+                              );
+                            }
+                          },
+                    icon: _isTestingConnection
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.wifi_find),
+                    label: Text(_isTestingConnection ? context.l10n.settingsTestingButton : context.l10n.settingsTestConnectionButton),
+                  ),
                 ),
                 const SizedBox(height: 24),
                 const Divider(),

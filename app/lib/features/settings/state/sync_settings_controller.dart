@@ -9,6 +9,44 @@ import '../../../core/utils/escalation_utils.dart';
 import '../../../core/utils/server_info_sanitizer.dart';
 import '../../../core/utils/sku_utils.dart';
 
+const String kLocalSyncServerUrl = 'http://localhost:8080';
+const String kTestSyncServerUrl = 'https://test.roboref.app';
+const String kLiveSyncServerUrl = 'https://roboref.app';
+
+enum SyncServerPreset {
+  local,
+  test,
+  live,
+  custom,
+}
+
+String? urlForSyncServerPreset(SyncServerPreset preset) {
+  switch (preset) {
+    case SyncServerPreset.local:
+      return kLocalSyncServerUrl;
+    case SyncServerPreset.test:
+      return kTestSyncServerUrl;
+    case SyncServerPreset.live:
+      return kLiveSyncServerUrl;
+    case SyncServerPreset.custom:
+      return null;
+  }
+}
+
+SyncServerPreset detectSyncServerPreset(String rawUrl) {
+  final clean = normalizeServerBaseUrl(rawUrl).toLowerCase();
+  if (clean == 'http://localhost:8080' || clean == 'https://localhost:8080') {
+    return SyncServerPreset.local;
+  }
+  if (clean == 'https://test.roboref.app' || clean == 'http://test.roboref.app') {
+    return SyncServerPreset.test;
+  }
+  if (clean == 'https://roboref.app' || clean == 'http://roboref.app') {
+    return SyncServerPreset.live;
+  }
+  return SyncServerPreset.custom;
+}
+
 enum ServerConnectionStatus {
   unknown,
   connectedLocal,
@@ -304,7 +342,33 @@ class SyncSettingsNotifier extends Notifier<SyncSettingsState> {
     state = state.copyWith(refereeName: name);
   }
 
-  void setServerUrl(String url, {String? sku}) {
+  void setServerUrl(
+    String url, {
+    String? sku,
+    bool clearEventOverrides = false,
+    bool checkHealth = true,
+  }) {
+    if (clearEventOverrides) {
+      final overrideKeys = (_prefs?.getKeys() ?? const <String>{})
+          .where((k) => k.startsWith('server_url_'))
+          .toList();
+      for (final key in overrideKeys) {
+        _prefs?.remove(key);
+      }
+      _prefs?.setString('server_url', url);
+      final serverChanged = url.trim() != state.serverUrl.trim();
+      state = state.copyWith(
+        serverUrl: url,
+        serverName: serverChanged ? null : state.serverName,
+        serverVersion: serverChanged ? null : state.serverVersion,
+        serverEnvironment: serverChanged ? null : state.serverEnvironment,
+      );
+      if (checkHealth) {
+        checkServerHealth();
+      }
+      return;
+    }
+
     final targetSku = (sku ?? state.currentSku).trim().toUpperCase();
     if (targetSku.isNotEmpty) {
       _prefs?.setString('server_url_$targetSku', url);
@@ -318,7 +382,9 @@ class SyncSettingsNotifier extends Notifier<SyncSettingsState> {
         serverVersion: serverChanged ? null : state.serverVersion,
         serverEnvironment: serverChanged ? null : state.serverEnvironment,
       );
-      checkServerHealth();
+      if (checkHealth) {
+        checkServerHealth();
+      }
     }
   }
 
@@ -556,6 +622,7 @@ final sharedPreferencesProvider = Provider<SharedPreferences>((ref) {
 
 final syncSettingsHttpClientProvider = Provider<http.Client?>((ref) => null);
 final syncSettingsEnvironmentProvider = Provider<AppEnvironment?>((ref) => null);
+final localServerPickerOnLaunchProvider = Provider<bool>((ref) => false);
 
 final syncSettingsProvider =
     NotifierProvider<SyncSettingsNotifier, SyncSettingsState>(SyncSettingsNotifier.new);
