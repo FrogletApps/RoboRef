@@ -4225,8 +4225,8 @@ void main() {
       expect(find.byTooltip('Share Event Online'), findsOneWidget);
       expect(find.text('You were removed from this shared event session.'), findsOneWidget);
 
-      // Manage tab shows "Sharing Not Enabled" and hides the "Sharing:" badge
-      await tester.tap(find.text('Manage'));
+      // Settings tab shows "Sharing Not Enabled" and hides the "Sharing:" badge
+      await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Sharing:'), findsNothing);
       final manageList = find.descendant(
