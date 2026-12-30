@@ -1,5 +1,9 @@
 # Change Log
 
+## Unreleased
+
+- **Adaptive Navigation**: Show a side navigation rail on tablets, foldables, and larger screens.
+
 ## 2026.12.28+554
 
 - **Privacy Policy**: Fixed links in the in-app privacy policy not opening.
