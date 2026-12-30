@@ -247,10 +247,18 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      final languageDropdown = find.byKey(const ValueKey('language_dropdown_system'));
+      await tester.scrollUntilVisible(
+        languageDropdown,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+
       expect(find.text('Language'), findsOneWidget);
       expect(find.text('System Default'), findsOneWidget);
 
-      await tester.tap(find.byKey(const ValueKey('language_dropdown_system')));
+      await tester.tap(languageDropdown);
       await tester.pumpAndSettle();
 
       expect(find.text('English'), findsWidgets);

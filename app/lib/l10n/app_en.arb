@@ -1686,9 +1686,9 @@
   "@settingsSharingNotEnabledDescription": {
     "description": "Description explaining local storage when sharing is not enabled"
   },
-  "settingsSyncServerConfigSection": "Sync Server Configuration",
+  "settingsSyncServerConfigSection": "Sync Server Configuration - Test/Local only",
   "@settingsSyncServerConfigSection": {
-    "description": "Section header for sync server configuration"
+    "description": "Section header for sync server configuration on test and local builds"
   },
   "settingsSyncServerConfigAdminDesc": "Connect to the cloud server or a server on your local network",
   "@settingsSyncServerConfigAdminDesc": {
@@ -1711,18 +1711,17 @@
   "@settingsSyncServerModeLabel": {
     "description": "Dropdown label for selecting the sync server mode"
   },
-  "settingsServerOptionCloud": "Cloud Server ({cloudUrl})",
-  "@settingsServerOptionCloud": {
-    "description": "Dropdown item for the cloud sync server",
-    "placeholders": {
-      "cloudUrl": {
-        "type": "String"
-      }
-    }
+  "settingsServerOptionLocal": "Local (http://localhost:8080)",
+  "@settingsServerOptionLocal": {
+    "description": "Dropdown item for the local sync server"
   },
-  "settingsServerOptionLan": "Local Server (http://roboref.local:8080)",
-  "@settingsServerOptionLan": {
-    "description": "Dropdown item for the venue LAN sync server"
+  "settingsServerOptionTest": "Test (https://test.roboref.app)",
+  "@settingsServerOptionTest": {
+    "description": "Dropdown item for the test cloud sync server"
+  },
+  "settingsServerOptionLive": "Live (https://roboref.app)",
+  "@settingsServerOptionLive": {
+    "description": "Dropdown item for the live cloud sync server"
   },
   "settingsServerOptionCustom": "Custom Server URL",
   "@settingsServerOptionCustom": {
@@ -1775,14 +1774,6 @@
       }
     }
   },
-  "settingsTriggeredSyncSnackbar": "Triggered background sync...",
-  "@settingsTriggeredSyncSnackbar": {
-    "description": "Snackbar message when Sync Now is pressed"
-  },
-  "settingsSyncNowButton": "Sync Now",
-  "@settingsSyncNowButton": {
-    "description": "Button label to trigger synchronization immediately"
-  },
   "settingsTestingConnectionTo": "Testing connection to {target}...",
   "@settingsTestingConnectionTo": {
     "description": "Snackbar message while testing connection to a server URL",
@@ -1821,6 +1812,46 @@
   "settingsTestConnectionButton": "Test Connection",
   "@settingsTestConnectionButton": {
     "description": "Button label to test server connectivity"
+  },
+  "serverPickerTitle": "Select Sync Server",
+  "@serverPickerTitle": {
+    "description": "Title on the local testing launch server picker screen"
+  },
+  "serverPickerSubtitle": "Choose which sync server to use for local testing.",
+  "@serverPickerSubtitle": {
+    "description": "Subtitle on the local testing launch server picker screen"
+  },
+  "serverPickerLocalBadge": "LOCAL TESTING",
+  "@serverPickerLocalBadge": {
+    "description": "Badge label on the local testing launch server picker screen"
+  },
+  "serverPickerOptionLocalTitle": "Local",
+  "@serverPickerOptionLocalTitle": {
+    "description": "Title for the Local server preset on the launch server picker"
+  },
+  "serverPickerOptionTestTitle": "Test",
+  "@serverPickerOptionTestTitle": {
+    "description": "Title for the Test server preset on the launch server picker"
+  },
+  "serverPickerOptionLiveTitle": "Live",
+  "@serverPickerOptionLiveTitle": {
+    "description": "Title for the Live server preset on the launch server picker"
+  },
+  "serverPickerOptionCustomTitle": "Custom",
+  "@serverPickerOptionCustomTitle": {
+    "description": "Title for the Custom server option on the launch server picker"
+  },
+  "serverPickerOptionCustomSubtitle": "Enter a custom sync server URL",
+  "@serverPickerOptionCustomSubtitle": {
+    "description": "Subtitle for the Custom server option on the launch server picker"
+  },
+  "serverPickerCustomUrlError": "Please enter a valid server URL",
+  "@serverPickerCustomUrlError": {
+    "description": "Validation error shown when an invalid custom server URL is submitted"
+  },
+  "serverPickerContinueButton": "Continue",
+  "@serverPickerContinueButton": {
+    "description": "Primary action button on the local testing launch server picker"
   },
   "settingsBadgeLocalhost": "Local Server (localhost)",
   "@settingsBadgeLocalhost": {

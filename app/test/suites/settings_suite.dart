@@ -14,8 +14,11 @@ import 'package:roboref/core/utils/sku_utils.dart';
 import 'package:drift/native.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:roboref/database/app_database.dart';
+import 'package:roboref/main.dart';
+import 'package:roboref/features/home/screens/home_screen.dart';
 import 'package:roboref/features/incidents/state/incident_controller.dart';
 import 'package:roboref/features/home/screens/changelog_screen.dart';
+import 'package:roboref/features/settings/screens/local_server_picker_screen.dart';
 import 'package:roboref/features/settings/screens/settings_screen.dart';
 import 'package:roboref/features/settings/state/sync_settings_controller.dart';
 
@@ -134,6 +137,54 @@ void main() {
 
       notifier.setSku('SKU-A');
       expect(container.read(syncSettingsProvider).serverUrl, equals('http://server-a.local:8080'));
+    });
+
+    test('detectSyncServerPreset and urlForSyncServerPreset map presets accurately', () {
+      expect(urlForSyncServerPreset(SyncServerPreset.local), equals(kLocalSyncServerUrl));
+      expect(urlForSyncServerPreset(SyncServerPreset.test), equals(kTestSyncServerUrl));
+      expect(urlForSyncServerPreset(SyncServerPreset.live), equals(kLiveSyncServerUrl));
+      expect(urlForSyncServerPreset(SyncServerPreset.custom), isNull);
+
+      expect(detectSyncServerPreset('http://localhost:8080'), equals(SyncServerPreset.local));
+      expect(detectSyncServerPreset('https://localhost:8080/'), equals(SyncServerPreset.local));
+      expect(detectSyncServerPreset('https://test.roboref.app'), equals(SyncServerPreset.test));
+      expect(detectSyncServerPreset('http://test.roboref.app/api/health'), equals(SyncServerPreset.test));
+      expect(detectSyncServerPreset('https://roboref.app'), equals(SyncServerPreset.live));
+      expect(detectSyncServerPreset('http://roboref.app/'), equals(SyncServerPreset.live));
+      expect(detectSyncServerPreset('http://roboref.local:8080'), equals(SyncServerPreset.custom));
+      expect(detectSyncServerPreset('http://127.0.0.1:8080'), equals(SyncServerPreset.custom));
+      expect(detectSyncServerPreset('http://192.168.1.50:8080'), equals(SyncServerPreset.custom));
+      expect(detectSyncServerPreset(''), equals(SyncServerPreset.custom));
+    });
+
+    test('SyncSettingsNotifier.setServerUrl with clearEventOverrides removes all per-SKU overrides', () async {
+      SharedPreferences.setMockInitialValues({
+        'current_sku': 'SKU-A',
+        'server_url': 'https://roboref.app',
+        'server_url_SKU-A': 'http://server-a.local:8080',
+        'server_url_SKU-B': 'http://server-b.local:8080',
+      });
+      final testPrefs = await SharedPreferences.getInstance();
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(testPrefs),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      container.read(syncSettingsProvider.notifier).setServerUrl(
+            kTestSyncServerUrl,
+            clearEventOverrides: true,
+            checkHealth: false,
+          );
+
+      expect(container.read(syncSettingsProvider).serverUrl, equals(kTestSyncServerUrl));
+      expect(testPrefs.getString('server_url'), equals(kTestSyncServerUrl));
+      expect(testPrefs.getString('server_url_SKU-A'), isNull);
+      expect(testPrefs.getString('server_url_SKU-B'), isNull);
+
+      container.read(syncSettingsProvider.notifier).setSku('SKU-B');
+      expect(container.read(syncSettingsProvider).serverUrl, equals(kTestSyncServerUrl));
     });
   });
 
@@ -358,13 +409,20 @@ void main() {
       prefs = await SharedPreferences.getInstance();
     });
 
-    testWidgets('event manage page when shared as admin renders dropdown mode, switches to custom URL, and tests connection', (tester) async {
+    testWidgets('event manage page when shared as admin renders dropdown mode, switches to custom URL, and tests connection with auto sync', (tester) async {
       tester.view.physicalSize = const Size(800, 1400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
         tester.view.resetPhysicalSize();
         tester.view.resetDevicePixelRatio();
       });
+
+      SharedPreferences.setMockInitialValues({
+        'server_url': kLocalSyncServerUrl,
+        'current_sku': 'RE-V5RC-24-1234',
+        'referee_name': 'Test Referee',
+      });
+      final localPrefs = await SharedPreferences.getInstance();
 
       final db = AppDatabase.forTesting(NativeDatabase.memory());
       await db.upsertEvent(
@@ -383,6 +441,7 @@ void main() {
       );
 
       int healthRequests = 0;
+      int syncPullRequests = 0;
       final completer = Completer<http.Response>();
       final mockClient = MockClient((request) async {
         if (request.url.path == '/api/health') {
@@ -392,12 +451,16 @@ void main() {
           }
           return await completer.future;
         }
+        if (request.url.path == '/api/sync/pull') {
+          syncPullRequests++;
+          return http.Response('{"changes":[],"version":0}', 200);
+        }
         return http.Response('Not Found', 404);
       });
 
       final container = ProviderContainer(
         overrides: [
-          sharedPreferencesProvider.overrideWithValue(prefs),
+          sharedPreferencesProvider.overrideWithValue(localPrefs),
           syncSettingsHttpClientProvider.overrideWithValue(mockClient),
           databaseProvider.overrideWithValue(db),
         ],
@@ -414,29 +477,34 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // 1. Verify Dropdown exists
+      // 1. Verify title, Sync Now removed, and Dropdown exists
+      expect(find.text('Sync Server Configuration - Test/Local only'), findsOneWidget);
+      expect(find.text('Sync Now'), findsNothing);
       expect(find.text('Sync Server Mode'), findsOneWidget);
+      expect(find.text('Local (http://localhost:8080)'), findsOneWidget);
 
-      // Custom URL field should not be visible when Venue LAN is selected
-      expect(find.text('Custom Server URL'), findsNothing);
+      // Custom URL field should not be visible when Local preset is selected
+      expect(find.widgetWithText(TextField, 'Custom Server URL'), findsNothing);
 
       // 2. Select Custom option from dropdown
       await tester.tap(
         find.ancestor(
           of: find.text('Sync Server Mode'),
-          matching: find.byType(DropdownButtonFormField<String>),
+          matching: find.byType(DropdownButtonFormField<SyncServerPreset>),
         ),
       );
       await tester.pumpAndSettle();
 
+      expect(find.text('Test (https://test.roboref.app)'), findsOneWidget);
+      expect(find.text('Live (https://roboref.app)'), findsOneWidget);
       await tester.tap(find.text('Custom Server URL').last);
       await tester.pumpAndSettle();
 
       // Custom URL textfield should now appear
       expect(find.widgetWithText(TextField, 'Custom Server URL'), findsOneWidget);
 
-      // 3. Tap Test Connection and verify in-flight and success state
-      final testConnFinder = find.byIcon(Icons.wifi_find);
+      // 3. Tap Test Connection and verify in-flight, success state, and automatic sync trigger
+      final testConnFinder = find.byKey(const ValueKey('settings_test_connection_button'));
       expect(testConnFinder, findsOneWidget);
       await tester.tap(testConnFinder);
       await tester.pump(); // In-flight
@@ -448,11 +516,12 @@ void main() {
       completer.complete(http.Response('{"status":"ok"}', 200));
       await tester.pumpAndSettle();
 
-      // Verify success SnackBar is displayed
+      // Verify success SnackBar is displayed and sync ran automatically
       expect(find.textContaining('Connection successful'), findsOneWidget);
+      expect(syncPullRequests, greaterThanOrEqualTo(1));
     });
 
-    testWidgets('shows failure SnackBar when connection test fails on event manage page as admin', (tester) async {
+    testWidgets('shows failure SnackBar and does not sync when connection test fails on event manage page as admin', (tester) async {
       tester.view.physicalSize = const Size(800, 1400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -476,7 +545,11 @@ void main() {
         ),
       );
 
+      int syncPullRequests = 0;
       final failingClient = MockClient((request) async {
+        if (request.url.path == '/api/sync/pull') {
+          syncPullRequests++;
+        }
         throw TimeoutException('Network unreachable');
       });
 
@@ -487,6 +560,7 @@ void main() {
           databaseProvider.overrideWithValue(db),
         ],
       );
+      addTearDown(container.dispose);
 
       await tester.pumpWidget(
         UncontrolledProviderScope(
@@ -498,18 +572,20 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final testConnFinder = find.byIcon(Icons.wifi_find);
+      final testConnFinder = find.byKey(const ValueKey('settings_test_connection_button'));
       expect(testConnFinder, findsOneWidget);
+      expect(find.text('Sync Now'), findsNothing);
 
       await tester.tap(testConnFinder);
       await tester.pump();
       await tester.pumpAndSettle();
 
-      // Verify failure SnackBar is displayed
+      // Verify failure SnackBar is displayed and sync was NOT triggered
       expect(find.textContaining('Connection failed'), findsOneWidget);
+      expect(syncPullRequests, equals(0));
     });
 
-    testWidgets('event manage page when unshared displays Sharing Not Enabled card and hides Sync Server Configuration', (tester) async {
+    testWidgets('event manage page when unshared displays Sharing Not Enabled card and shows test-only Sync Server Configuration in local env', (tester) async {
       tester.view.physicalSize = const Size(800, 1400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -537,6 +613,7 @@ void main() {
           databaseProvider.overrideWithValue(db),
         ],
       );
+      addTearDown(container.dispose);
 
       await tester.pumpWidget(
         UncontrolledProviderScope(
@@ -550,11 +627,13 @@ void main() {
 
       expect(find.text('Sharing Not Enabled'), findsOneWidget);
       expect(find.text('Share Event Online'), findsOneWidget);
-      expect(find.text('Sync Server Configuration'), findsNothing);
-      expect(find.text('Sync Server Mode'), findsNothing);
+      expect(find.text('Sync Server Configuration - Test/Local only'), findsOneWidget);
+      expect(find.text('Sync Server Mode'), findsOneWidget);
+      expect(find.text('Sync Now'), findsNothing);
+      expect(find.byKey(const ValueKey('settings_test_connection_button')), findsOneWidget);
     });
 
-    testWidgets('event manage page when shared as member displays host-managed banner and read-only server URL', (tester) async {
+    testWidgets('event manage page when shared as member displays host-managed banner, read-only server URL, and Test Connection only', (tester) async {
       tester.view.physicalSize = const Size(800, 1400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -585,6 +664,7 @@ void main() {
           databaseProvider.overrideWithValue(db),
         ],
       );
+      addTearDown(container.dispose);
 
       await tester.pumpWidget(
         UncontrolledProviderScope(
@@ -596,13 +676,14 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Sync Server Configuration'), findsOneWidget);
+      expect(find.text('Sync Server Configuration - Test/Local only'), findsOneWidget);
       expect(find.textContaining('Managed by Host (Lead Host)'), findsOneWidget);
       expect(find.text('Sync Server Mode'), findsNothing); // Admin only
-      expect(find.widgetWithText(ElevatedButton, 'Sync Now'), findsOneWidget);
+      expect(find.text('Sync Now'), findsNothing);
+      expect(find.byKey(const ValueKey('settings_test_connection_button')), findsOneWidget);
     });
 
-    testWidgets('renders main settings page without Sync Server Configuration', (tester) async {
+    testWidgets('renders main settings page with Sync Server Configuration in local and test environments', (tester) async {
       tester.view.physicalSize = const Size(800, 1400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -610,37 +691,38 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
 
-      final container = ProviderContainer(
-        overrides: [
-          sharedPreferencesProvider.overrideWithValue(prefs),
-        ],
-      );
+      for (final env in [AppEnvironment.local, AppEnvironment.test]) {
+        final container = ProviderContainer(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            syncSettingsEnvironmentProvider.overrideWithValue(env),
+          ],
+        );
+        addTearDown(container.dispose);
 
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: const MaterialApp(
-            home: SettingsScreen(),
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const MaterialApp(
+              home: SettingsScreen(),
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      // Verify Referee Setup is present
-      expect(find.text('Referee Setup'), findsOneWidget);
-      expect(find.widgetWithText(TextField, 'Referee Display Name'), findsOneWidget);
+        expect(find.text('Referee Setup'), findsOneWidget);
+        expect(find.widgetWithText(TextField, 'Referee Display Name'), findsOneWidget);
+        expect(find.widgetWithText(TextField, 'Tournament SKU'), findsNothing);
+        expect(find.text('Tournament & Referee Setup'), findsNothing);
 
-      // Verify Tournament SKU field is NOT present
-      expect(find.widgetWithText(TextField, 'Tournament SKU'), findsNothing);
-      expect(find.text('Tournament & Referee Setup'), findsNothing);
-
-      // Verify Sync Server Configuration section is NOT present on main settings page
-      expect(find.text('Sync Server Configuration'), findsNothing);
-      expect(find.text('Sync Server Mode'), findsNothing);
-      expect(find.byIcon(Icons.wifi_find), findsNothing);
+        expect(find.text('Sync Server Configuration - Test/Local only'), findsOneWidget);
+        expect(find.text('Sync Server Mode'), findsOneWidget);
+        expect(find.text('Sync Now'), findsNothing);
+        expect(find.byKey(const ValueKey('settings_test_connection_button')), findsOneWidget);
+      }
     });
 
-    testWidgets('defaults to Custom Server URL on event manage page when running on local system without saved preference', (tester) async {
+    testWidgets('defaults to Local preset on event manage page when running on local system without saved preference', (tester) async {
       tester.view.physicalSize = const Size(800, 1400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -686,6 +768,7 @@ void main() {
           databaseProvider.overrideWithValue(db),
         ],
       );
+      addTearDown(container.dispose);
 
       await tester.pumpWidget(
         UncontrolledProviderScope(
@@ -697,18 +780,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Verify Dropdown defaults to Custom Server URL
-      expect(find.text('Custom Server URL'), findsWidgets);
-
-      // Custom URL text field should be visible with default value http://localhost:8080
-      final customFieldFinder = find.widgetWithText(TextField, 'Custom Server URL');
-      expect(customFieldFinder, findsOneWidget);
-
-      final textField = tester.widget<TextField>(customFieldFinder);
-      expect(textField.controller?.text, equals('http://localhost:8080'));
+      // Verify Dropdown defaults to Local (http://localhost:8080)
+      expect(find.text('Local (http://localhost:8080)'), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'Custom Server URL'), findsNothing);
     });
 
-    testWidgets('defaults to Cloud Server on event manage page when running in production without saved preference', (tester) async {
+    testWidgets('hides Sync Server Configuration completely on production builds across main settings and event manage views', (tester) async {
       tester.view.physicalSize = const Size(800, 1400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -719,7 +796,6 @@ void main() {
       SharedPreferences.setMockInitialValues({
         'current_sku': 'RE-V5RC-24-1234',
         'referee_name': 'Test Referee',
-        // No server_url stored
       });
       final freshPrefs = await SharedPreferences.getInstance();
 
@@ -754,7 +830,9 @@ void main() {
           databaseProvider.overrideWithValue(db),
         ],
       );
+      addTearDown(container.dispose);
 
+      // 1. Shared Admin Event Manage view
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
@@ -765,16 +843,31 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Verify Dropdown displays Cloud Server (https://roboref.app)
-      expect(find.text('Cloud Server (https://roboref.app)'), findsOneWidget);
-
-      // Custom URL textfield should NOT be displayed when Cloud Server is selected
-      expect(find.widgetWithText(TextField, 'Custom Server URL'), findsNothing);
-
-      // Experimental features toggle and gated Language dropdown should NOT be displayed in live releases
+      expect(find.text('Sync Server Configuration - Test/Local only'), findsNothing);
+      expect(find.text('Sync Server Mode'), findsNothing);
+      expect(find.byKey(const ValueKey('settings_test_connection_button')), findsNothing);
+      expect(find.text('Sync Now'), findsNothing);
+      expect(find.byIcon(Icons.wifi_find), findsNothing);
       expect(find.text('Experimental Features'), findsNothing);
       expect(find.text('Enable extra features that may not work as intended'), findsNothing);
       expect(find.text('Language'), findsNothing);
+
+      // 2. Main Settings view
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            home: SettingsScreen(isEventManagePage: false),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Sync Server Configuration - Test/Local only'), findsNothing);
+      expect(find.text('Sync Server Mode'), findsNothing);
+      expect(find.byKey(const ValueKey('settings_test_connection_button')), findsNothing);
+      expect(find.text('Sync Now'), findsNothing);
+      expect(find.byIcon(Icons.wifi_find), findsNothing);
     });
 
     testWidgets('displays "About RoboRef" and does NOT display "Event Information" when on general settings', (tester) async {
@@ -809,7 +902,7 @@ void main() {
     });
 
     testWidgets('displays "VEX Events Page" and "Switch Event" buttons inside "Current Event" card and hides "Event Information" when on event manage page', (tester) async {
-      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
         tester.view.resetPhysicalSize();
@@ -904,7 +997,7 @@ void main() {
     });
 
     testWidgets('toggling Experimental Features prompts confirmation warning and gates Import Event Data', (tester) async {
-      tester.view.physicalSize = const Size(800, 1800);
+      tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
         tester.view.resetPhysicalSize();
@@ -1297,7 +1390,7 @@ void main() {
       addTearDown(container.dispose);
 
       // 1. Wide screen (800px) - Header with Copy Info on right, RoboRef to the left of version
-      tester.view.physicalSize = const Size(800, 1200);
+      tester.view.physicalSize = const Size(800, 2000);
       tester.view.devicePixelRatio = 1.0;
 
       await tester.pumpWidget(
@@ -1336,7 +1429,7 @@ void main() {
 
       // 2. Small screen with DPR 2.75 and horizontal resolution < 330px (e.g. 320px)
       // Header wraps cleanly and label stacks above version box without overflow
-      tester.view.physicalSize = const Size(320 * 2.75, 1200 * 2.75);
+      tester.view.physicalSize = const Size(320 * 2.75, 2000 * 2.75);
       tester.view.devicePixelRatio = 2.75;
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
@@ -2054,7 +2147,7 @@ void main() {
   });
 
   group('SettingsScreen Sync & Sharing and Section Order Tests', () {
-    testWidgets('does not display Advanced Settings label on main settings in test env without Sync Server', (tester) async {
+    testWidgets('displays Sync Server Configuration on main settings in test env with dividers between all sections', (tester) async {
       tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -2074,6 +2167,7 @@ void main() {
           syncSettingsEnvironmentProvider.overrideWithValue(AppEnvironment.test),
         ],
       );
+      addTearDown(container.dispose);
 
       await tester.pumpWidget(
         UncontrolledProviderScope(
@@ -2089,19 +2183,21 @@ void main() {
       expect(find.text('Current Event'), findsNothing);
       expect(find.text('Switch Event'), findsNothing);
       expect(find.text('About RoboRef'), findsOneWidget);
-      expect(find.text('Sync Server Configuration'), findsNothing);
+      expect(find.text('Sync Server Configuration - Test/Local only'), findsOneWidget);
       expect(find.text('Sync & Sharing'), findsNothing);
       expect(find.text('Event Information'), findsNothing);
       expect(find.text('Debug Mode'), findsOneWidget);
       expect(find.text('Experimental Features'), findsOneWidget);
 
       // On main settings page in test env:
-      // Dividers between: Referee Setup & Escalate to DQ, Escalate to DQ & Appearance,
-      // Appearance & About RoboRef, About RoboRef & Debug Mode, Debug Mode & Experimental Features
-      expect(find.byType(Divider), findsNWidgets(5));
+      // Dividers between: Referee Setup & Escalate to DQ, Escalate to DQ & Sync Server Configuration,
+      // Sync Server Configuration & Appearance, Appearance & About RoboRef,
+      // About RoboRef & Debug Mode, Debug Mode & Experimental Features
+      expect(find.byType(Divider), findsNWidgets(6));
       expect(find.text('Escalate to DQ'), findsOneWidget);
       final refereePos = tester.getTopLeft(find.text('Referee Setup')).dy;
       final escalatePos = tester.getTopLeft(find.text('Escalate to DQ')).dy;
+      final syncServerPos = tester.getTopLeft(find.text('Sync Server Configuration - Test/Local only')).dy;
       final appearancePos = tester.getTopLeft(find.text('Appearance')).dy;
       final aboutPos = tester.getTopLeft(find.text('About RoboRef')).dy;
       final debugPos = tester.getTopLeft(find.text('Debug Mode')).dy;
@@ -2112,20 +2208,23 @@ void main() {
       final divider2Pos = tester.getTopLeft(find.byType(Divider).at(2)).dy;
       final divider3Pos = tester.getTopLeft(find.byType(Divider).at(3)).dy;
       final divider4Pos = tester.getTopLeft(find.byType(Divider).at(4)).dy;
+      final divider5Pos = tester.getTopLeft(find.byType(Divider).at(5)).dy;
 
       expect(refereePos, lessThan(divider0Pos));
       expect(divider0Pos, lessThan(escalatePos));
       expect(escalatePos, lessThan(divider1Pos));
-      expect(divider1Pos, lessThan(appearancePos));
-      expect(appearancePos, lessThan(divider2Pos));
-      expect(divider2Pos, lessThan(aboutPos));
-      expect(aboutPos, lessThan(divider3Pos));
-      expect(divider3Pos, lessThan(debugPos));
-      expect(debugPos, lessThan(divider4Pos));
-      expect(divider4Pos, lessThan(experimentalPos));
+      expect(divider1Pos, lessThan(syncServerPos));
+      expect(syncServerPos, lessThan(divider2Pos));
+      expect(divider2Pos, lessThan(appearancePos));
+      expect(appearancePos, lessThan(divider3Pos));
+      expect(divider3Pos, lessThan(aboutPos));
+      expect(aboutPos, lessThan(divider4Pos));
+      expect(divider4Pos, lessThan(debugPos));
+      expect(debugPos, lessThan(divider5Pos));
+      expect(divider5Pos, lessThan(experimentalPos));
     });
 
-    testWidgets('displays dividers between all sections on event manage page when shared', (tester) async {
+    testWidgets('hides Sync Server Configuration and displays dividers between remaining sections on event manage page in production when shared', (tester) async {
       tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -2162,6 +2261,7 @@ void main() {
           databaseProvider.overrideWithValue(db),
         ],
       );
+      addTearDown(container.dispose);
 
       await tester.pumpWidget(
         UncontrolledProviderScope(
@@ -2190,14 +2290,13 @@ void main() {
       expect(find.text('Referee Setup'), findsOneWidget);
       expect(find.text('Escalate to DQ'), findsOneWidget);
       expect(find.text('Event Information'), findsNothing);
-      expect(find.text('Sync Server Configuration'), findsOneWidget);
+      expect(find.text('Sync Server Configuration - Test/Local only'), findsNothing);
       expect(find.text('About RoboRef'), findsOneWidget);
-      expect(find.byType(Divider), findsNWidgets(5));
+      expect(find.byType(Divider), findsNWidgets(4));
 
       final currentEventPos = tester.getTopLeft(find.text('Current Event')).dy;
       final refereePos = tester.getTopLeft(find.text('Referee Setup')).dy;
       final escalatePos = tester.getTopLeft(find.text('Escalate to DQ')).dy;
-      final syncServerPos = tester.getTopLeft(find.text('Sync Server Configuration')).dy;
       final appearancePos = tester.getTopLeft(find.text('Appearance')).dy;
       final aboutPos = tester.getTopLeft(find.text('About RoboRef')).dy;
 
@@ -2205,18 +2304,15 @@ void main() {
       final divider1Pos = tester.getTopLeft(find.byType(Divider).at(1)).dy;
       final divider2Pos = tester.getTopLeft(find.byType(Divider).at(2)).dy;
       final divider3Pos = tester.getTopLeft(find.byType(Divider).at(3)).dy;
-      final divider4Pos = tester.getTopLeft(find.byType(Divider).at(4)).dy;
 
       expect(currentEventPos, lessThan(divider0Pos), reason: 'Current Event must be above Divider 0');
       expect(divider0Pos, lessThan(refereePos), reason: 'Divider 0 must be above Referee Setup');
       expect(refereePos, lessThan(divider1Pos), reason: 'Referee Setup must be above Divider 1');
       expect(divider1Pos, lessThan(escalatePos), reason: 'Divider 1 must be above Escalate to DQ');
       expect(escalatePos, lessThan(divider2Pos), reason: 'Escalate to DQ must be above Divider 2');
-      expect(divider2Pos, lessThan(syncServerPos), reason: 'Divider 2 must be above Sync Server Configuration');
-      expect(syncServerPos, lessThan(divider3Pos), reason: 'Sync Server Configuration must be above Divider 3');
-      expect(divider3Pos, lessThan(appearancePos), reason: 'Divider 3 must be above Appearance');
-      expect(appearancePos, lessThan(divider4Pos), reason: 'Appearance must be above Divider 4');
-      expect(divider4Pos, lessThan(aboutPos), reason: 'Divider 4 must be above About RoboRef');
+      expect(divider2Pos, lessThan(appearancePos), reason: 'Divider 2 must be above Appearance');
+      expect(appearancePos, lessThan(divider3Pos), reason: 'Appearance must be above Divider 3');
+      expect(divider3Pos, lessThan(aboutPos), reason: 'Divider 3 must be above About RoboRef');
     });
 
     testWidgets('displays dividers between all sections on event manage page when not shared', (tester) async {
@@ -2310,6 +2406,150 @@ void main() {
       expect(divider3Pos, lessThan(appearancePos), reason: 'Divider 3 must be above Appearance');
       expect(appearancePos, lessThan(divider4Pos), reason: 'Appearance must be above Divider 4');
       expect(divider4Pos, lessThan(aboutPos), reason: 'Divider 4 must be above About RoboRef');
+    });
+  });
+
+  group('LocalServerPickerScreen & Launch Integration Tests', () {
+    testWidgets('shows launch server picker only in local env when enabled', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final mockClient = MockClient((request) async => http.Response('{"status":"ok"}', 200));
+
+      // Test env skips picker
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            syncSettingsHttpClientProvider.overrideWithValue(mockClient),
+            syncSettingsEnvironmentProvider.overrideWithValue(AppEnvironment.test),
+            localServerPickerOnLaunchProvider.overrideWithValue(true),
+          ],
+          child: const RoboRefApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(LocalServerPickerScreen), findsNothing);
+      expect(find.byType(HomeScreen), findsOneWidget);
+
+      // Production env skips picker
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            syncSettingsHttpClientProvider.overrideWithValue(mockClient),
+            syncSettingsEnvironmentProvider.overrideWithValue(AppEnvironment.production),
+            localServerPickerOnLaunchProvider.overrideWithValue(true),
+          ],
+          child: const RoboRefApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(LocalServerPickerScreen), findsNothing);
+      expect(find.byType(HomeScreen), findsOneWidget);
+
+      // Local env shows picker
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            syncSettingsHttpClientProvider.overrideWithValue(mockClient),
+            syncSettingsEnvironmentProvider.overrideWithValue(AppEnvironment.local),
+            localServerPickerOnLaunchProvider.overrideWithValue(true),
+          ],
+          child: const RoboRefApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(LocalServerPickerScreen), findsOneWidget);
+      expect(find.text('Select Sync Server'), findsOneWidget);
+      expect(find.text('LOCAL TESTING'), findsOneWidget);
+    });
+
+    testWidgets('selecting preset clears stale per-SKU overrides and transitions to HomeScreen', (tester) async {
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      SharedPreferences.setMockInitialValues({
+        'current_sku': 'SKU-OLD',
+        'server_url': kLocalSyncServerUrl,
+        'server_url_SKU-OLD': 'http://stale.local:8080',
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final mockClient = MockClient((request) async => http.Response('{"status":"ok"}', 200));
+
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          syncSettingsHttpClientProvider.overrideWithValue(mockClient),
+          syncSettingsEnvironmentProvider.overrideWithValue(AppEnvironment.local),
+          localServerPickerOnLaunchProvider.overrideWithValue(true),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const RoboRefApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('server_picker_option_test')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('server_picker_continue_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LocalServerPickerScreen), findsNothing);
+      expect(find.byType(HomeScreen), findsOneWidget);
+      expect(container.read(syncSettingsProvider).serverUrl, equals(kTestSyncServerUrl));
+      expect(prefs.getString('server_url'), equals(kTestSyncServerUrl));
+      expect(prefs.getString('server_url_SKU-OLD'), isNull);
+    });
+
+    testWidgets('validates custom URL and normalizes valid custom URL on continue', (tester) async {
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      String? pickedUrl;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: LocalServerPickerScreen(
+            initialServerUrl: kLocalSyncServerUrl,
+            onServerSelected: (url) => pickedUrl = url,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('server_picker_option_custom')));
+      await tester.pumpAndSettle();
+
+      // Empty custom URL shows inline error
+      await tester.tap(find.byKey(const ValueKey('server_picker_continue_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('Please enter a valid server URL'), findsOneWidget);
+      expect(pickedUrl, isNull);
+
+      // Valid custom URL is normalized and passed to callback
+      await tester.enterText(
+        find.byKey(const ValueKey('server_picker_custom_url_field')),
+        '192.168.1.42:8080/',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Please enter a valid server URL'), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('server_picker_continue_button')));
+      await tester.pumpAndSettle();
+      expect(pickedUrl, equals('http://192.168.1.42:8080'));
     });
   });
 }

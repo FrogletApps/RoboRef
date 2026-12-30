@@ -41,6 +41,7 @@ import 'package:roboref/features/incidents/widgets/note_photo_strip.dart';
 import 'package:roboref/features/incidents/widgets/note_photo_viewer_dialog.dart';
 import 'package:roboref/features/matches/screens/match_schedule_screen.dart';
 import 'package:roboref/features/rules/screens/rules_screen.dart';
+import 'package:roboref/features/settings/screens/local_server_picker_screen.dart';
 import 'package:roboref/features/settings/screens/privacy_policy_screen.dart';
 import 'package:roboref/features/settings/screens/settings_screen.dart';
 import 'package:roboref/features/settings/state/sync_settings_controller.dart';
@@ -1369,6 +1370,40 @@ void main() {
         await expectPassesScreenReaderTreeAudit(
           tester,
           screenName: 'AddIncidentSheet (Team Not in Match Warning Dialog)',
+        );
+      } finally {
+        handle.dispose();
+      }
+    });
+
+    testWidgets('LocalServerPickerScreen passes screen reader audit and announces custom URL validation error via liveRegion', (tester) async {
+      final handle = tester.ensureSemantics();
+      try {
+        await tester.pumpWidget(
+          buildTestableScreen(
+            child: LocalServerPickerScreen(
+              initialServerUrl: kLocalSyncServerUrl,
+              onServerSelected: (_) {},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const ValueKey('server_picker_option_custom')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('server_picker_continue_button')));
+        await tester.pumpAndSettle();
+
+        final errorFinder = find.text('Please enter a valid server URL');
+        expect(errorFinder, findsOneWidget);
+        expect(
+          tester.getSemantics(errorFinder).getSemanticsData().flagsCollection.isLiveRegion,
+          isTrue,
+        );
+
+        await expectPassesScreenReaderTreeAudit(
+          tester,
+          screenName: 'LocalServerPickerScreen',
         );
       } finally {
         handle.dispose();
