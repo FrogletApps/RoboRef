@@ -317,7 +317,7 @@ void main() {
     });
 
     testWidgets('shows experimental features toggle in test deployments', (tester) async {
-      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.physicalSize = const Size(800, 1600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
         tester.view.resetPhysicalSize();
@@ -356,7 +356,7 @@ void main() {
     });
 
     testWidgets('shows experimental features toggle in local deployments', (tester) async {
-      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.physicalSize = const Size(800, 1600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
         tester.view.resetPhysicalSize();

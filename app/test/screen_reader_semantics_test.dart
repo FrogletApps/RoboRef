@@ -1375,6 +1375,58 @@ void main() {
       }
     });
 
+    testWidgets(
+      'SettingsScreen Acceptable Use Agreement tile and read-only dialog pass screen reader audit',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 1600);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final handle = tester.ensureSemantics();
+        try {
+          await tester.pumpWidget(
+            buildTestableScreen(
+              child: const SettingsScreen(
+                showAppBar: true,
+                overrideIsWeb: false,
+                overrideVersion: '2026.12.29+400',
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final tile = find.byKey(const ValueKey('settings_acceptable_use_tile'));
+          await tester.scrollUntilVisible(
+            tile,
+            200,
+            scrollable: find.byType(Scrollable).first,
+          );
+          await tester.pumpAndSettle();
+          expect(tile, findsOneWidget);
+
+          await expectPassesScreenReaderTreeAudit(
+            tester,
+            screenName: 'SettingsScreen (Acceptable Use tile)',
+          );
+
+          await tester.tap(tile);
+          await tester.pumpAndSettle();
+          expect(find.byKey(const ValueKey('acceptable_use_agreement_dialog')), findsOneWidget);
+
+          await expectPassesScreenReaderTreeAudit(
+            tester,
+            screenName: 'Acceptable Use Agreement Dialog (Read-Only)',
+          );
+        } finally {
+          handle.dispose();
+        }
+      },
+      variant: const TargetPlatformVariant({TargetPlatform.android, TargetPlatform.iOS}),
+    );
+
     testWidgets('EventWorkspaceScreen passes screen reader audit across compact, collapsed rail, and extended rail layouts', (tester) async {
       final handle = tester.ensureSemantics();
       try {

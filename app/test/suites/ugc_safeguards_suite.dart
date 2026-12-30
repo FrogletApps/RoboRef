@@ -255,13 +255,16 @@ void main() {
       expect(find.text('Debug Mode'), findsOneWidget);
       expect(find.text('Emulate iOS'), findsOneWidget);
 
-      // Initially Change Log is visible on non-iOS; toggling Emulate iOS hides Change Log and View Source
+      // Initially Change Log is visible on non-iOS and Acceptable Use Agreement is visible;
+      // toggling Emulate iOS hides Change Log and View Source while keeping Acceptable Use Agreement visible
       expect(prefs.getBool('debug_emulate_ios') ?? false, isFalse);
+      expect(find.byKey(const ValueKey('settings_acceptable_use_tile')), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('debug_emulate_ios_checkbox')));
       await tester.pumpAndSettle();
       expect(prefs.getBool('debug_emulate_ios'), isTrue);
       expect(find.text('Change Log'), findsNothing);
       expect(find.text('View Source'), findsNothing);
+      expect(find.byKey(const ValueKey('settings_acceptable_use_tile')), findsOneWidget);
     });
   });
 
@@ -328,6 +331,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('acceptable_use_agreement_dialog')), findsOneWidget);
       expect(find.text('Acceptable Use Agreement'), findsOneWidget);
+      expect(find.textContaining('reports@roboref.app'), findsOneWidget);
 
       // Cancel -> share NOT created
       await tester.tap(find.byKey(const ValueKey('acceptable_use_cancel_button')));
