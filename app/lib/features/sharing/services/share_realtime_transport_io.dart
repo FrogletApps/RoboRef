@@ -8,6 +8,7 @@ import 'share_realtime_transport.dart';
 Future<ShareRealtimeConnectResult> connectSsePlatform({
   required Uri uri,
   http.Client? httpClient,
+  String? sessionToken,
   required Duration connectTimeout,
 }) async {
   final ownsClient = httpClient == null;
@@ -24,6 +25,10 @@ Future<ShareRealtimeConnectResult> connectSsePlatform({
   try {
     final request = http.Request('GET', uri);
     request.headers['Accept'] = 'text/event-stream';
+    final cleanToken = sessionToken?.trim();
+    if (cleanToken != null && cleanToken.isNotEmpty) {
+      request.headers['Authorization'] = 'Bearer $cleanToken';
+    }
 
     final response = await client.send(request).timeout(connectTimeout);
     final statusCode = response.statusCode;

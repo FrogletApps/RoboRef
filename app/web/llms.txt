@@ -1,8 +1,8 @@
 # RoboRef
 
-> RoboRef is an offline-first match anomaly log and referee assistant for Head Referees at VEX Robotics competitions (V5RC, VIQRC, VEX U, and VEX AI). Available as a Web PWA at https://roboref.app and on Android via Google Play.
+> RoboRef is an offline-first match anomaly log and referee assistant for Head Referees at VEX Robotics competitions (V5RC, VIQRC, VEX U, and VEX AI). Available as a Web PWA at https://roboref.app, on Android via Google Play, and on Amazon Fire OS tablets via the Amazon Appstore.
 
-RoboRef is built by FrogletApps as a cross-platform Flutter client (Web/PWA, Android, and iOS) backed by Drift (SQLite) for full offline operation in competition venues with limited or no internet access.
+RoboRef is built by FrogletApps as a cross-platform Flutter client (Web/PWA, Android/Fire OS, and iOS) backed by Drift (SQLite) for full offline operation in competition venues with limited or no internet access.
 
 - **Core Workflows**: Rapidly log match rule infractions with rule codes, severity levels (Minor, Major, Warning, DQ), referee attribution, "For Judges" flags, edit history, and up to 20 compressed, EXIF-stripped photo attachments per note.
 - **Pre-Match Context & Rules**: Review cumulative prior team incident histories before matches start and search built-in quick-reference VEX game manual rules.
@@ -15,6 +15,7 @@ RoboRef is built by FrogletApps as a cross-platform Flutter client (Web/PWA, And
 
 - [RoboRef Web App (PWA)](https://roboref.app/): Offline-first web application for Head Referees and tournament staff.
 - [RoboRef on Google Play](https://play.google.com/store/apps/details?id=app.roboref): Official Android application listing.
+- [RoboRef on the Amazon Appstore](https://www.amazon.com/dp/B0HX677CQG): Official Amazon Fire OS tablet application listing.
 - [Privacy Policy](https://roboref.app/privacy): Offline-first data handling, optional LAN/cloud sync, device permissions, and 60-day photo retention policy (supports `Accept: text/markdown` and `Accept: text/plain`).
 
 ## Documentation & Source

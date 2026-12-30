@@ -14,6 +14,8 @@ class Events extends Table {
   BoolColumn get isShared => boolean().withDefault(const Constant(false))();
   TextColumn get shareId => text().nullable()();
   TextColumn get shareRole => text().nullable()(); // 'admin' | 'member'
+  TextColumn get shareSessionToken => text().nullable()();
+  TextColumn get shareAdminToken => text().nullable()();
   TextColumn get adminRefereeName => text().nullable()();
   TextColumn get adminDeviceId => text().nullable()();
   IntColumn get escalateToDqThreshold => integer().nullable()();

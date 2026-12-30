@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/layout/window_size_class.dart';
 import '../../../core/routing/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/roboref_app_bar.dart';
@@ -44,8 +45,22 @@ class EventWorkspaceScreen extends ConsumerStatefulWidget {
   ConsumerState<EventWorkspaceScreen> createState() => _EventWorkspaceScreenState();
 }
 
+class _WorkspaceDestination {
+  final Widget icon;
+  final Widget selectedIcon;
+  final String label;
+
+  const _WorkspaceDestination({
+    required this.icon,
+    required this.selectedIcon,
+    required this.label,
+  });
+}
+
 class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
+  final GlobalKey _workspaceBodyKey = GlobalKey();
   late int _currentIndex;
+  bool _isRailExtended = true;
   Timer? _pollingTimer;
   AppLifecycleListener? _lifecycleListener;
   late final ShareRealtimeService _realtimeService;
@@ -300,6 +315,7 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
           shareId: shareId,
           sku: currentSku,
           deviceId: deviceId,
+          sessionToken: shareState.effectiveSessionToken,
         ),
       );
     } else {
@@ -371,6 +387,98 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) => EventShareSheet(sku: sku),
+    );
+  }
+
+  void _onDestinationSelected(int idx, SyncSettingsState settings) {
+    if (idx == _currentIndex) return;
+    final activeSku = settings.currentSku.trim().isNotEmpty
+        ? settings.currentSku
+        : (widget.initialSku ?? '');
+    setState(() => _currentIndex = idx);
+    final delegate = AppRouter.maybeDelegateOf(context);
+    if (delegate != null && activeSku.isNotEmpty) {
+      delegate.push(AppRoutes.eventPath(activeSku, tabIndex: idx));
+    }
+    if (idx == 1 || idx == 2 || idx == 4) {
+      _checkSyncIfShared(quiet: true);
+    }
+  }
+
+  Widget _buildNavigationRail({
+    required BuildContext context,
+    required List<_WorkspaceDestination> destinations,
+    required bool canExtend,
+    required bool isExtended,
+    required ValueChanged<int> onSelected,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    Widget? leading;
+    if (canExtend) {
+      if (isExtended) {
+        final railWidth = Theme.of(context).navigationRailTheme.minExtendedWidth ?? 196;
+        leading = SizedBox(
+          width: railWidth,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(start: 16, end: 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      context.l10n.workspaceNavSectionLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.8,
+                        color: isDark
+                            ? const Color(0xFFA1A1AA)
+                            : const Color(0xFF52525B),
+                      ),
+                    ),
+                  ),
+                ),
+                IconButton(
+                  key: const ValueKey('workspace_rail_toggle_button'),
+                  icon: const Icon(Symbols.left_panel_close),
+                  tooltip: context.l10n.workspaceCollapseNavigationTooltip,
+                  onPressed: () => setState(() => _isRailExtended = false),
+                ),
+              ],
+            ),
+          ),
+        );
+      } else {
+        leading = IconButton(
+          key: const ValueKey('workspace_rail_toggle_button'),
+          icon: const Icon(Symbols.left_panel_open),
+          tooltip: context.l10n.workspaceExpandNavigationTooltip,
+          onPressed: () => setState(() => _isRailExtended = true),
+        );
+      }
+    }
+
+    return NavigationRail(
+      key: const ValueKey('workspace_navigation_rail'),
+      selectedIndex: _currentIndex,
+      onDestinationSelected: onSelected,
+      extended: isExtended,
+      labelType: isExtended
+          ? NavigationRailLabelType.none
+          : NavigationRailLabelType.all,
+      scrollable: true,
+      leading: leading,
+      destinations: [
+        for (final destination in destinations)
+          NavigationRailDestination(
+            icon: destination.icon,
+            selectedIcon: destination.selectedIcon,
+            label: Text(destination.label),
+          ),
+      ],
     );
   }
 
@@ -677,6 +785,46 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
       locale: Localizations.maybeLocaleOf(context),
     );
 
+    final destinations = [
+      _WorkspaceDestination(
+        icon: const Icon(Symbols.format_list_numbered),
+        selectedIcon: const Icon(Symbols.format_list_numbered, fill: 1),
+        label: context.l10n.workspaceNavMatches,
+      ),
+      _WorkspaceDestination(
+        icon: const Icon(Symbols.groups),
+        selectedIcon: const Icon(Symbols.groups, fill: 1),
+        label: context.l10n.workspaceNavTeams,
+      ),
+      _WorkspaceDestination(
+        icon: const Icon(Symbols.note_stack),
+        selectedIcon: const Icon(Symbols.note_stack, fill: 1),
+        label: context.l10n.workspaceNavNotes,
+      ),
+      _WorkspaceDestination(
+        icon: const Icon(Icons.menu_book_outlined),
+        selectedIcon: const Icon(Icons.menu_book),
+        label: context.l10n.workspaceNavRules,
+      ),
+      _WorkspaceDestination(
+        icon: const Icon(Icons.settings_outlined),
+        selectedIcon: const Icon(Icons.settings),
+        label: context.l10n.workspaceNavSettings,
+      ),
+    ];
+
+    final windowSize = WindowSizeClass.of(context);
+    final useRail = windowSize.usesNavigationRail;
+    final canExtendRail = windowSize.supportsExtendedNavigationRail;
+    final isRailExtended = canExtendRail && _isRailExtended;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final workspaceBody = IndexedStack(
+      key: _workspaceBodyKey,
+      index: _currentIndex,
+      children: screens,
+    );
+
     return Scaffold(
       appBar: RoboRefAppBar(
         title: _currentIndex == 3
@@ -695,7 +843,7 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.normal,
-                      color: Theme.of(context).brightness == Brightness.dark
+                      color: isDark
                           ? Colors.white70
                           : const Color(0xFF52525B),
                     ),
@@ -711,54 +859,58 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
               ),
         actions: buildActions(),
       ),
-      body: IndexedStack(
-        index: _currentIndex,
-        children: screens,
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _currentIndex,
-        onDestinationSelected: (idx) {
-          if (idx == _currentIndex) return;
-          final activeSku = settings.currentSku.trim().isNotEmpty
-              ? settings.currentSku
-              : (widget.initialSku ?? '');
-          setState(() => _currentIndex = idx);
-          final delegate = AppRouter.maybeDelegateOf(context);
-          if (delegate != null && activeSku.isNotEmpty) {
-            delegate.push(AppRoutes.eventPath(activeSku, tabIndex: idx));
-          }
-          if (idx == 1 || idx == 2 || idx == 4) {
-            _checkSyncIfShared(quiet: true);
-          }
-        },
-        destinations: [
-          NavigationDestination(
-            icon: const Icon(Symbols.format_list_numbered),
-            selectedIcon: const Icon(Symbols.format_list_numbered, fill: 1),
-            label: context.l10n.workspaceNavMatches,
-          ),
-          NavigationDestination(
-            icon: const Icon(Symbols.groups),
-            selectedIcon: const Icon(Symbols.groups, fill: 1),
-            label: context.l10n.workspaceNavTeams,
-          ),
-          NavigationDestination(
-            icon: const Icon(Symbols.note_stack),
-            selectedIcon: const Icon(Symbols.note_stack, fill: 1),
-            label: context.l10n.workspaceNavNotes,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.menu_book_outlined),
-            selectedIcon: const Icon(Icons.menu_book),
-            label: context.l10n.workspaceNavRules,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.settings_outlined),
-            selectedIcon: const Icon(Icons.settings),
-            label: context.l10n.workspaceNavSettings,
-          ),
-        ],
-      ),
+      body: useRail
+          ? FocusTraversalGroup(
+              policy: OrderedTraversalPolicy(),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  FocusTraversalOrder(
+                    order: const NumericFocusOrder(1),
+                    child: FocusTraversalGroup(
+                      child: _buildNavigationRail(
+                        context: context,
+                        destinations: destinations,
+                        canExtend: canExtendRail,
+                        isExtended: isRailExtended,
+                        onSelected: (idx) => _onDestinationSelected(idx, settings),
+                      ),
+                    ),
+                  ),
+                  VerticalDivider(
+                    key: const ValueKey('workspace_rail_divider'),
+                    thickness: 1,
+                    width: 1,
+                    color: isDark
+                        ? const Color(0xFF2E332F)
+                        : const Color(0xFFE2E8F0),
+                  ),
+                  Expanded(
+                    child: FocusTraversalOrder(
+                      order: const NumericFocusOrder(2),
+                      child: FocusTraversalGroup(
+                        child: workspaceBody,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          : workspaceBody,
+      bottomNavigationBar: useRail
+          ? null
+          : NavigationBar(
+              selectedIndex: _currentIndex,
+              onDestinationSelected: (idx) => _onDestinationSelected(idx, settings),
+              destinations: [
+                for (final destination in destinations)
+                  NavigationDestination(
+                    icon: destination.icon,
+                    selectedIcon: destination.selectedIcon,
+                    label: destination.label,
+                  ),
+              ],
+            ),
     );
   }
 }

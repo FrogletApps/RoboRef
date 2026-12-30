@@ -2,8 +2,27 @@
 
 ## Unreleased
 
+- **Adaptive Navigation**: Show a side navigation rail on tablets, foldables, and larger screens.
+- **Settings**: Hid the View Source option on iOS.
+- **Contact Us**: Automatically copy the support email address to your clipboard if no email app is available.
+- **Change Log**: Fixed an issue where unexpected placeholder text could appear in the Unreleased section.
+- **Acceptable Use Agreement**: Added an Acceptable Use Agreement option under Settings → About RoboRef and included the developer abuse contact email.
+- **Privacy Policy**: Removed a badge from the top right of the web privacy policy page.
+
+## 2026.12.28+554
+
+- **Privacy Policy**: Fixed links in the in-app privacy policy not opening.
+- **Privacy Policy**: Made sure all text is readable in dark mode.
+- **Fixed bug**: Leaving a shared session now shows the correct number of other connected referees.
+- **Event Sharing**: Improved session security and fixed an issue where removed referees could still appear as sharing instead of offline.
+- **Notes**: Hide the Report Content option on local-only events and on your own notes.
+- **Privacy Policy**: Removed the RoboRef Assistant badge from the top of the web privacy policy.
+
+## 2026.12.27+534
+
 - **Notes**: Reduced vertical spacing between rule pills on mobile devices.
 - **Matches**: Match details now only show notes for that match instead of all notes from the event.
+- **Sharing**: Shared notes, photos, and referee updates now appear within seconds on connected devices, with automatic fallback when offline or on poor connections.
 
 ## 2026.12.26+525
 

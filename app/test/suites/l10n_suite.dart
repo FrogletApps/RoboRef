@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoLocalizations;
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -14,6 +16,21 @@ import 'package:roboref/features/rules/models/rule_model.dart';
 import 'package:roboref/features/settings/screens/settings_screen.dart';
 import 'package:roboref/features/settings/state/sync_settings_controller.dart';
 import 'package:roboref/main.dart';
+
+class _FakeAssetBundle extends CachingAssetBundle {
+  final Map<String, String> assets;
+
+  _FakeAssetBundle(this.assets);
+
+  @override
+  Future<ByteData> load(String key) async {
+    final value = assets[key];
+    if (value == null) {
+      throw FlutterError('Unable to load asset: $key');
+    }
+    return ByteData.sublistView(Uint8List.fromList(utf8.encode(value)));
+  }
+}
 
 void main() {
   group('Internationalization (i18n) & Localization Tests', () {
@@ -368,6 +385,47 @@ void main() {
       expect(
         NumberFormat.decimalPattern().format(1234.5),
         NumberFormat.decimalPattern('es_ES').format(1234.5),
+      );
+    });
+
+    test('isLikelyHtmlDocument distinguishes HTML fallbacks from Markdown', () {
+      expect(isLikelyHtmlDocument('<!DOCTYPE html><html><body>hi</body></html>'), isTrue);
+      expect(isLikelyHtmlDocument('\uFEFF  <!doctype html><html lang="en"></html>'), isTrue);
+      expect(isLikelyHtmlDocument('<HTML><head></head></html>'), isTrue);
+      expect(isLikelyHtmlDocument('<head><title>App</title></head>'), isTrue);
+      expect(isLikelyHtmlDocument('<body><div id="app"></div></body>'), isTrue);
+      expect(isLikelyHtmlDocument('<!-- banner -->\n<!DOCTYPE html><html></html>'), isTrue);
+
+      expect(isLikelyHtmlDocument(''), isFalse);
+      expect(isLikelyHtmlDocument('   \n\t '), isFalse);
+      expect(isLikelyHtmlDocument('# Change Log\n\n- **Rule <G1>**: Treat everyone with respect.'), isFalse);
+      expect(isLikelyHtmlDocument('<!-- internal note without document tags -->\n- Item'), isFalse);
+      expect(isLikelyHtmlDocument('- **Notes**: Mentioning `<html>` inline in backticks.'), isFalse);
+    });
+
+    test('loadLocalizedAssetString skips HTML fallback candidates and rejects HTML base asset', () async {
+      final fallbackBundle = _FakeAssetBundle({
+        'assets/privacy_fr.md': '<!DOCTYPE html><html><body>SPA fallback</body></html>',
+        'assets/privacy.md': '# Privacy Policy\n\nBase content.',
+      });
+
+      final loaded = await loadLocalizedAssetString(
+        'assets/privacy.md',
+        locale: const Locale('fr'),
+        bundle: fallbackBundle,
+      );
+      expect(loaded, '# Privacy Policy\n\nBase content.');
+
+      final htmlBaseBundle = _FakeAssetBundle({
+        'assets/privacy.md': '<!DOCTYPE html><html><body>SPA fallback</body></html>',
+      });
+
+      await expectLater(
+        loadLocalizedAssetString(
+          'assets/privacy.md',
+          bundle: htmlBaseBundle,
+        ),
+        throwsA(isA<FlutterError>()),
       );
     });
   });

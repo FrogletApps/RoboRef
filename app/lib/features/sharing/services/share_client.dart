@@ -7,6 +7,8 @@ import '../models/share_models.dart';
 class CreateShareResult {
   final bool success;
   final ShareSessionModel? session;
+  final String? sessionToken;
+  final String? adminToken;
   final bool isConflict;
   final String? conflictMessage;
   final List<ActiveShareSummary> existingShares;
@@ -15,6 +17,8 @@ class CreateShareResult {
   CreateShareResult({
     required this.success,
     this.session,
+    this.sessionToken,
+    this.adminToken,
     this.isConflict = false,
     this.conflictMessage,
     this.existingShares = const [],
@@ -22,20 +26,36 @@ class CreateShareResult {
   });
 }
 
+class JoinShareResult {
+  final ShareSessionModel? session;
+  final String? sessionToken;
+  final String? adminToken;
+
+  const JoinShareResult({
+    this.session,
+    this.sessionToken,
+    this.adminToken,
+  });
+
+  bool get success => session != null;
+}
+
 class ShareStatusResult {
   final ShareSessionModel? session;
   final bool isEnded;
   final bool isExpired;
+  final bool isRemoved;
   final String? errorMessage;
 
   const ShareStatusResult({
     this.session,
     this.isEnded = false,
     this.isExpired = false,
+    this.isRemoved = false,
     this.errorMessage,
   });
 
-  bool get isActive => session != null;
+  bool get isActive => session != null && !isRemoved;
 }
 
 class LeaveShareResult {
@@ -74,6 +94,27 @@ class ShareClient {
       }
     } catch (_) {}
     return null;
+  }
+
+  String? _readNonEmptyString(dynamic value) {
+    if (value == null) return null;
+    final trimmed = value.toString().trim();
+    return trimmed.isEmpty ? null : trimmed;
+  }
+
+  Map<String, String> _buildHeaders({
+    String? authToken,
+    bool jsonContentType = false,
+  }) {
+    final headers = <String, String>{};
+    if (jsonContentType) {
+      headers['Content-Type'] = 'application/json';
+    }
+    final cleanToken = authToken?.trim();
+    if (cleanToken != null && cleanToken.isNotEmpty) {
+      headers['Authorization'] = 'Bearer $cleanToken';
+    }
+    return headers;
   }
 
   /// Check active shares on server for a tournament SKU
@@ -137,9 +178,14 @@ class ShareClient {
           data != null &&
           data['success'] == true &&
           rawSession is Map) {
+        final sessionToken = _readNonEmptyString(data['sessionToken']) ??
+            _readNonEmptyString(data['token']);
+        final adminToken = _readNonEmptyString(data['adminToken']);
         return CreateShareResult(
           success: true,
           session: ShareSessionModel.fromJson(Map<String, dynamic>.from(rawSession)),
+          sessionToken: sessionToken,
+          adminToken: adminToken,
         );
       } else if (response.statusCode == 409 &&
           data != null &&
@@ -194,9 +240,28 @@ class ShareClient {
     return errorStr.contains('expired');
   }
 
-  /// Get detailed status of a share session, distinguishing ended/expired sessions
-  /// from offline/transient network failures.
-  Future<ShareStatusResult> getShareStatusResult(String shareId, {String? deviceId}) async {
+  bool _isRemovedParticipantPayload(int statusCode, Map<String, dynamic>? data) {
+    if (data == null) return false;
+    final errorStr = data['error']?.toString().trim().toLowerCase() ?? '';
+    if (errorStr == 'origin not allowed') return false;
+    if (statusCode == 200) {
+      return data['isParticipant'] == false;
+    }
+    if (statusCode == 403 || statusCode == 401) {
+      return data['isParticipant'] == false ||
+          data['removed'] == true ||
+          errorStr.isNotEmpty;
+    }
+    return false;
+  }
+
+  /// Get detailed status of a share session, distinguishing ended/expired and
+  /// removed/non-member responses from offline/transient network failures.
+  Future<ShareStatusResult> getShareStatusResult(
+    String shareId, {
+    String? deviceId,
+    String? sessionToken,
+  }) async {
     if (baseUrl.isEmpty) return const ShareStatusResult();
     try {
       final uri = Uri.parse('$baseUrl/api/share/status').replace(
@@ -205,10 +270,19 @@ class ShareClient {
           if (deviceId != null) 'deviceId': deviceId,
         },
       );
-      final response = await _client.get(uri).timeout(const Duration(seconds: 5));
+      final headers = _buildHeaders(authToken: sessionToken);
+      final response = await _client
+          .get(uri, headers: headers.isNotEmpty ? headers : null)
+          .timeout(const Duration(seconds: 5));
       final data = _tryDecodeMap(response.body);
 
       if (response.statusCode == 200) {
+        if (_isRemovedParticipantPayload(200, data)) {
+          return ShareStatusResult(
+            isRemoved: true,
+            errorMessage: data?['error']?.toString(),
+          );
+        }
         final rawSession = data?['session'];
         if (rawSession is Map) {
           return ShareStatusResult(
@@ -216,6 +290,14 @@ class ShareClient {
           );
         }
         return const ShareStatusResult();
+      }
+
+      if ((response.statusCode == 403 || response.statusCode == 401) &&
+          _isRemovedParticipantPayload(response.statusCode, data)) {
+        return ShareStatusResult(
+          isRemoved: true,
+          errorMessage: data?['error']?.toString(),
+        );
       }
 
       if ((response.statusCode == 410 || response.statusCode == 404) &&
@@ -231,18 +313,28 @@ class ShareClient {
   }
 
   /// Get status of a share session
-  Future<ShareSessionModel?> getShareStatus(String shareId, {String? deviceId}) async {
-    return (await getShareStatusResult(shareId, deviceId: deviceId)).session;
+  Future<ShareSessionModel?> getShareStatus(
+    String shareId, {
+    String? deviceId,
+    String? sessionToken,
+  }) async {
+    return (await getShareStatusResult(
+      shareId,
+      deviceId: deviceId,
+      sessionToken: sessionToken,
+    ))
+        .session;
   }
 
-  /// Join an existing share session
-  Future<ShareSessionModel?> joinShareSession({
+  /// Join an existing share session and return session details along with any
+  /// server-issued session/admin tokens.
+  Future<JoinShareResult> joinShareSessionResult({
     required String shareId,
     required String deviceId,
     required String refereeName,
     String? sku,
   }) async {
-    if (baseUrl.isEmpty) return null;
+    if (baseUrl.isEmpty) return const JoinShareResult();
     try {
       final uri = Uri.parse('$baseUrl/api/share/join');
       final response = await _client
@@ -262,17 +354,41 @@ class ShareClient {
         final data = _tryDecodeMap(response.body);
         final rawSession = data?['session'];
         if (rawSession is Map) {
-          return ShareSessionModel.fromJson(Map<String, dynamic>.from(rawSession));
+          final sessionToken = _readNonEmptyString(data?['sessionToken']) ??
+              _readNonEmptyString(data?['token']);
+          final adminToken = _readNonEmptyString(data?['adminToken']);
+          return JoinShareResult(
+            session: ShareSessionModel.fromJson(Map<String, dynamic>.from(rawSession)),
+            sessionToken: sessionToken,
+            adminToken: adminToken,
+          );
         }
       }
     } catch (_) {}
-    return null;
+    return const JoinShareResult();
+  }
+
+  /// Join an existing share session
+  Future<ShareSessionModel?> joinShareSession({
+    required String shareId,
+    required String deviceId,
+    required String refereeName,
+    String? sku,
+  }) async {
+    return (await joinShareSessionResult(
+      shareId: shareId,
+      deviceId: deviceId,
+      refereeName: refereeName,
+      sku: sku,
+    ))
+        .session;
   }
 
   /// Leave a share session
   Future<LeaveShareResult> leaveShareSession({
     required String shareId,
     required String deviceId,
+    String? sessionToken,
   }) async {
     if (baseUrl.isEmpty) {
       return LeaveShareResult(
@@ -285,7 +401,7 @@ class ShareClient {
       final response = await _client
           .post(
             uri,
-            headers: {'Content-Type': 'application/json'},
+            headers: _buildHeaders(authToken: sessionToken, jsonContentType: true),
             body: jsonEncode({
               'shareId': shareId,
               'deviceId': deviceId,
@@ -308,6 +424,13 @@ class ShareClient {
         return LeaveShareResult(
           success: true,
           deleted: true,
+          remainingCount: 0,
+        );
+      } else if ((response.statusCode == 403 || response.statusCode == 401) &&
+          _isRemovedParticipantPayload(response.statusCode, data)) {
+        return LeaveShareResult(
+          success: true,
+          deleted: false,
           remainingCount: 0,
         );
       } else if (response.statusCode == 400 &&
@@ -341,6 +464,7 @@ class ShareClient {
     required String shareId,
     required String adminDeviceId,
     required String targetDeviceId,
+    String? sessionToken,
   }) async {
     if (baseUrl.isEmpty) return null;
     try {
@@ -348,7 +472,7 @@ class ShareClient {
       final response = await _client
           .post(
             uri,
-            headers: {'Content-Type': 'application/json'},
+            headers: _buildHeaders(authToken: sessionToken, jsonContentType: true),
             body: jsonEncode({
               'shareId': shareId,
               'adminDeviceId': adminDeviceId,
@@ -373,6 +497,7 @@ class ShareClient {
     required String shareId,
     required String adminDeviceId,
     required int escalateToDqThreshold,
+    String? sessionToken,
   }) async {
     if (baseUrl.isEmpty) return null;
     try {
@@ -380,7 +505,7 @@ class ShareClient {
       final response = await _client
           .post(
             uri,
-            headers: {'Content-Type': 'application/json'},
+            headers: _buildHeaders(authToken: sessionToken, jsonContentType: true),
             body: jsonEncode({
               'shareId': shareId,
               'adminDeviceId': adminDeviceId,
@@ -407,6 +532,7 @@ class ShareClient {
     String? shareId,
     String? sku,
     String? adminDeviceId,
+    String? sessionToken,
   }) async {
     if (baseUrl.isEmpty) return null;
     try {
@@ -414,7 +540,7 @@ class ShareClient {
       final response = await _client
           .post(
             uri,
-            headers: {'Content-Type': 'application/json'},
+            headers: _buildHeaders(authToken: sessionToken, jsonContentType: true),
             body: jsonEncode({
               if (shareId != null) 'shareId': shareId,
               if (sku != null) 'sku': sku,

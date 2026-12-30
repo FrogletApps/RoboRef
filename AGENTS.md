@@ -9,7 +9,7 @@ Welcome! This file (`AGENTS.md`) contains primary guidelines and context for AI 
 **RoboRef** ([roboref.app](https://roboref.app)) is an offline-first match anomaly log and referee assistant for Head Referees at VEX Robotics competitions. It enables referees to quickly log incidents, view prior team incident histories before matches, and synchronize notes seamlessly across devices in real-time.
 
 ### Tech Stack & Architecture
-- **Frontend (`app/`)**: Flutter & Dart (Android first, iOS, and Web/PWA) using **Drift** (SQLite) for offline-first data persistence and **Riverpod** for state management.
+- **Frontend (`app/`)**: Flutter & Dart (Android, iOS, and Web/PWA) using **Drift** (SQLite) for offline-first data persistence and **Riverpod** for state management.
 - **Web Worker (`worker/`)**: Minimal zero-dependency Cloudflare Worker serving the Flutter Web PWA static assets (`app/build/web`) and the public `/privacy` page.
 - **Sync & API Server**: Maintained separately in the **RoboApps Server** repository (`RoboAppsServer`), handling `/api/*` on Cloudflare Workers (D1) and local Raspberry Pi / Linux LAN servers (SQLite).
 
@@ -33,6 +33,7 @@ When assisting with code modifications or feature implementations, AI agents **M
 
 ### D. Touch-Friendly & Mobile-First UI
 - Prioritize touch-friendly, small-screen mobile layouts.
+- All layouts should be adaptive and work well across different screen sizes.
 - Ensure high contrast, clear visual feedback, and fast referee workflows on the field.
 
 ### E. Material Design 3 Principles

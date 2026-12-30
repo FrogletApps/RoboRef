@@ -6,6 +6,7 @@ import 'package:drift/drift.dart' hide isNull;
 import 'package:drift/native.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:roboref/core/network/sync_client.dart';
 import 'package:roboref/database/app_database.dart';
 import 'package:roboref/features/incidents/models/note_edit_entry.dart';
 import 'package:roboref/features/incidents/state/incident_controller.dart';
@@ -1487,6 +1488,131 @@ void main() {
       expect(jsonDecode(unchanged.ruleCodesJson), ['<SG1>']);
       expect(unchanged.notes, 'Initial minor note');
       expect(unchanged.updatedAt, 1000);
+    });
+
+    test('SyncClient sends Bearer sessionToken on pull, push, and photo requests and omits it when null', () async {
+      final capturedAuth = <String, String?>{};
+      final mockClient = MockClient((request) async {
+        capturedAuth['${request.method} ${request.url.path}'] = request.headers['authorization'];
+        if (request.url.path == '/api/sync/pull') {
+          return http.Response(
+            jsonEncode({'sku': 'SKU1', 'latestVersion': 0, 'changes': []}),
+            200,
+          );
+        }
+        if (request.url.path == '/api/sync/push') {
+          return http.Response(
+            jsonEncode({'success': true, 'latestVersion': 1, 'appliedCount': 1}),
+            200,
+          );
+        }
+        if (request.method == 'GET' && request.url.path.startsWith('/api/photos/')) {
+          return http.Response.bytes(Uint8List.fromList([1, 2, 3]), 200, headers: {'content-type': 'image/jpeg'});
+        }
+        return http.Response('{}', 200);
+      });
+
+      final sampleNote = IncidentNote(
+        id: 'n1',
+        sku: 'SKU1',
+        teamNumber: '111A',
+        matchId: null,
+        ruleCodesJson: jsonEncode(['<G1>']),
+        severity: 'minor',
+        notes: 'test',
+        refereeName: 'Alice',
+        deviceId: 'dev-1',
+        createdAt: 1,
+        updatedAt: 1,
+        editHistoryJson: '[]',
+        photoIdsJson: '[]',
+        reportsJson: '[]',
+        forJudges: false,
+        isDeleted: false,
+        version: 0,
+        isSynced: false,
+      );
+
+      final tokenClient = SyncClient(
+        baseUrl: 'https://test.roboref.app',
+        deviceId: 'dev-1',
+        sessionToken: 'sync-secret-tok',
+        httpClient: mockClient,
+      );
+      await tokenClient.pullChangesResult(sku: 'SKU1', sinceVersion: 0, shareId: 'S1');
+      await tokenClient.pushChanges(sku: 'SKU1', localNotes: [sampleNote], shareId: 'S1');
+      await tokenClient.uploadPhoto(
+        id: 'p1',
+        noteId: 'n1',
+        sku: 'SKU1',
+        shareId: 'S1',
+        bytes: Uint8List.fromList([1, 2, 3]),
+      );
+      await tokenClient.downloadPhoto(id: 'p1', sku: 'SKU1', shareId: 'S1');
+      await tokenClient.deletePhoto(id: 'p1', sku: 'SKU1', shareId: 'S1');
+
+      expect(capturedAuth['GET /api/sync/pull'], 'Bearer sync-secret-tok');
+      expect(capturedAuth['POST /api/sync/push'], 'Bearer sync-secret-tok');
+      expect(capturedAuth['POST /api/photos/upload'], 'Bearer sync-secret-tok');
+      expect(capturedAuth['GET /api/photos/p1'], 'Bearer sync-secret-tok');
+      expect(capturedAuth['DELETE /api/photos/p1'], 'Bearer sync-secret-tok');
+
+      capturedAuth.clear();
+      final legacyClient = SyncClient(
+        baseUrl: 'https://test.roboref.app',
+        deviceId: 'dev-1',
+        httpClient: mockClient,
+      );
+      await legacyClient.pullChangesResult(sku: 'SKU1', sinceVersion: 0, shareId: 'S1');
+      await legacyClient.pushChanges(sku: 'SKU1', localNotes: [sampleNote], shareId: 'S1');
+      expect(capturedAuth['GET /api/sync/pull'], isNull);
+      expect(capturedAuth['POST /api/sync/push'], isNull);
+    });
+
+    test('IncidentController sends persisted shareSessionToken and disconnects cleanly on 403 pull', () async {
+      const sku = 'RE-V5RC-24-1234';
+      await db.updateEventShareState(
+        sku,
+        isShared: true,
+        shareId: 'TOK99',
+        shareRole: 'member',
+        shareSessionToken: const Value('persisted-sync-tok'),
+      );
+
+      String? pullAuth;
+      var statusCalled = false;
+      final mockClient = MockClient((request) async {
+        if (request.url.path == '/api/sync/pull') {
+          pullAuth = request.headers['authorization'];
+          return http.Response(jsonEncode({'error': 'Not a member'}), 403);
+        }
+        if (request.url.path == '/api/share/status') {
+          statusCalled = true;
+          expect(request.headers['authorization'], 'Bearer persisted-sync-tok');
+          return http.Response(jsonEncode({'isParticipant': false}), 403);
+        }
+        return http.Response('{}', 200);
+      });
+
+      // Override settings http client too so ShareController uses the same mock
+      final combinedContainer = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(db),
+          syncClientHttpClientProvider.overrideWithValue(mockClient),
+          syncSettingsHttpClientProvider.overrideWithValue(mockClient),
+        ],
+      );
+      addTearDown(combinedContainer.dispose);
+
+      await combinedContainer.read(incidentControllerProvider.notifier).triggerSync();
+
+      expect(pullAuth, 'Bearer persisted-sync-tok');
+      expect(statusCalled, isTrue);
+      final event = await db.getEventBySku(sku);
+      expect(event!.isShared, isFalse);
+      expect(event.shareSessionToken, isNull);
+      expect(combinedContainer.read(syncSettingsProvider).lastError, isNull);
     });
   });
 }

@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:qr_flutter/qr_flutter.dart';
+import '../../../core/widgets/qr_image_view.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/sku_utils.dart';
@@ -807,6 +807,7 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
       fallbackHostName: context.l10n.commonHeadReferee,
     );
     final participantCount = participants.length;
+    final otherParticipantCount = participantCount > 1 ? participantCount - 1 : 0;
     final resolution = ref.watch(refereeNameResolutionProvider);
     final totalReportCount = ref.watch(totalReportCountProvider);
     final unreadReportCount = ref.watch(unreadReportCountProvider);
@@ -1010,10 +1011,9 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
                     padding: const EdgeInsets.all(8),
                     child: QrImageView(
                       data: joinUrl,
-                      version: QrVersions.auto,
                       size: 160,
                       backgroundColor: Colors.white,
-                      errorCorrectionLevel: QrErrorCorrectLevel.M,
+                      errorCorrectionLevel: QrErrorCorrectLevel.medium,
                     ),
                   ),
                 ),
@@ -1280,11 +1280,11 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
               side: BorderSide(color: isDark ? Colors.red.shade300 : Colors.red.shade800),
               padding: const EdgeInsets.symmetric(vertical: 12),
             ),
-            onPressed: () => _handleAdminLeave(context, participantCount),
+            onPressed: () => _handleAdminLeave(context, otherParticipantCount),
             icon: const Icon(Icons.delete_forever, size: 20),
             label: Text(context.l10n.eventShareCloseAndDeleteButton),
           ),
-          if (participantCount > 1) ...[
+          if (otherParticipantCount > 0) ...[
             const SizedBox(height: 6),
             Text(
               context.l10n.eventShareAdminCannotLeaveNote,
@@ -1429,8 +1429,8 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
     );
   }
 
-  void _handleAdminLeave(BuildContext context, int participantCount) {
-    if (participantCount > 1) {
+  void _handleAdminLeave(BuildContext context, int otherParticipantCount) {
+    if (otherParticipantCount > 0) {
       showDialog(
         context: context,
         builder: (ctx) => AlertDialog(
@@ -1442,7 +1442,7 @@ class _EventShareSheetState extends ConsumerState<EventShareSheet> {
             ],
           ),
           content: Text(
-            ctx.l10n.eventShareCannotLeaveContent(participantCount),
+            ctx.l10n.eventShareCannotLeaveContent(otherParticipantCount),
           ),
           actions: [
             ElevatedButton(
