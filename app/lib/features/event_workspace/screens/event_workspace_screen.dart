@@ -422,7 +422,7 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
       context.l10n.workspaceTitleTeamHistories,
       context.l10n.workspaceTitleNotes,
       context.l10n.workspaceTitleRules,
-      context.l10n.workspaceTitleManage,
+      context.l10n.workspaceTitleSettings,
     ];
 
     final isReloadingMatches = ref.watch(matchScheduleControllerProvider);
@@ -753,9 +753,9 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
             label: context.l10n.workspaceNavRules,
           ),
           NavigationDestination(
-            icon: const Icon(Icons.cloud_outlined),
-            selectedIcon: const Icon(Icons.cloud),
-            label: context.l10n.workspaceNavManage,
+            icon: const Icon(Icons.settings_outlined),
+            selectedIcon: const Icon(Icons.settings),
+            label: context.l10n.workspaceNavSettings,
           ),
         ],
       ),

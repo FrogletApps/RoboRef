@@ -601,9 +601,9 @@
   "@workspaceTitleRules": {
     "description": "AppBar title for the Game Rules Summary tab"
   },
-  "workspaceTitleManage": "Manage & Sync",
-  "@workspaceTitleManage": {
-    "description": "AppBar title for the Manage & Sync tab"
+  "workspaceTitleSettings": "Settings",
+  "@workspaceTitleSettings": {
+    "description": "AppBar title for the Settings tab"
   },
   "workspaceNavMatches": "Matches",
   "@workspaceNavMatches": {
@@ -621,9 +621,9 @@
   "@workspaceNavRules": {
     "description": "Bottom navigation label for the Rules tab"
   },
-  "workspaceNavManage": "Manage",
-  "@workspaceNavManage": {
-    "description": "Bottom navigation label for the Manage tab"
+  "workspaceNavSettings": "Settings",
+  "@workspaceNavSettings": {
+    "description": "Bottom navigation label for the Settings tab"
   },
   "workspaceRefreshMatchesTooltip": "Refresh Matches",
   "@workspaceRefreshMatchesTooltip": {
@@ -1616,11 +1616,11 @@
   },
   "settingsCurrentEventSection": "Current Event",
   "@settingsCurrentEventSection": {
-    "description": "Section header at the top of the Manage tab showing the active event"
+    "description": "Section header at the top of the Settings tab showing the active event"
   },
   "settingsSwitchEventButton": "Switch Event",
   "@settingsSwitchEventButton": {
-    "description": "Button label on the Manage tab to leave the current event and switch to another event"
+    "description": "Button label on the Settings tab to leave the current event and switch to another event"
   },
   "settingsAppearanceSection": "Appearance",
   "@settingsAppearanceSection": {
