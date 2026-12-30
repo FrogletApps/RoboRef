@@ -22,7 +22,11 @@
     "test:worker": "node --test worker/privacy.test.ts"
   },
   "devDependencies": {
-    "cf": "^1.1.0",
-    "wrangler": "^4.173.1"
+    "cf": "^1.4.0",
+    "wrangler": "^4.177.0"
+  },
+  "allowScripts": {
+    "workerd@1.20261208.1": true,
+    "workerd@1.20261217.1": true
   }
 }

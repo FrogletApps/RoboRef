@@ -20,16 +20,21 @@ class ShareRealtimeTarget {
   final String shareId;
   final String sku;
   final String deviceId;
+  final String? sessionToken;
 
   ShareRealtimeTarget({
     required String serverUrl,
     required String shareId,
     required String sku,
     required String deviceId,
+    String? sessionToken,
   })  : serverUrl = normalizeServerBaseUrl(serverUrl),
         shareId = shareId.trim().toUpperCase(),
         sku = sku.trim().toUpperCase(),
-        deviceId = deviceId.trim();
+        deviceId = deviceId.trim(),
+        sessionToken = (sessionToken != null && sessionToken.trim().isNotEmpty)
+            ? sessionToken.trim()
+            : null;
 
   bool get isValid =>
       serverUrl.isNotEmpty &&
@@ -44,18 +49,19 @@ class ShareRealtimeTarget {
         other.serverUrl == serverUrl &&
         other.shareId == shareId &&
         other.sku == sku &&
-        other.deviceId == deviceId;
+        other.deviceId == deviceId &&
+        other.sessionToken == sessionToken;
   }
 
   @override
-  int get hashCode => Object.hash(serverUrl, shareId, sku, deviceId);
+  int get hashCode => Object.hash(serverUrl, shareId, sku, deviceId, sessionToken);
 }
 
 /// Manages a resilient real-time notification stream (SSE or WebSocket) for
 /// an active shared event, with exponential backoff, heartbeats, self-echo
 /// filtering, event debouncing, and seamless polling fallback.
 class ShareRealtimeService {
-  static const Set<int> _terminalCloseCodes = {4003, 4004, 4010};
+  static const Set<int> _terminalCloseCodes = {4001, 4003, 4004, 4010};
 
   final ShareRealtimeTransport transport;
   final void Function(ShareRealtimeStatus status) onStatusChanged;
@@ -232,6 +238,7 @@ class ShareRealtimeService {
         shareId: target.shareId,
         deviceId: target.deviceId,
         sku: target.sku,
+        sessionToken: target.sessionToken,
       );
       result = await transport.connectWebSocket(
         uri: wsUri,
@@ -258,6 +265,7 @@ class ShareRealtimeService {
       );
       result = await transport.connectSse(
         uri: httpUri,
+        sessionToken: target.sessionToken,
         connectTimeout: connectTimeout,
       );
       if (!_isCurrent(gen)) {
@@ -273,6 +281,7 @@ class ShareRealtimeService {
           shareId: target.shareId,
           deviceId: target.deviceId,
           sku: target.sku,
+          sessionToken: target.sessionToken,
         );
         result = await transport.connectWebSocket(
           uri: wsUri,

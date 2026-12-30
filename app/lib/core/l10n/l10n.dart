@@ -37,6 +37,45 @@ extension AppLocalizationsX on BuildContext {
   AppLocalizations get l10n => Localizations.of<AppLocalizations>(this, AppLocalizations) ?? _fallbackL10n;
 }
 
+final RegExp _htmlDocStartPattern = RegExp(
+  r'^(?:<!doctype\s+html\b|<html(?:\s|>)|<head(?:\s|>)|<body(?:\s|>))',
+  caseSensitive: false,
+);
+
+final RegExp _htmlDocTagPattern = RegExp(
+  r'(?:<!doctype\s+html\b|<html(?:\s|>)|<head(?:\s|>)|<body(?:\s|>))',
+  caseSensitive: false,
+);
+
+/// Returns `true` when [content] appears to be an HTML document (for example,
+/// a single-page-application `index.html` fallback returned for a missing asset).
+bool isLikelyHtmlDocument(String content) {
+  final normalized = content.replaceFirst('\uFEFF', '').trimLeft();
+  if (normalized.isEmpty) {
+    return false;
+  }
+
+  final snippet = normalized.length > 2048 ? normalized.substring(0, 2048) : normalized;
+  if (_htmlDocStartPattern.hasMatch(snippet)) {
+    return true;
+  }
+  if (snippet.startsWith('<!--') && _htmlDocTagPattern.hasMatch(snippet)) {
+    return true;
+  }
+  return false;
+}
+
+/// Checks whether [assetPath] is listed in [bundle]'s [AssetManifest].
+/// Returns `null` when the manifest cannot be loaded (e.g. unit-test fake bundles).
+Future<bool?> isAssetBundled(AssetBundle bundle, String assetPath) async {
+  try {
+    final manifest = await AssetManifest.loadFromAssetBundle(bundle);
+    return manifest.getAssetVariants(assetPath) != null;
+  } catch (_) {
+    return null;
+  }
+}
+
 /// Loads a localized text/markdown asset with graceful fallback to the base asset path.
 /// For example, given `'assets/privacy.md'` and locale `Locale('fr', 'CA')`, tries:
 /// 1. `'assets/privacy_fr_CA.md'`
@@ -64,15 +103,26 @@ Future<String> loadLocalizedAssetString(
     ];
 
     for (final candidate in candidates) {
+      final bundled = await isAssetBundled(effectiveBundle, candidate);
+      if (bundled == false) {
+        continue;
+      }
       try {
-        return await effectiveBundle.loadString(candidate, cache: false);
+        final raw = await effectiveBundle.loadString(candidate, cache: false);
+        if (raw.trim().isNotEmpty && !isLikelyHtmlDocument(raw)) {
+          return raw;
+        }
       } catch (_) {
         // Fallback to next candidate
       }
     }
   }
 
-  return await effectiveBundle.loadString(baseAssetPath, cache: false);
+  final raw = await effectiveBundle.loadString(baseAssetPath, cache: false);
+  if (isLikelyHtmlDocument(raw)) {
+    throw FlutterError('Unable to load asset: $baseAssetPath (received HTML fallback)');
+  }
+  return raw;
 }
 
 /// Translates a canonical VEX rule group category name into its localized display label,

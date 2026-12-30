@@ -18,6 +18,8 @@ class EventShareState {
   final bool isShared;
   final String? shareId;
   final ShareRole? role;
+  final String? sessionToken;
+  final String? adminToken;
   final String? adminRefereeName;
   final String? adminDeviceId;
   final int? escalateToDqThreshold;
@@ -34,6 +36,8 @@ class EventShareState {
     this.isShared = false,
     this.shareId,
     this.role,
+    this.sessionToken,
+    this.adminToken,
     this.adminRefereeName,
     this.adminDeviceId,
     this.escalateToDqThreshold,
@@ -45,6 +49,22 @@ class EventShareState {
     this.existingShares = const [],
     this.isSessionTimedOut = false,
   });
+
+  String? get effectiveSessionToken {
+    final primary = sessionToken?.trim();
+    if (primary != null && primary.isNotEmpty) return primary;
+    final fallback = adminToken?.trim();
+    if (fallback != null && fallback.isNotEmpty) return fallback;
+    return null;
+  }
+
+  String? get effectiveAdminToken {
+    final primary = adminToken?.trim();
+    if (primary != null && primary.isNotEmpty) return primary;
+    final fallback = sessionToken?.trim();
+    if (fallback != null && fallback.isNotEmpty) return fallback;
+    return null;
+  }
 
   List<ShareParticipantModel> effectiveParticipants({
     String? localDeviceId,
@@ -111,6 +131,8 @@ class EventShareState {
     bool? isShared,
     String? shareId,
     ShareRole? role,
+    Object? sessionToken = _unset,
+    Object? adminToken = _unset,
     String? adminRefereeName,
     String? adminDeviceId,
     Object? escalateToDqThreshold = _unset,
@@ -127,6 +149,12 @@ class EventShareState {
       isShared: isShared ?? this.isShared,
       shareId: shareId ?? this.shareId,
       role: role ?? this.role,
+      sessionToken: identical(sessionToken, _unset)
+          ? this.sessionToken
+          : sessionToken as String?,
+      adminToken: identical(adminToken, _unset)
+          ? this.adminToken
+          : adminToken as String?,
       adminRefereeName: adminRefereeName ?? this.adminRefereeName,
       adminDeviceId: adminDeviceId ?? this.adminDeviceId,
       escalateToDqThreshold: identical(escalateToDqThreshold, _unset)
@@ -367,6 +395,7 @@ class ShareController extends Notifier<EventShareState> {
             refereeName: trimmed,
             shareId: event.shareId,
             sku: event.sku,
+            sessionToken: event.shareSessionToken ?? event.shareAdminToken,
           );
           if (updatedSession != null) {
             await _persistSessionRefereeNames(updatedSession);
@@ -389,6 +418,7 @@ class ShareController extends Notifier<EventShareState> {
           refereeName: trimmed,
           shareId: state.shareId,
           sku: state.sku,
+          sessionToken: state.effectiveSessionToken,
         );
         if (updatedSession != null) {
           await _persistSessionRefereeNames(updatedSession);
@@ -439,6 +469,8 @@ class ShareController extends Notifier<EventShareState> {
           isShared: true,
           shareId: event.shareId,
           role: role,
+          sessionToken: event.shareSessionToken,
+          adminToken: event.shareAdminToken,
           adminRefereeName: event.adminRefereeName,
           adminDeviceId: resolvedAdminDeviceId,
           escalateToDqThreshold: event.escalateToDqThreshold,
@@ -512,6 +544,8 @@ class ShareController extends Notifier<EventShareState> {
           isShared: true,
           shareId: session.id,
           shareRole: 'admin',
+          shareSessionToken: Value(result.sessionToken),
+          shareAdminToken: Value(result.adminToken),
           adminRefereeName: session.adminRefereeName,
           adminDeviceId: session.adminDeviceId,
           escalateToDqThreshold: Value(effectiveThreshold),
@@ -526,6 +560,8 @@ class ShareController extends Notifier<EventShareState> {
           isShared: true,
           shareId: session.id,
           role: ShareRole.admin,
+          sessionToken: result.sessionToken,
+          adminToken: result.adminToken,
           adminRefereeName: session.adminRefereeName,
           adminDeviceId: session.adminDeviceId,
           escalateToDqThreshold: effectiveThreshold,
@@ -575,7 +611,7 @@ class ShareController extends Notifier<EventShareState> {
     state = state.copyWith(sku: sku, isLoading: true, errorMessage: null);
 
     try {
-      final session = await _clientForSku(sku).joinShareSession(
+      final joinResult = await _clientForSku(sku).joinShareSessionResult(
         shareId: shareId.trim().toUpperCase(),
         sku: sku,
         deviceId: _settings.deviceId,
@@ -583,6 +619,7 @@ class ShareController extends Notifier<EventShareState> {
       );
       if (!ref.mounted) return false;
 
+      final session = joinResult.session;
       if (session != null) {
         final role = session.adminDeviceId == _settings.deviceId ? ShareRole.admin : ShareRole.member;
         final existingEvent = await _db.getEventBySku(sku);
@@ -596,6 +633,8 @@ class ShareController extends Notifier<EventShareState> {
           isShared: true,
           shareId: session.id,
           shareRole: role.name,
+          shareSessionToken: Value(joinResult.sessionToken),
+          shareAdminToken: Value(joinResult.adminToken),
           adminRefereeName: session.adminRefereeName,
           adminDeviceId: session.adminDeviceId,
           escalateToDqThreshold: session.escalateToDqThreshold != null
@@ -611,6 +650,8 @@ class ShareController extends Notifier<EventShareState> {
           isShared: true,
           shareId: session.id,
           role: role,
+          sessionToken: joinResult.sessionToken,
+          adminToken: joinResult.adminToken,
           adminRefereeName: session.adminRefereeName,
           adminDeviceId: session.adminDeviceId,
           escalateToDqThreshold:
@@ -672,6 +713,7 @@ class ShareController extends Notifier<EventShareState> {
       final result = await _clientForSku(sku).leaveShareSession(
         shareId: shareId,
         deviceId: _settings.deviceId,
+        sessionToken: state.effectiveSessionToken,
       );
       if (!ref.mounted) return result;
 
@@ -731,6 +773,7 @@ class ShareController extends Notifier<EventShareState> {
         shareId: shareId,
         adminDeviceId: _settings.deviceId,
         targetDeviceId: targetDeviceId,
+        sessionToken: state.effectiveAdminToken,
       );
       if (!ref.mounted) return false;
 
@@ -799,6 +842,7 @@ class ShareController extends Notifier<EventShareState> {
         shareId: shareId,
         sku: sku,
         adminDeviceId: _settings.deviceId,
+        sessionToken: state.effectiveAdminToken,
       );
       if (!ref.mounted) return false;
 
@@ -864,6 +908,9 @@ class ShareController extends Notifier<EventShareState> {
           shareId: shareId,
           adminDeviceId: _settings.deviceId,
           escalateToDqThreshold: normalized,
+          sessionToken: (isStateForSku ? state.effectiveAdminToken : null) ??
+              event?.shareAdminToken ??
+              event?.shareSessionToken,
         );
         if (!ref.mounted) return true;
         if (updatedSession != null) {
@@ -891,19 +938,154 @@ class ShareController extends Notifier<EventShareState> {
     return true;
   }
 
+  /// Refresh share status and participants list for all events currently marked as shared.
+  Future<void> refreshAllSharedEventsStatus() async {
+    if (!ref.mounted) return;
+    try {
+      final sharedEvents = await _db.getSharedEvents();
+      for (final event in sharedEvents) {
+        if (!ref.mounted) return;
+        final shareId = event.shareId?.trim();
+        if (shareId == null || shareId.isEmpty) continue;
+        final statusResult = await _clientForSku(event.sku).getShareStatusResult(
+          shareId,
+          deviceId: _settings.deviceId,
+          sessionToken: event.shareSessionToken ?? event.shareAdminToken,
+        );
+        if (!ref.mounted) return;
+        await _applyShareStatusResult(
+          sku: event.sku,
+          shareId: shareId,
+          statusResult: statusResult,
+          isAdmin: ShareRole.fromString(event.shareRole) == ShareRole.admin,
+          currentAdminRefereeName: event.adminRefereeName,
+          currentEscalateToDqThreshold: event.escalateToDqThreshold,
+        );
+      }
+    } catch (_) {}
+  }
+
   /// Refresh share status and participants list from server
   Future<void> refreshShareStatus(String sku) async {
     if (!ref.mounted) return;
-    final shareId = state.shareId;
-    if (shareId == null || !state.isShared) return;
+    final cleanSku = sku.trim().toUpperCase();
+    final isStateForSku =
+        state.sku.trim().toUpperCase() == cleanSku && state.isShared;
 
-    try {
-      final statusResult = await _clientForSku(sku)
-          .getShareStatusResult(shareId, deviceId: _settings.deviceId);
+    String? shareId = isStateForSku ? state.shareId : null;
+    String? sessionToken = isStateForSku ? state.effectiveSessionToken : null;
+    var isAdmin = isStateForSku && state.role == ShareRole.admin;
+    String? currentAdminRefereeName = isStateForSku ? state.adminRefereeName : null;
+    int? currentEscalateToDqThreshold =
+        isStateForSku ? state.escalateToDqThreshold : null;
+
+    if (shareId == null || shareId.isEmpty) {
+      final event = await _db.getEventBySku(sku);
       if (!ref.mounted) return;
-      if (!state.isShared || state.shareId != shareId) return;
+      if (event == null || !event.isShared || event.shareId == null || event.shareId!.isEmpty) {
+        return;
+      }
+      shareId = event.shareId;
+      sessionToken = event.shareSessionToken ?? event.shareAdminToken;
+      isAdmin = ShareRole.fromString(event.shareRole) == ShareRole.admin;
+      currentAdminRefereeName = event.adminRefereeName;
+      currentEscalateToDqThreshold = event.escalateToDqThreshold;
+    }
 
-      if (statusResult.isEnded) {
+    final resolvedShareId = shareId!;
+    try {
+      final statusResult = await _clientForSku(sku).getShareStatusResult(
+        resolvedShareId,
+        deviceId: _settings.deviceId,
+        sessionToken: sessionToken,
+      );
+      if (!ref.mounted) return;
+      final isStillMatchingState =
+          state.sku.trim().toUpperCase() == cleanSku &&
+          (!state.isShared || state.shareId != resolvedShareId);
+      if (isStillMatchingState) return;
+
+      await _applyShareStatusResult(
+        sku: sku,
+        shareId: resolvedShareId,
+        statusResult: statusResult,
+        isAdmin: isAdmin,
+        currentAdminRefereeName: currentAdminRefereeName,
+        currentEscalateToDqThreshold: currentEscalateToDqThreshold,
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _applyShareStatusResult({
+    required String sku,
+    required String shareId,
+    required ShareStatusResult statusResult,
+    required bool isAdmin,
+    String? currentAdminRefereeName,
+    int? currentEscalateToDqThreshold,
+  }) async {
+    final cleanSku = sku.trim().toUpperCase();
+    final isStateForSku = state.sku.trim().toUpperCase() == cleanSku;
+
+    if (statusResult.isEnded) {
+      await _db.updateEventShareState(
+        sku,
+        isShared: false,
+        shareId: null,
+        shareRole: null,
+        adminRefereeName: null,
+        adminDeviceId: null,
+      );
+      await _setSessionTimedOut(sku, true);
+      if (!ref.mounted) return;
+      if (state.sku.trim().toUpperCase() != cleanSku) return;
+
+      state = EventShareState(
+        sku: sku,
+        isShared: false,
+        isSessionTimedOut: true,
+      );
+      return;
+    }
+
+    if (statusResult.isRemoved) {
+      await _db.updateEventShareState(
+        sku,
+        isShared: false,
+        shareId: null,
+        shareRole: null,
+        adminRefereeName: null,
+        adminDeviceId: null,
+      );
+      await _setSessionTimedOut(sku, false);
+      if (!ref.mounted) return;
+      if (state.sku.trim().toUpperCase() != cleanSku) return;
+
+      state = EventShareState(
+        sku: sku,
+        isShared: false,
+        isSessionTimedOut: false,
+        errorMessage: lookupL10n().errorRemovedFromSharedSession,
+      );
+      return;
+    }
+
+    final session = statusResult.session;
+    if (session != null) {
+      final hasPendingLocalEdit =
+          _hasUnsyncedNameChange || (_nameDebounceTimer?.isActive ?? false);
+      await _persistSessionRefereeNames(
+        session,
+        skipLocalDevice: hasPendingLocalEdit,
+      );
+      if (!ref.mounted) return;
+
+      final localDeviceId = _settings.deviceId.trim();
+      final isStillMember =
+          session.participants.any((p) => p.deviceId.trim() == localDeviceId);
+
+      if (!isStillMember) {
+        // Device was removed / kicked by admin
         await _db.updateEventShareState(
           sku,
           isShared: false,
@@ -912,110 +1094,84 @@ class ShareController extends Notifier<EventShareState> {
           adminRefereeName: null,
           adminDeviceId: null,
         );
-        await _setSessionTimedOut(sku, true);
+        await _setSessionTimedOut(sku, false);
         if (!ref.mounted) return;
-        if (state.sku.trim().toUpperCase() != sku.trim().toUpperCase()) return;
+        if (state.sku.trim().toUpperCase() != cleanSku) return;
 
         state = EventShareState(
           sku: sku,
           isShared: false,
-          isSessionTimedOut: true,
+          isSessionTimedOut: false,
+          errorMessage: lookupL10n().errorRemovedFromSharedSession,
         );
         return;
       }
 
-      final session = statusResult.session;
-      if (session != null) {
-        final hasPendingLocalEdit =
-            _hasUnsyncedNameChange || (_nameDebounceTimer?.isActive ?? false);
-        await _persistSessionRefereeNames(
-          session,
-          skipLocalDevice: hasPendingLocalEdit,
-        );
+      if (session.adminRefereeName.trim().isNotEmpty &&
+          session.adminRefereeName != currentAdminRefereeName) {
+        await _db.updateAdminRefereeName(sku, session.adminRefereeName);
         if (!ref.mounted) return;
+      }
 
-        final isStillMember = session.participants.any((p) => p.deviceId == _settings.deviceId);
+      if (_readSessionTimedOut(sku)) {
+        await _setSessionTimedOut(sku, false);
+        if (!ref.mounted) return;
+      }
 
-        if (!isStillMember) {
-          // Device was removed / kicked by admin
-          await _db.updateEventShareState(
-            sku,
-            isShared: false,
-            shareId: null,
-            shareRole: null,
-            adminRefereeName: null,
-            adminDeviceId: null,
-          );
-          if (!ref.mounted) return;
+      if (isStateForSku && state.isShared && state.shareId == shareId) {
+        state = state.copyWith(
+          participants: session.participants,
+          adminRefereeName: session.adminRefereeName,
+          adminDeviceId: session.adminDeviceId,
+          isSessionTimedOut: false,
+        );
+      }
 
-          state = EventShareState(
-            sku: sku,
-            isShared: false,
-            errorMessage: lookupL10n().errorRemovedFromSharedSession,
-          );
+      if (isAdmin &&
+          _hasUnsyncedThresholdChange &&
+          _pendingThresholdSku == cleanSku &&
+          _pendingThresholdValue != null) {
+        if (session.escalateToDqThreshold == _pendingThresholdValue) {
+          _hasUnsyncedThresholdChange = false;
+          _pendingThresholdSku = null;
+          _pendingThresholdValue = null;
         } else {
-          if (session.adminRefereeName.trim().isNotEmpty &&
-              session.adminRefereeName != state.adminRefereeName) {
-            await _db.updateAdminRefereeName(sku, session.adminRefereeName);
-            if (!ref.mounted) return;
-          }
-
-          if (_readSessionTimedOut(sku)) {
-            await _setSessionTimedOut(sku, false);
-            if (!ref.mounted) return;
-          }
-
-          state = state.copyWith(
-            participants: session.participants,
-            adminRefereeName: session.adminRefereeName,
-            adminDeviceId: session.adminDeviceId,
-            isSessionTimedOut: false,
-          );
-
-          final cleanSku = sku.trim().toUpperCase();
-          if (state.role == ShareRole.admin &&
-              _hasUnsyncedThresholdChange &&
-              _pendingThresholdSku == cleanSku &&
-              _pendingThresholdValue != null) {
-            if (session.escalateToDqThreshold == _pendingThresholdValue) {
-              _hasUnsyncedThresholdChange = false;
-              _pendingThresholdSku = null;
-              _pendingThresholdValue = null;
-            } else {
-              unawaited(updateEventEscalateToDqThreshold(sku, _pendingThresholdValue!));
-            }
-          } else if (session.escalateToDqThreshold != null) {
-            final serverThreshold = session.escalateToDqThreshold!;
-            if (serverThreshold != state.escalateToDqThreshold) {
-              await _db.updateEventEscalateToDqThreshold(cleanSku, serverThreshold);
-              if (!ref.mounted) return;
-              state = state.copyWith(escalateToDqThreshold: serverThreshold);
-            }
-          }
-
-          final localParticipant = session.participants
-              .where((p) => p.deviceId == _settings.deviceId)
-              .firstOrNull;
-          if (localParticipant != null) {
-            final serverLocalName = localParticipant.refereeName.trim();
-            if (_hasUnsyncedNameChange) {
-              final desiredName = _effectiveRefereeName;
-              if (serverLocalName != desiredName) {
-                unawaited(updateRefereeName(desiredName));
-              } else {
-                _hasUnsyncedNameChange = false;
-              }
-            } else if (!(_nameDebounceTimer?.isActive ?? false) &&
-                serverLocalName.isNotEmpty &&
-                serverLocalName != _effectiveRefereeName) {
-              // Name was updated remotely (e.g. renamed by session admin)
-              _lastCommittedName = serverLocalName;
-              ref.read(syncSettingsProvider.notifier).setRefereeName(serverLocalName);
-            }
+          unawaited(updateEventEscalateToDqThreshold(sku, _pendingThresholdValue!));
+        }
+      } else if (session.escalateToDqThreshold != null) {
+        final serverThreshold = session.escalateToDqThreshold!;
+        if (serverThreshold != currentEscalateToDqThreshold) {
+          await _db.updateEventEscalateToDqThreshold(cleanSku, serverThreshold);
+          if (!ref.mounted) return;
+          if (state.sku.trim().toUpperCase() == cleanSku &&
+              state.isShared &&
+              state.shareId == shareId) {
+            state = state.copyWith(escalateToDqThreshold: serverThreshold);
           }
         }
       }
-    } catch (_) {}
+
+      final localParticipant = session.participants
+          .where((p) => p.deviceId.trim() == localDeviceId)
+          .firstOrNull;
+      if (localParticipant != null) {
+        final serverLocalName = localParticipant.refereeName.trim();
+        if (_hasUnsyncedNameChange) {
+          final desiredName = _effectiveRefereeName;
+          if (serverLocalName != desiredName) {
+            unawaited(updateRefereeName(desiredName));
+          } else {
+            _hasUnsyncedNameChange = false;
+          }
+        } else if (!(_nameDebounceTimer?.isActive ?? false) &&
+            serverLocalName.isNotEmpty &&
+            serverLocalName != _effectiveRefereeName) {
+          // Name was updated remotely (e.g. renamed by session admin)
+          _lastCommittedName = serverLocalName;
+          ref.read(syncSettingsProvider.notifier).setRefereeName(serverLocalName);
+        }
+      }
+    }
   }
 }
 

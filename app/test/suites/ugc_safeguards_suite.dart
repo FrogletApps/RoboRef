@@ -255,12 +255,16 @@ void main() {
       expect(find.text('Debug Mode'), findsOneWidget);
       expect(find.text('Emulate iOS'), findsOneWidget);
 
-      // Initially Change Log is visible on non-iOS; toggling Emulate iOS hides Change Log
+      // Initially Change Log is visible on non-iOS and Acceptable Use Agreement is visible;
+      // toggling Emulate iOS hides Change Log and View Source while keeping Acceptable Use Agreement visible
       expect(prefs.getBool('debug_emulate_ios') ?? false, isFalse);
+      expect(find.byKey(const ValueKey('settings_acceptable_use_tile')), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('debug_emulate_ios_checkbox')));
       await tester.pumpAndSettle();
       expect(prefs.getBool('debug_emulate_ios'), isTrue);
       expect(find.text('Change Log'), findsNothing);
+      expect(find.text('View Source'), findsNothing);
+      expect(find.byKey(const ValueKey('settings_acceptable_use_tile')), findsOneWidget);
     });
   });
 
@@ -327,6 +331,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('acceptable_use_agreement_dialog')), findsOneWidget);
       expect(find.text('Acceptable Use Agreement'), findsOneWidget);
+      expect(find.textContaining('reports@roboref.app'), findsOneWidget);
 
       // Cancel -> share NOT created
       await tester.tap(find.byKey(const ValueKey('acceptable_use_cancel_button')));
@@ -464,6 +469,141 @@ void main() {
       expect(reports.length, 1);
       expect(reports.first.reportedBy, 'Admin Jane');
       expect(reports.first.reportedByDeviceId, 'dev-admin');
+    });
+
+    testWidgets('Local-only event hides Report Content menu for all notes', (tester) async {
+      await db.updateEventShareState(sku, isShared: false);
+      final createdMs = DateTime(2026, 10, 24, 10, 15, 30).millisecondsSinceEpoch;
+
+      await db.into(db.incidentNotes).insert(
+            IncidentNotesCompanion.insert(
+              id: 'note-local-own',
+              sku: sku,
+              teamNumber: '1114A',
+              matchId: const Value('Q 1'),
+              ruleCodesJson: '["SG1"]',
+              severity: 'minor',
+              notes: 'My local note',
+              refereeName: 'Admin Jane',
+              deviceId: 'dev-admin',
+              createdAt: createdMs,
+              updatedAt: createdMs,
+            ),
+          );
+      await db.into(db.incidentNotes).insert(
+            IncidentNotesCompanion.insert(
+              id: 'note-local-other',
+              sku: sku,
+              teamNumber: '254A',
+              matchId: const Value('Q 2'),
+              ruleCodesJson: '["SG2"]',
+              severity: 'minor',
+              notes: 'Peer note in local event',
+              refereeName: 'Ref Alice',
+              deviceId: 'dev-alice',
+              createdAt: createdMs + 1000,
+              updatedAt: createdMs + 1000,
+            ),
+          );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            databaseProvider.overrideWithValue(db),
+            syncSettingsHttpClientProvider.overrideWithValue(mockHttp),
+            syncClientHttpClientProvider.overrideWithValue(mockHttp),
+          ],
+          child: const MaterialApp(
+            home: IncidentLoggerScreen(showAppBar: true),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('My local note'), findsOneWidget);
+      expect(find.text('Peer note in local event'), findsOneWidget);
+      expect(find.byIcon(Icons.edit_outlined), findsNWidgets(2));
+      expect(find.byIcon(Icons.delete_outline), findsNWidgets(2));
+
+      expect(find.byKey(const ValueKey('note_more_menu_note-local-own')), findsNothing);
+      expect(find.byKey(const ValueKey('note_more_menu_note-local-other')), findsNothing);
+      expect(find.byIcon(Icons.more_vert), findsNothing);
+    });
+
+    testWidgets(
+        'Shared event hides Report Content on own notes, shows it on others, and hides it when sharing ends',
+        (tester) async {
+      final createdMs = DateTime(2026, 10, 24, 10, 15, 30).millisecondsSinceEpoch;
+
+      await db.into(db.incidentNotes).insert(
+            IncidentNotesCompanion.insert(
+              id: 'note-own',
+              sku: sku,
+              teamNumber: '1114A',
+              matchId: const Value('Q 3'),
+              ruleCodesJson: '["SG1"]',
+              severity: 'minor',
+              notes: 'My own note in shared event',
+              refereeName: 'Admin Jane',
+              deviceId: 'dev-admin',
+              createdAt: createdMs,
+              updatedAt: createdMs,
+            ),
+          );
+      await db.into(db.incidentNotes).insert(
+            IncidentNotesCompanion.insert(
+              id: 'note-other',
+              sku: sku,
+              teamNumber: '254A',
+              matchId: const Value('Q 4'),
+              ruleCodesJson: '["SG2"]',
+              severity: 'minor',
+              notes: 'Other referee note in shared event',
+              refereeName: 'Ref Alice',
+              deviceId: 'dev-alice',
+              createdAt: createdMs + 1000,
+              updatedAt: createdMs + 1000,
+            ),
+          );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            databaseProvider.overrideWithValue(db),
+            syncSettingsHttpClientProvider.overrideWithValue(mockHttp),
+            syncClientHttpClientProvider.overrideWithValue(mockHttp),
+          ],
+          child: const MaterialApp(
+            home: IncidentLoggerScreen(showAppBar: true),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Own note does not show Report Content overflow menu
+      expect(find.byKey(const ValueKey('note_more_menu_note-own')), findsNothing);
+
+      // Other participant's note shows Report Content overflow menu
+      final otherMoreButton = find.byKey(const ValueKey('note_more_menu_note-other'));
+      expect(otherMoreButton, findsOneWidget);
+      await tester.tap(otherMoreButton);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('note_report_content_note-other')), findsOneWidget);
+      expect(find.text('Report Content'), findsOneWidget);
+
+      // Dismiss popup menu
+      await tester.tapAt(Offset.zero);
+      await tester.pumpAndSettle();
+
+      // When sharing ends, Report Content overflow menu hides reactively
+      await db.updateEventShareState(sku, isShared: false);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('note_more_menu_note-other')), findsNothing);
+      expect(find.byIcon(Icons.more_vert), findsNothing);
     });
 
     testWidgets(
