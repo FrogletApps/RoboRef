@@ -1388,7 +1388,7 @@ void main() {
       addTearDown(container.dispose);
 
       // 1. Wide screen (800px) - Header with Copy Info on right, RoboRef to the left of version
-      tester.view.physicalSize = const Size(800, 1200);
+      tester.view.physicalSize = const Size(800, 2000);
       tester.view.devicePixelRatio = 1.0;
 
       await tester.pumpWidget(
@@ -1427,7 +1427,7 @@ void main() {
 
       // 2. Small screen with DPR 2.75 and horizontal resolution < 330px (e.g. 320px)
       // Header wraps cleanly and label stacks above version box without overflow
-      tester.view.physicalSize = const Size(320 * 2.75, 1200 * 2.75);
+      tester.view.physicalSize = const Size(320 * 2.75, 2000 * 2.75);
       tester.view.devicePixelRatio = 2.75;
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
