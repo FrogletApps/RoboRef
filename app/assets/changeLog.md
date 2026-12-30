@@ -6,6 +6,7 @@
 - **Settings**: Hid the View Source option on iOS.
 - **Contact Us**: Automatically copy the support email address to your clipboard if no email app is available.
 - **Change Log**: Fixed an issue where unexpected placeholder text could appear in the Unreleased section.
+- **Acceptable Use Agreement**: Added an Acceptable Use Agreement option under Settings → About RoboRef and included the developer abuse contact email.
 
 ## 2026.12.28+554
 
