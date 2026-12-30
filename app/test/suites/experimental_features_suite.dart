@@ -341,6 +341,13 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await tester.scrollUntilVisible(
+        find.text('Enable extra features that may not work as intended'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+
       expect(find.text('Experimental Features'), findsOneWidget);
       expect(find.text('Enable extra features that may not work as intended'), findsOneWidget);
       expect(
@@ -377,6 +384,13 @@ void main() {
             home: SettingsScreen(),
           ),
         ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.text('Enable extra features that may not work as intended'),
+        300,
+        scrollable: find.byType(Scrollable).first,
       );
       await tester.pumpAndSettle();
 
