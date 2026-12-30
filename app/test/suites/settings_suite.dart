@@ -900,7 +900,7 @@ void main() {
     });
 
     testWidgets('displays "VEX Events Page" and "Switch Event" buttons inside "Current Event" card and hides "Event Information" when on event manage page', (tester) async {
-      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
         tester.view.resetPhysicalSize();
@@ -995,7 +995,7 @@ void main() {
     });
 
     testWidgets('toggling Experimental Features prompts confirmation warning and gates Import Event Data', (tester) async {
-      tester.view.physicalSize = const Size(800, 1800);
+      tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
         tester.view.resetPhysicalSize();

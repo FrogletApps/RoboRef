@@ -762,12 +762,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(context.l10n.settingsServerStatusLabel, style: const TextStyle(fontWeight: FontWeight.bold)),
-                            _buildConnectionBadge(context, settings.connectionStatus, settings.serverUrl),
-                          ],
+                        SizedBox(
+                          width: double.infinity,
+                          child: Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 8,
+                            runSpacing: 4,
+                            children: [
+                              Text(context.l10n.settingsServerStatusLabel, style: const TextStyle(fontWeight: FontWeight.bold)),
+                              _buildConnectionBadge(context, settings.connectionStatus, settings.serverUrl),
+                            ],
+                          ),
                         ),
                         if (settings.lastConnectionMessage != null) ...[
                           const SizedBox(height: 6),
@@ -805,21 +811,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           ),
                         ],
                         const SizedBox(height: 8),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(context.l10n.settingsSyncStatusLabel, style: const TextStyle(fontWeight: FontWeight.bold)),
-                            if (settings.isSyncing)
-                              Row(
-                                children: [
-                                  const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
-                                  const SizedBox(width: 6),
-                                  Text(context.l10n.settingsSyncingStatus, style: TextStyle(color: infoBlue)),
-                                ],
-                              )
-                            else
-                              Text(context.l10n.settingsIdleReadyStatus, style: TextStyle(color: successGreen, fontWeight: FontWeight.bold)),
-                          ],
+                        SizedBox(
+                          width: double.infinity,
+                          child: Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 8,
+                            runSpacing: 4,
+                            children: [
+                              Text(context.l10n.settingsSyncStatusLabel, style: const TextStyle(fontWeight: FontWeight.bold)),
+                              if (settings.isSyncing)
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
+                                    const SizedBox(width: 6),
+                                    Text(context.l10n.settingsSyncingStatus, style: TextStyle(color: infoBlue)),
+                                  ],
+                                )
+                              else
+                                Text(context.l10n.settingsIdleReadyStatus, style: TextStyle(color: successGreen, fontWeight: FontWeight.bold)),
+                            ],
+                          ),
                         ),
                         const SizedBox(height: 6),
                         Text(context.l10n.settingsDeviceUuid(settings.deviceId), style: TextStyle(fontSize: 11, color: colorScheme.onSurfaceVariant)),
@@ -1388,9 +1401,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             children: [
               Icon(Icons.wifi, size: 14, color: Colors.green.shade900),
               const SizedBox(width: 4),
-              Text(
-                isLocalhost ? context.l10n.settingsBadgeLocalhost : context.l10n.settingsBadgeVenueLan,
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.green.shade900),
+              Flexible(
+                child: Text(
+                  isLocalhost ? context.l10n.settingsBadgeLocalhost : context.l10n.settingsBadgeVenueLan,
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.green.shade900),
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ],
           ),
@@ -1407,9 +1423,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             children: [
               Icon(Icons.cloud_done, size: 14, color: Colors.blue.shade900),
               const SizedBox(width: 4),
-              Text(
-                context.l10n.settingsBadgeCloudServer,
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.blue.shade900),
+              Flexible(
+                child: Text(
+                  context.l10n.settingsBadgeCloudServer,
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.blue.shade900),
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ],
           ),
@@ -1426,9 +1445,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             children: [
               Icon(Icons.cloud_off, size: 14, color: Colors.red.shade900),
               const SizedBox(width: 4),
-              Text(
-                context.l10n.settingsBadgeOffline,
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.red.shade900),
+              Flexible(
+                child: Text(
+                  context.l10n.settingsBadgeOffline,
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.red.shade900),
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ],
           ),
