@@ -1394,7 +1394,7 @@ void main() {
     });
 
     testWidgets(
-      'hides Change Log tile on native iOS',
+      'hides Change Log and View Source tiles on native iOS',
       (tester) async {
         tester.view.physicalSize = const Size(800, 1600);
         tester.view.devicePixelRatio = 1.0;
@@ -1424,7 +1424,7 @@ void main() {
 
         expect(find.widgetWithText(ListTile, 'Change Log'), findsNothing);
         expect(find.text('About RoboRef'), findsOneWidget);
-        expect(find.widgetWithText(ListTile, 'View Source'), findsOneWidget);
+        expect(find.widgetWithText(ListTile, 'View Source'), findsNothing);
         expect(find.widgetWithText(ListTile, 'Privacy Policy'), findsOneWidget);
         expect(find.widgetWithText(ListTile, 'Contact Us'), findsOneWidget);
       },
@@ -1432,7 +1432,7 @@ void main() {
     );
 
     testWidgets(
-      'shows Change Log tile on Android',
+      'shows Change Log and View Source tiles on Android',
       (tester) async {
         tester.view.physicalSize = const Size(800, 1600);
         tester.view.devicePixelRatio = 1.0;
@@ -1461,12 +1461,13 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.widgetWithText(ListTile, 'Change Log'), findsOneWidget);
+        expect(find.widgetWithText(ListTile, 'View Source'), findsOneWidget);
       },
       variant: TargetPlatformVariant.only(TargetPlatform.android),
     );
 
     testWidgets(
-      'shows Change Log tile on Web even when platform is iOS',
+      'shows Change Log and View Source tiles on Web even when platform is iOS',
       (tester) async {
         tester.view.physicalSize = const Size(800, 1600);
         tester.view.devicePixelRatio = 1.0;
@@ -1495,8 +1496,75 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.widgetWithText(ListTile, 'Change Log'), findsOneWidget);
+        expect(find.widgetWithText(ListTile, 'View Source'), findsOneWidget);
       },
       variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+    );
+
+    testWidgets(
+      'Emulate iOS hides View Source in test env and is ignored in production',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 2400);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        SharedPreferences.setMockInitialValues({});
+        final testPrefs = await SharedPreferences.getInstance();
+
+        final testContainer = ProviderContainer(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(testPrefs),
+            syncSettingsEnvironmentProvider.overrideWithValue(AppEnvironment.test),
+          ],
+        );
+        addTearDown(testContainer.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: testContainer,
+            child: const MaterialApp(
+              home: SettingsScreen(overrideIsWeb: false),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.widgetWithText(ListTile, 'View Source'), findsOneWidget);
+
+        await tester.tap(find.byKey(const ValueKey('debug_emulate_ios_checkbox')));
+        await tester.pumpAndSettle();
+
+        expect(find.widgetWithText(ListTile, 'View Source'), findsNothing);
+        expect(find.widgetWithText(ListTile, 'Privacy Policy'), findsOneWidget);
+        expect(find.widgetWithText(ListTile, 'Contact Us'), findsOneWidget);
+
+        SharedPreferences.setMockInitialValues({'debug_emulate_ios': true});
+        final prodPrefs = await SharedPreferences.getInstance();
+
+        final prodContainer = ProviderContainer(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prodPrefs),
+            syncSettingsEnvironmentProvider.overrideWithValue(AppEnvironment.production),
+          ],
+        );
+        addTearDown(prodContainer.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: prodContainer,
+            child: const MaterialApp(
+              home: SettingsScreen(overrideIsWeb: false),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.widgetWithText(ListTile, 'View Source'), findsOneWidget);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
     );
 
     testWidgets('tapping View Source tile executes without errors', (tester) async {

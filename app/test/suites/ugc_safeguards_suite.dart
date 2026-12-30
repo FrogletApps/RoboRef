@@ -255,12 +255,13 @@ void main() {
       expect(find.text('Debug Mode'), findsOneWidget);
       expect(find.text('Emulate iOS'), findsOneWidget);
 
-      // Initially Change Log is visible on non-iOS; toggling Emulate iOS hides Change Log
+      // Initially Change Log is visible on non-iOS; toggling Emulate iOS hides Change Log and View Source
       expect(prefs.getBool('debug_emulate_ios') ?? false, isFalse);
       await tester.tap(find.byKey(const ValueKey('debug_emulate_ios_checkbox')));
       await tester.pumpAndSettle();
       expect(prefs.getBool('debug_emulate_ios'), isTrue);
       expect(find.text('Change Log'), findsNothing);
+      expect(find.text('View Source'), findsNothing);
     });
   });
 
