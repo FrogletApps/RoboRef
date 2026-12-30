@@ -5,6 +5,7 @@
 - **Adaptive Navigation**: Show a side navigation rail on tablets, foldables, and larger screens.
 - **Settings**: Hid the View Source option on iOS.
 - **Contact Us**: Automatically copy the support email address to your clipboard if no email app is available.
+- **Change Log**: Fixed an issue where unexpected placeholder text could appear in the Unreleased section.
 
 ## 2026.12.28+554
 
