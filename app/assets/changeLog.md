@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Adaptive Navigation**: Show a side navigation rail on tablets, foldables, and larger screens.
+- **Settings**: Hid the View Source option on iOS.
 
 ## 2026.12.28+554
 
