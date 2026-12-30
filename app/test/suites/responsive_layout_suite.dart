@@ -24,7 +24,6 @@ import 'package:roboref/features/home/screens/changelog_screen.dart';
 import 'package:roboref/features/home/screens/home_screen.dart';
 import 'package:roboref/features/incidents/models/note_report_entry.dart';
 import 'package:roboref/features/incidents/screens/incident_logger_screen.dart';
-import 'package:roboref/features/incidents/services/photo_constants.dart';
 import 'package:roboref/features/incidents/state/incident_controller.dart';
 import 'package:roboref/features/settings/screens/privacy_policy_screen.dart';
 import 'package:roboref/features/settings/screens/settings_screen.dart';
@@ -218,6 +217,7 @@ void main() {
     TextScaler textScaler = TextScaler.noScaling,
   }) {
     return ProviderScope(
+      key: UniqueKey(),
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
         databaseProvider.overrideWithValue(testDb),
@@ -315,7 +315,7 @@ void main() {
       await tester.pumpWidget(buildApp(const SettingsScreen()));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      final refNameRect = tester.getRect(find.widgetWithText(TextField, 'Referee Name / Initials'));
+      final refNameRect = tester.getRect(find.widgetWithText(TextField, 'Referee Display Name'));
       expect(refNameRect.width, closeTo(390 - 32, 1.0));
     });
 
@@ -441,7 +441,7 @@ void main() {
 
         expect(tester.getRect(find.byType(ListView)).width, closeTo(size.width, 0.5));
         expectCenteredWithin(
-          tester.getRect(find.widgetWithText(TextField, 'Referee Name / Initials')),
+          tester.getRect(find.widgetWithText(TextField, 'Referee Display Name')),
           size.width,
           ResponsiveMaxWidths.form,
         );
@@ -485,7 +485,7 @@ void main() {
           ResponsiveMaxWidths.form,
         );
         expectCenteredWithin(
-          tester.getRect(find.widgetWithText(TextField, 'Referee Name / Initials')),
+          tester.getRect(find.widgetWithText(TextField, 'Referee Display Name')),
           size.width,
           ResponsiveMaxWidths.form,
         );
@@ -494,8 +494,15 @@ void main() {
           size.width,
           ResponsiveMaxWidths.form,
         );
+        final syncDropdown = find.byType(DropdownButtonFormField<String>).first;
+        await tester.scrollUntilVisible(
+          syncDropdown,
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
         expectCenteredWithin(
-          tester.getRect(find.byType(DropdownButtonFormField<String>).first),
+          tester.getRect(syncDropdown),
           size.width,
           ResponsiveMaxWidths.form,
         );
@@ -656,7 +663,7 @@ void main() {
           deviceId: 'dev-admin',
           createdAt: nowMs,
           updatedAt: nowMs,
-          photoIdsJson: Value(encodePhotoIdsList(['photo-wide-1'])),
+          photoIdsJson: Value(jsonEncode(['photo-wide-1'])),
         ),
       );
       await testDb.into(testDb.incidentNotes).insert(
