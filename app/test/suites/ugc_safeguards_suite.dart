@@ -255,10 +255,10 @@ void main() {
       expect(find.text('Debug Mode'), findsOneWidget);
       expect(find.text('Emulate iOS'), findsOneWidget);
 
-      // Initially Change Log is visible on non-iOS and Acceptable Use Agreement is hidden;
-      // toggling Emulate iOS hides Change Log and View Source and shows Acceptable Use Agreement
+      // Initially Change Log is visible on non-iOS and Acceptable Use Agreement is visible;
+      // toggling Emulate iOS hides Change Log and View Source while keeping Acceptable Use Agreement visible
       expect(prefs.getBool('debug_emulate_ios') ?? false, isFalse);
-      expect(find.byKey(const ValueKey('settings_acceptable_use_tile')), findsNothing);
+      expect(find.byKey(const ValueKey('settings_acceptable_use_tile')), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('debug_emulate_ios_checkbox')));
       await tester.pumpAndSettle();
       expect(prefs.getBool('debug_emulate_ios'), isTrue);

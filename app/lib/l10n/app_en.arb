@@ -2863,7 +2863,7 @@
   },
   "acceptableUseTitle": "Acceptable Use Agreement",
   "@acceptableUseTitle": {
-    "description": "Title for the iOS-only Acceptable Use Agreement dialog shown before creating or joining a shared event and from Settings → About RoboRef"
+    "description": "Title for the Acceptable Use Agreement dialog shown from Settings → About RoboRef and before creating or joining a shared event on iOS"
   },
   "acceptableUseIntro": "Shared event sessions allow referees to share notes, display names, and photos across devices.",
   "@acceptableUseIntro": {

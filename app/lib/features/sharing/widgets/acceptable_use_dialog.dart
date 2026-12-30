@@ -75,7 +75,7 @@ Widget _buildAcceptableUseDialog(
 }
 
 /// Displays RoboRef's Acceptable Use Agreement in read-only/closeable mode
-/// (e.g., from Settings → About RoboRef on iOS).
+/// (e.g., from Settings → About RoboRef).
 Future<void> showAcceptableUseAgreementDialog(BuildContext context) async {
   if (!context.mounted) return;
   await showDialog<void>(

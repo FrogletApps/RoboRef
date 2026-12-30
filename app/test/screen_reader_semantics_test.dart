@@ -1376,7 +1376,7 @@ void main() {
     });
 
     testWidgets(
-      'SettingsScreen on iOS and read-only Acceptable Use Agreement dialog pass screen reader audit',
+      'SettingsScreen Acceptable Use Agreement tile and read-only dialog pass screen reader audit',
       (tester) async {
         tester.view.physicalSize = const Size(800, 1600);
         tester.view.devicePixelRatio = 1.0;
@@ -1409,7 +1409,7 @@ void main() {
 
           await expectPassesScreenReaderTreeAudit(
             tester,
-            screenName: 'SettingsScreen (iOS Acceptable Use tile)',
+            screenName: 'SettingsScreen (Acceptable Use tile)',
           );
 
           await tester.tap(tile);
@@ -1424,7 +1424,7 @@ void main() {
           handle.dispose();
         }
       },
-      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+      variant: const TargetPlatformVariant({TargetPlatform.android, TargetPlatform.iOS}),
     );
 
     testWidgets('EventWorkspaceScreen passes screen reader audit across compact, collapsed rail, and extended rail layouts', (tester) async {

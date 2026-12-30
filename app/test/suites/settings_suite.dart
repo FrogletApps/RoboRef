@@ -1500,9 +1500,9 @@ void main() {
     );
 
     testWidgets(
-      'hides Acceptable Use Agreement tile on Android',
+      'shows Acceptable Use Agreement tile on Android beneath Privacy Policy and opens read-only dialog',
       (tester) async {
-        tester.view.physicalSize = const Size(800, 1600);
+        tester.view.physicalSize = const Size(800, 2000);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(() {
           tester.view.resetPhysicalSize();
@@ -1529,16 +1529,45 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.byKey(const ValueKey('settings_acceptable_use_tile')), findsNothing);
-        expect(find.widgetWithText(ListTile, 'Acceptable Use Agreement'), findsNothing);
+        final privacyTile = find.widgetWithText(ListTile, 'Privacy Policy');
+        final acceptableUseTile = find.byKey(const ValueKey('settings_acceptable_use_tile'));
+        final contactUsTile = find.widgetWithText(ListTile, 'Contact Us');
+
+        expect(acceptableUseTile, findsOneWidget);
+        expect(find.widgetWithText(ListTile, 'Acceptable Use Agreement'), findsOneWidget);
+
+        final privacyPos = tester.getTopLeft(privacyTile).dy;
+        final acceptableUsePos = tester.getTopLeft(acceptableUseTile).dy;
+        final contactUsPos = tester.getTopLeft(contactUsTile).dy;
+
+        expect(privacyPos, lessThan(acceptableUsePos),
+            reason: 'Acceptable Use Agreement must be beneath Privacy Policy');
+        expect(acceptableUsePos, lessThan(contactUsPos),
+            reason: 'Acceptable Use Agreement must be above Contact Us');
+
+        await tester.tap(acceptableUseTile);
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const ValueKey('acceptable_use_agreement_dialog')), findsOneWidget);
+        expect(find.textContaining('reports@roboref.app'), findsOneWidget);
+        expect(find.textContaining('violating content may be removed'), findsOneWidget);
+        expect(find.byKey(const ValueKey('acceptable_use_close_button')), findsOneWidget);
+        expect(find.byKey(const ValueKey('acceptable_use_agree_button')), findsNothing);
+        expect(find.byKey(const ValueKey('acceptable_use_cancel_button')), findsNothing);
+
+        await tester.tap(find.byKey(const ValueKey('acceptable_use_close_button')));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const ValueKey('acceptable_use_agreement_dialog')), findsNothing);
+        expect(prefs.getBool('ugc_terms_accepted') ?? false, isFalse);
       },
       variant: TargetPlatformVariant.only(TargetPlatform.android),
     );
 
     testWidgets(
-      'hides Acceptable Use Agreement tile on Web even when platform is iOS',
+      'shows Acceptable Use Agreement tile on Web and opens read-only dialog',
       (tester) async {
-        tester.view.physicalSize = const Size(800, 1600);
+        tester.view.physicalSize = const Size(800, 2000);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(() {
           tester.view.resetPhysicalSize();
@@ -1565,25 +1594,38 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.byKey(const ValueKey('settings_acceptable_use_tile')), findsNothing);
-        expect(find.widgetWithText(ListTile, 'Acceptable Use Agreement'), findsNothing);
+        final tile = find.byKey(const ValueKey('settings_acceptable_use_tile'));
+        expect(tile, findsOneWidget);
+        expect(find.widgetWithText(ListTile, 'Acceptable Use Agreement'), findsOneWidget);
+
+        await tester.tap(tile);
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const ValueKey('acceptable_use_agreement_dialog')), findsOneWidget);
+        expect(find.textContaining('reports@roboref.app'), findsOneWidget);
+        expect(find.byKey(const ValueKey('acceptable_use_close_button')), findsOneWidget);
+        expect(find.byKey(const ValueKey('acceptable_use_agree_button')), findsNothing);
+        expect(find.byKey(const ValueKey('acceptable_use_cancel_button')), findsNothing);
+
+        await tester.tap(find.byKey(const ValueKey('acceptable_use_close_button')));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const ValueKey('acceptable_use_agreement_dialog')), findsNothing);
       },
       variant: TargetPlatformVariant.only(TargetPlatform.iOS),
     );
 
     testWidgets(
-      'shows Acceptable Use Agreement tile in test env when Emulate iOS is enabled and hides it in production',
+      'shows Acceptable Use Agreement tile in both production and test environments regardless of Emulate iOS',
       (tester) async {
-        tester.view.physicalSize = const Size(800, 1600);
+        tester.view.physicalSize = const Size(800, 2000);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(() {
           tester.view.resetPhysicalSize();
           tester.view.resetDevicePixelRatio();
         });
 
-        SharedPreferences.setMockInitialValues({
-          'debug_emulate_ios': true,
-        });
+        SharedPreferences.setMockInitialValues({});
         final prefs = await SharedPreferences.getInstance();
 
         Future<void> pumpForEnv(AppEnvironment env) async {
@@ -1605,24 +1647,23 @@ void main() {
           await tester.pumpAndSettle();
         }
 
-        await pumpForEnv(AppEnvironment.production);
-        expect(find.byKey(const ValueKey('settings_acceptable_use_tile')), findsNothing);
+        for (final env in [AppEnvironment.production, AppEnvironment.test]) {
+          await pumpForEnv(env);
+          final tile = find.byKey(const ValueKey('settings_acceptable_use_tile'));
+          expect(tile, findsOneWidget);
 
-        await pumpForEnv(AppEnvironment.test);
-        final tile = find.byKey(const ValueKey('settings_acceptable_use_tile'));
-        expect(tile, findsOneWidget);
+          await tester.tap(tile);
+          await tester.pumpAndSettle();
+          expect(find.byKey(const ValueKey('acceptable_use_agreement_dialog')), findsOneWidget);
+          expect(find.textContaining('reports@roboref.app'), findsOneWidget);
+          expect(find.byKey(const ValueKey('acceptable_use_close_button')), findsOneWidget);
+          expect(find.byKey(const ValueKey('acceptable_use_agree_button')), findsNothing);
+          expect(find.byKey(const ValueKey('acceptable_use_cancel_button')), findsNothing);
 
-        await tester.tap(tile);
-        await tester.pumpAndSettle();
-        expect(find.byKey(const ValueKey('acceptable_use_agreement_dialog')), findsOneWidget);
-        expect(find.textContaining('reports@roboref.app'), findsOneWidget);
-        expect(find.byKey(const ValueKey('acceptable_use_close_button')), findsOneWidget);
-        expect(find.byKey(const ValueKey('acceptable_use_agree_button')), findsNothing);
-        expect(find.byKey(const ValueKey('acceptable_use_cancel_button')), findsNothing);
-
-        await tester.tap(find.byKey(const ValueKey('acceptable_use_close_button')));
-        await tester.pumpAndSettle();
-        expect(find.byKey(const ValueKey('acceptable_use_agreement_dialog')), findsNothing);
+          await tester.tap(find.byKey(const ValueKey('acceptable_use_close_button')));
+          await tester.pumpAndSettle();
+          expect(find.byKey(const ValueKey('acceptable_use_agreement_dialog')), findsNothing);
+        }
       },
       variant: TargetPlatformVariant.only(TargetPlatform.android),
     );
