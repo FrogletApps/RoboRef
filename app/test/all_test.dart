@@ -28,6 +28,7 @@ import 'suites/multiple_violation_warning_suite.dart' as multiple_violation_warn
 import 'suites/photo_upload_suite.dart' as photo_upload_suite;
 import 'suites/privacy_policy_suite.dart' as privacy_policy_suite;
 import 'suites/referee_name_resolution_suite.dart' as referee_name_resolution_suite;
+import 'suites/responsive_layout_suite.dart' as responsive_layout_suite;
 import 'suites/routing_suite.dart' as routing_suite;
 import 'suites/rules_suite.dart' as rules_suite;
 import 'suites/server_info_sanitizer_suite.dart' as server_info_sanitizer_suite;
@@ -82,6 +83,7 @@ void main() {
   group('photo_upload_suite', photo_upload_suite.main);
   group('privacy_policy_suite', privacy_policy_suite.main);
   group('referee_name_resolution_suite', referee_name_resolution_suite.main);
+  group('responsive_layout_suite', responsive_layout_suite.main);
   group('routing_suite', routing_suite.main);
   group('rules_suite', rules_suite.main);
   group('server_info_sanitizer_suite', server_info_sanitizer_suite.main);

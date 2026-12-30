@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/widgets/responsive_content_container.dart';
 import '../../../core/widgets/roboref_app_bar.dart';
 
 /// Screen displaying the RoboRef Privacy Policy offline from local assets.
@@ -95,7 +96,8 @@ class _PrivacyPolicyScreenState extends State<PrivacyPolicyScreen> {
 
           if (snapshot.hasError) {
             return Center(
-              child: Padding(
+              child: ResponsiveContentContainer(
+                maxWidth: ResponsiveMaxWidths.prose,
                 padding: const EdgeInsets.all(24.0),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -129,10 +131,15 @@ class _PrivacyPolicyScreenState extends State<PrivacyPolicyScreen> {
 
           final content = snapshot.data ?? '';
 
-          return Scrollbar(
-            child: ListView(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 20.0),
-              children: [
+          return LayoutBuilder(
+            builder: (context, constraints) => Scrollbar(
+              child: ListView(
+                padding: ResponsiveContentContainer.listPadding(
+                  constraints.maxWidth,
+                  maxContentWidth: ResponsiveMaxWidths.prose,
+                  basePadding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 20.0),
+                ),
+                children: [
                 // Markdown body
                 SelectionArea(
                   child: MarkdownBody(
@@ -193,6 +200,7 @@ class _PrivacyPolicyScreenState extends State<PrivacyPolicyScreen> {
                 const SizedBox(height: 16),
               ],
             ),
+          ),
           );
         },
       ),

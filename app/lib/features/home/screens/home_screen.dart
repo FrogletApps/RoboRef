@@ -5,7 +5,9 @@ import '../../../core/l10n/l10n.dart';
 import '../../../core/routing/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/sku_utils.dart';
+import '../../../core/widgets/responsive_content_container.dart';
 import '../../../core/widgets/roboref_app_bar.dart';
+import '../../../database/app_database.dart';
 import '../../event_selection/state/event_controller.dart';
 import '../../incidents/state/incident_controller.dart';
 import '../../settings/state/sync_settings_controller.dart';
@@ -145,248 +147,297 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ),
       body: SafeArea(
         top: false,
-        child: RefreshIndicator(
-          onRefresh: () async {
-            ref.invalidate(recentEventsStreamProvider);
-          },
-          child: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 16.0),
-            children: [
-              // 1. Quick Actions Grid (Share RoboRef | Settings)
-              _buildQuickActionsGrid(context),
-              const SizedBox(height: 16),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final useTwoColumns = constraints.maxWidth >= ResponsiveBreakpoints.expanded;
+            return RefreshIndicator(
+              onRefresh: () async {
+                ref.invalidate(recentEventsStreamProvider);
+              },
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 16.0),
+                children: [
+                  ResponsiveContentContainer(
+                    maxWidth: ResponsiveMaxWidths.homeActions,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // 1. Quick Actions Grid (Share RoboRef | Settings)
+                        _buildQuickActionsGrid(context),
+                        const SizedBox(height: 16),
 
-              // 3. Primary Action: Add a new event button
-              _buildAddEventButton(context),
-              const SizedBox(height: 20),
+                        // 3. Primary Action: Add a new event button
+                        _buildAddEventButton(context),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
 
-              // 4. Recent Events List / Welcome Section
-              recentEventsAsync.when(
-                loading: () => _buildWelcomeCard(context),
-                error: (err, stack) => _buildWelcomeCard(context),
-                data: (events) {
-                  if (events.isEmpty) {
-                    return _buildWelcomeCard(context);
-                  }
+                  // 4. Recent Events List / Welcome Section
+                  recentEventsAsync.when(
+                    loading: () => ResponsiveContentContainer(
+                      maxWidth: ResponsiveMaxWidths.homeActions,
+                      child: _buildWelcomeCard(context),
+                    ),
+                    error: (err, stack) => ResponsiveContentContainer(
+                      maxWidth: ResponsiveMaxWidths.homeActions,
+                      child: _buildWelcomeCard(context),
+                    ),
+                    data: (events) {
+                      if (events.isEmpty) {
+                        return ResponsiveContentContainer(
+                          maxWidth: ResponsiveMaxWidths.homeActions,
+                          child: _buildWelcomeCard(context),
+                        );
+                      }
 
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        context.l10n.homeRecentTournaments,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 0.2,
+                      return ResponsiveContentContainer(
+                        maxWidth: useTwoColumns
+                            ? ResponsiveMaxWidths.twoColumnGrid
+                            : ResponsiveMaxWidths.homeActions,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              context.l10n.homeRecentTournaments,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 0.2,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            ResponsiveCardGrid(
+                              itemCount: events.length,
+                              crossAxisCount: useTwoColumns ? 2 : 1,
+                              crossAxisSpacing: 12.0,
+                              mainAxisSpacing: useTwoColumns ? 12.0 : 0.0,
+                              equalizeRowHeights: true,
+                              itemBuilder: (context, index) => _buildRecentEventCard(
+                                context,
+                                events[index],
+                                settings,
+                                margin: useTwoColumns
+                                    ? EdgeInsets.zero
+                                    : const EdgeInsets.only(bottom: 12),
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                      const SizedBox(height: 8),
-                      ...events.map((event) {
-                      final isShared = event.isShared;
-                      final serverType = getLocalizedServerTypeDisplayName(context, settings.serverUrl);
-                      final color = getSkuColor(event.sku);
-                      final colorScheme = Theme.of(context).colorScheme;
-                      final brightness = Theme.of(context).brightness;
-                      final isDark = brightness == Brightness.dark;
-                      final skuTextColor = getSkuForegroundColor(event.sku, brightness);
-                      final shareBadgeFg = isDark ? Colors.green.shade300 : Colors.green.shade800;
-                      final dateRange = formatEventDateRange(
-                        event.startDate,
-                        event.endDate,
-                        getUserLocale(context),
                       );
+                    },
+                  ),
+                  const SizedBox(height: 20),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
 
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        elevation: 1,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          side: BorderSide(
-                            color: colorScheme.outlineVariant.withValues(alpha: 0.3),
-                            width: 1.0,
+  Widget _buildRecentEventCard(
+    BuildContext context,
+    Event event,
+    SyncSettingsState settings, {
+    required EdgeInsetsGeometry margin,
+  }) {
+    final isShared = event.isShared;
+    final serverType = getLocalizedServerTypeDisplayName(context, settings.serverUrl);
+    final color = getSkuColor(event.sku);
+    final colorScheme = Theme.of(context).colorScheme;
+    final brightness = Theme.of(context).brightness;
+    final isDark = brightness == Brightness.dark;
+    final skuTextColor = getSkuForegroundColor(event.sku, brightness);
+    final shareBadgeFg = isDark ? Colors.green.shade300 : Colors.green.shade800;
+    final dateRange = formatEventDateRange(
+      event.startDate,
+      event.endDate,
+      getUserLocale(context),
+    );
+
+    return Card(
+      margin: margin,
+      elevation: 1,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.3),
+          width: 1.0,
+        ),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () {
+          ref.read(syncSettingsProvider.notifier).setSku(event.sku);
+          if (widget.onNavigateToIncidents != null) {
+            widget.onNavigateToIncidents!();
+          } else {
+            AppRouter.push(context, AppRoutes.eventPath(event.sku));
+          }
+        },
+        child: Stack(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(14.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Top Row: SKU Badge + Dates + Sharing indicator
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 34.0),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: color.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: color.withValues(alpha: 0.4)),
+                          ),
+                          child: Text(
+                            event.sku,
+                            style: TextStyle(
+                              color: skuTextColor,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                              fontFamily: 'monospace',
+                            ),
                           ),
                         ),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(12),
-                          onTap: () {
-                            ref.read(syncSettingsProvider.notifier).setSku(event.sku);
-                            if (widget.onNavigateToIncidents != null) {
-                              widget.onNavigateToIncidents!();
-                            } else {
-                              AppRouter.push(context, AppRoutes.eventPath(event.sku));
-                            }
-                          },
-                          child: Stack(
+                        if (dateRange.isNotEmpty)
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              Padding(
-                                padding: const EdgeInsets.all(14.0),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    // Top Row: SKU Badge + Dates + Sharing indicator
-                                    Padding(
-                                      padding: const EdgeInsetsDirectional.only(end: 34.0),
-                                      child: Wrap(
-                                        spacing: 8,
-                                        runSpacing: 4,
-                                        crossAxisAlignment: WrapCrossAlignment.center,
-                                        children: [
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                            decoration: BoxDecoration(
-                                              color: color.withValues(alpha: 0.15),
-                                              borderRadius: BorderRadius.circular(6),
-                                              border: Border.all(color: color.withValues(alpha: 0.4)),
-                                            ),
-                                            child: Text(
-                                              event.sku,
-                                              style: TextStyle(
-                                                color: skuTextColor,
-                                                fontWeight: FontWeight.bold,
-                                                fontSize: 12,
-                                                fontFamily: 'monospace',
-                                              ),
-                                            ),
-                                          ),
-                                          if (dateRange.isNotEmpty)
-                                            Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                ExcludeSemantics(
-                                                  child: Text('•', style: TextStyle(color: colorScheme.onSurfaceVariant)),
-                                                ),
-                                                const SizedBox(width: 8),
-                                                Flexible(
-                                                  child: Text(
-                                                    dateRange,
-                                                    style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
-                                                    overflow: TextOverflow.ellipsis,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          if (isShared)
-                                            Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                              decoration: BoxDecoration(
-                                                color: Colors.green.withValues(alpha: isDark ? 0.2 : 0.12),
-                                                borderRadius: BorderRadius.circular(4),
-                                              ),
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  Icon(Icons.share, size: 12, color: shareBadgeFg),
-                                                  const SizedBox(width: 4),
-                                                  Flexible(
-                                                    child: Text(
-                                                      context.l10n.homeSharingLabel(serverType),
-                                                      style: TextStyle(
-                                                        fontSize: 10,
-                                                        fontWeight: FontWeight.bold,
-                                                        color: shareBadgeFg,
-                                                      ),
-                                                      overflow: TextOverflow.ellipsis,
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                        ],
-                                      ),
-                                    ),
-                                    const SizedBox(height: 8),
-
-                                    // Event Name
-                                    Text(
-                                      event.name,
-                                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                                    ),
-
-                                    // Venue / City Location
-                                    if (event.venue != null || event.city != null) ...[
-                                      const SizedBox(height: 4),
-                                      Row(
-                                        children: [
-                                          Icon(Icons.location_on_outlined, size: 13, color: colorScheme.onSurfaceVariant),
-                                          const SizedBox(width: 4),
-                                          Expanded(
-                                            child: Text(
-                                              [event.venue, event.city, event.region]
-                                                  .where((s) => s != null && s.isNotEmpty)
-                                                  .join(', '),
-                                              style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                  ],
-                                ),
+                              ExcludeSemantics(
+                                child: Text('•', style: TextStyle(color: colorScheme.onSurfaceVariant)),
                               ),
-                              PositionedDirectional(
-                                top: 2.0,
-                                end: 0.0,
-                                child: PopupMenuButton<String>(
-                                  icon: Icon(Icons.more_vert, size: 18, color: colorScheme.onSurfaceVariant),
-                                  tooltip: context.l10n.homeMoreOptionsForEventTooltip(event.name),
-                                  onSelected: (action) {
-                                    if (action == 'share') {
-                                      showModalBottomSheet(
-                                        context: context,
-                                        isScrollControlled: true,
-                                        shape: const RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-                                        ),
-                                        builder: (ctx) => EventShareSheet(sku: event.sku),
-                                      );
-                                    } else if (action == 'hide') {
-                                      ref.read(eventControllerProvider.notifier).hideEvent(event.sku);
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(content: Text(context.l10n.homeRemovedFromRecent(event.sku))),
-                                      );
-                                    }
-                                  },
-                                  itemBuilder: (context) => [
-                                    PopupMenuItem(
-                                      value: 'share',
-                                      child: Row(
-                                        children: [
-                                          const Icon(Icons.share_outlined, size: 16),
-                                          const SizedBox(width: 8),
-                                          Flexible(
-                                            child: Text(context.l10n.commonShareEventOnline),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    PopupMenuItem(
-                                      value: 'hide',
-                                      child: Row(
-                                        children: [
-                                          const Icon(Icons.visibility_off, size: 16),
-                                          const SizedBox(width: 8),
-                                          Flexible(
-                                            child: Text(context.l10n.homeRemoveFromRecent),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Text(
+                                  dateRange,
+                                  style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ),
                             ],
                           ),
+                        if (isShared)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: Colors.green.withValues(alpha: isDark ? 0.2 : 0.12),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.share, size: 12, color: shareBadgeFg),
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(
+                                    context.l10n.homeSharingLabel(serverType),
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                      color: shareBadgeFg,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+
+                  // Event Name
+                  Text(
+                    event.name,
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                  ),
+
+                  // Venue / City Location
+                  if (event.venue != null || event.city != null) ...[
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Icon(Icons.location_on_outlined, size: 13, color: colorScheme.onSurfaceVariant),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            [event.venue, event.city, event.region]
+                                .where((s) => s != null && s.isNotEmpty)
+                                .join(', '),
+                            style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
-                      );
-                    }),
+                      ],
+                    ),
                   ],
-                );
-              },
+                ],
+              ),
             ),
-              const SizedBox(height: 20),
-            ],
-          ),
+            PositionedDirectional(
+              top: 2.0,
+              end: 0.0,
+              child: PopupMenuButton<String>(
+                icon: Icon(Icons.more_vert, size: 18, color: colorScheme.onSurfaceVariant),
+                tooltip: context.l10n.homeMoreOptionsForEventTooltip(event.name),
+                onSelected: (action) {
+                  if (action == 'share') {
+                    showModalBottomSheet(
+                      context: context,
+                      isScrollControlled: true,
+                      shape: const RoundedRectangleBorder(
+                        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+                      ),
+                      builder: (ctx) => EventShareSheet(sku: event.sku),
+                    );
+                  } else if (action == 'hide') {
+                    ref.read(eventControllerProvider.notifier).hideEvent(event.sku);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(context.l10n.homeRemovedFromRecent(event.sku))),
+                    );
+                  }
+                },
+                itemBuilder: (context) => [
+                  PopupMenuItem(
+                    value: 'share',
+                    child: Row(
+                      children: [
+                        const Icon(Icons.share_outlined, size: 16),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(context.l10n.commonShareEventOnline),
+                        ),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'hide',
+                    child: Row(
+                      children: [
+                        const Icon(Icons.visibility_off, size: 16),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(context.l10n.homeRemoveFromRecent),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
