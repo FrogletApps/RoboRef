@@ -37,7 +37,7 @@ class AppDatabase extends _$AppDatabase {
         );
 
   @override
-  int get schemaVersion => 12;
+  int get schemaVersion => 13;
 
   Future<Set<String>> _getTableColumns(String tableName) async {
     final rows = await customSelect('PRAGMA table_info("$tableName")').get();
@@ -62,6 +62,8 @@ class AppDatabase extends _$AppDatabase {
       if (!eventCols.contains('is_shared')) events.isShared,
       if (!eventCols.contains('share_id')) events.shareId,
       if (!eventCols.contains('share_role')) events.shareRole,
+      if (!eventCols.contains('share_session_token')) events.shareSessionToken,
+      if (!eventCols.contains('share_admin_token')) events.shareAdminToken,
       if (!eventCols.contains('admin_referee_name')) events.adminRefereeName,
       if (!eventCols.contains('admin_device_id')) events.adminDeviceId,
       if (!eventCols.contains('escalate_to_dq_threshold')) events.escalateToDqThreshold,
@@ -813,14 +815,24 @@ class AppDatabase extends _$AppDatabase {
     String? shareRole,
     String? adminRefereeName,
     String? adminDeviceId,
+    Value<String?> shareSessionToken = const Value.absent(),
+    Value<String?> shareAdminToken = const Value.absent(),
     Value<int?> escalateToDqThreshold = const Value.absent(),
   }) async {
     final now = DateTime.now().millisecondsSinceEpoch;
+    final effectiveSessionToken = !isShared && !shareSessionToken.present
+        ? const Value<String?>(null)
+        : shareSessionToken;
+    final effectiveAdminToken = !isShared && !shareAdminToken.present
+        ? const Value<String?>(null)
+        : shareAdminToken;
     final updatedRows = await (update(events)..where((tbl) => tbl.sku.equals(sku))).write(
       EventsCompanion(
         isShared: Value(isShared),
         shareId: Value(shareId),
         shareRole: Value(shareRole),
+        shareSessionToken: effectiveSessionToken,
+        shareAdminToken: effectiveAdminToken,
         adminRefereeName: Value(adminRefereeName),
         adminDeviceId: Value(adminDeviceId),
         escalateToDqThreshold: escalateToDqThreshold,
@@ -839,6 +851,8 @@ class AppDatabase extends _$AppDatabase {
           isShared: Value(isShared),
           shareId: Value(shareId),
           shareRole: Value(shareRole),
+          shareSessionToken: effectiveSessionToken,
+          shareAdminToken: effectiveAdminToken,
           adminRefereeName: Value(adminRefereeName),
           adminDeviceId: Value(adminDeviceId),
           escalateToDqThreshold: escalateToDqThreshold,

@@ -87,8 +87,13 @@ List<ChangeLogRelease> parseChangeLogReleases(String markdown, {Locale? locale})
 }
 
 /// Parses staged unreleased changelog fragment markdown into a [ChangeLogRelease].
-/// Returns `null` if the markdown contains no body content after stripping headings.
+/// Returns `null` if the markdown is an HTML fallback or contains no body content
+/// after stripping headings.
 ChangeLogRelease? parseUnreleasedChangeLog(String markdown, {String? title}) {
+  if (isLikelyHtmlDocument(markdown)) {
+    return null;
+  }
+
   final lines = markdown.split('\n').map((line) => line.trimRight()).toList();
   while (lines.isNotEmpty) {
     final trimmed = lines.first.trim();
@@ -127,16 +132,20 @@ Future<String> loadChangeLogMarkdown({
 }
 
 /// Optionally loads locally staged unreleased fragments from `assets/generated/unreleasedChangeLog.md`.
-/// Returns `null` if the file is not bundled or is empty.
+/// Returns `null` if the file is not bundled, is empty, or resolves to an HTML fallback.
 Future<String?> loadUnreleasedChangeLogMarkdown({
   String? overridePath,
   AssetBundle? bundle,
 }) async {
   final path = overridePath ?? kDefaultUnreleasedChangeLogAssetPath;
   final effectiveBundle = bundle ?? rootBundle;
+  final bundled = await isAssetBundled(effectiveBundle, path);
+  if (bundled == false) {
+    return null;
+  }
   try {
     final raw = await effectiveBundle.loadString(path, cache: false);
-    if (raw.trim().isEmpty) {
+    if (raw.trim().isEmpty || isLikelyHtmlDocument(raw)) {
       return null;
     }
     return raw;

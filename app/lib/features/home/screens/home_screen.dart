@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -38,9 +39,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _checkInitialDeepLink();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _checkInitialDeepLink();
+      unawaited(_refreshSharedEventsStatus());
     });
+  }
+
+  Future<void> _refreshSharedEventsStatus() async {
+    if (!mounted) return;
+    try {
+      await ref.read(shareControllerProvider.notifier).refreshAllSharedEventsStatus();
+    } catch (_) {}
   }
 
   Future<void> _checkInitialDeepLink() async {
@@ -153,6 +162,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             return RefreshIndicator(
               onRefresh: () async {
                 ref.invalidate(recentEventsStreamProvider);
+                await _refreshSharedEventsStatus();
               },
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(),

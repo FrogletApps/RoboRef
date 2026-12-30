@@ -131,6 +131,25 @@ class AppTheme {
         TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
       ),
     ),
+    navigationRailTheme: NavigationRailThemeData(
+      backgroundColor: Colors.white,
+      indicatorColor: brandGreen.withValues(alpha: 0.15),
+      useIndicator: true,
+      minWidth: 80,
+      minExtendedWidth: 196,
+      selectedIconTheme: const IconThemeData(color: brandGreen),
+      unselectedIconTheme: const IconThemeData(color: Color(0xFF52525B)),
+      selectedLabelTextStyle: const TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+        color: brandGreen,
+      ),
+      unselectedLabelTextStyle: const TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w500,
+        color: Color(0xFF3F3F46),
+      ),
+    ),
   );
 
   static final ThemeData darkTheme = ThemeData(
@@ -230,6 +249,25 @@ class AppTheme {
       indicatorColor: brandGreenLight.withValues(alpha: 0.2),
       labelTextStyle: const WidgetStatePropertyAll(
         TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+      ),
+    ),
+    navigationRailTheme: NavigationRailThemeData(
+      backgroundColor: const Color(0xFF18181B),
+      indicatorColor: brandGreenLight.withValues(alpha: 0.2),
+      useIndicator: true,
+      minWidth: 80,
+      minExtendedWidth: 196,
+      selectedIconTheme: const IconThemeData(color: brandGreenLight),
+      unselectedIconTheme: const IconThemeData(color: Color(0xFFA1A1AA)),
+      selectedLabelTextStyle: const TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+        color: brandGreenLight,
+      ),
+      unselectedLabelTextStyle: const TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w500,
+        color: Color(0xFFD4D4D8),
       ),
     ),
   );

@@ -12,6 +12,7 @@ class PhotoDownloadResult {
   final bool success;
   final bool expired;
   final bool notFound;
+  final int? statusCode;
   final Uint8List? bytes;
   final String mimeType;
 
@@ -19,6 +20,7 @@ class PhotoDownloadResult {
     required this.success,
     this.expired = false,
     this.notFound = false,
+    this.statusCode,
     this.bytes,
     this.mimeType = 'image/jpeg',
   });
@@ -45,6 +47,7 @@ class SyncResult {
   final int latestVersion;
   final int syncedCount;
   final List<String>? appliedIds;
+  final int? statusCode;
   final String? errorMessage;
 
   SyncResult({
@@ -52,6 +55,7 @@ class SyncResult {
     required this.latestVersion,
     required this.syncedCount,
     this.appliedIds,
+    this.statusCode,
     this.errorMessage,
   });
 }
@@ -59,14 +63,28 @@ class SyncResult {
 class SyncClient {
   final String baseUrl;
   final String deviceId;
+  final String? sessionToken;
   final http.Client? _httpClient;
 
   SyncClient({
     required String baseUrl,
     required this.deviceId,
+    this.sessionToken,
     http.Client? httpClient,
   })  : baseUrl = normalizeServerBaseUrl(baseUrl),
         _httpClient = httpClient;
+
+  Map<String, String> _buildHeaders({String? contentType}) {
+    final headers = <String, String>{};
+    if (contentType != null) {
+      headers['Content-Type'] = contentType;
+    }
+    final cleanToken = sessionToken?.trim();
+    if (cleanToken != null && cleanToken.isNotEmpty) {
+      headers['Authorization'] = 'Bearer $cleanToken';
+    }
+    return headers;
+  }
 
   // Pull new notes updated on server since localVersion with structured error reporting
   Future<PullResult> pullChangesResult({
@@ -91,7 +109,10 @@ class SyncClient {
           if (cleanDeviceId.isNotEmpty) 'deviceId': cleanDeviceId,
         },
       );
-      final response = await (_httpClient != null ? _httpClient.get(uri) : http.get(uri))
+      final headers = _buildHeaders();
+      final response = await (_httpClient != null
+              ? _httpClient.get(uri, headers: headers.isNotEmpty ? headers : null)
+              : http.get(uri, headers: headers.isNotEmpty ? headers : null))
           .timeout(const Duration(seconds: 8));
 
       if (response.statusCode == 200) {
@@ -193,15 +214,16 @@ class SyncClient {
         }).toList(),
       };
 
+      final headers = _buildHeaders(contentType: 'application/json');
       final response = await (_httpClient != null
               ? _httpClient.post(
                   uri,
-                  headers: {'Content-Type': 'application/json'},
+                  headers: headers,
                   body: jsonEncode(payload),
                 )
               : http.post(
                   uri,
-                  headers: {'Content-Type': 'application/json'},
+                  headers: headers,
                   body: jsonEncode(payload),
                 ))
           .timeout(const Duration(seconds: 8));
@@ -214,6 +236,7 @@ class SyncClient {
             success: false,
             latestVersion: 0,
             syncedCount: 0,
+            statusCode: 200,
             errorMessage: map['error']?.toString() ??
                 lookupL10n().errorServerRespondedWithStatus(response.statusCode),
           );
@@ -229,12 +252,14 @@ class SyncClient {
           latestVersion: (map['latestVersion'] is num) ? (map['latestVersion'] as num).toInt() : 0,
           syncedCount: (map['appliedCount'] is num) ? (map['appliedCount'] as num).toInt() : localNotes.length,
           appliedIds: appliedIds,
+          statusCode: 200,
         );
       } else {
         return SyncResult(
           success: false,
           latestVersion: 0,
           syncedCount: 0,
+          statusCode: response.statusCode,
           errorMessage: lookupL10n().errorServerRespondedWithStatus(response.statusCode),
         );
       }
@@ -272,15 +297,16 @@ class SyncClient {
           'deviceId': cleanDeviceId,
         },
       );
+      final headers = _buildHeaders(contentType: mimeType);
       final response = await (_httpClient != null
               ? _httpClient.post(
                   uri,
-                  headers: {'Content-Type': mimeType},
+                  headers: headers,
                   body: bytes,
                 )
               : http.post(
                   uri,
-                  headers: {'Content-Type': mimeType},
+                  headers: headers,
                   body: bytes,
                 ))
           .timeout(const Duration(seconds: 15));
@@ -314,24 +340,39 @@ class SyncClient {
           'deviceId': cleanDeviceId,
         },
       );
-      final response = await (_httpClient != null ? _httpClient.get(uri) : http.get(uri))
+      final headers = _buildHeaders();
+      final response = await (_httpClient != null
+              ? _httpClient.get(uri, headers: headers.isNotEmpty ? headers : null)
+              : http.get(uri, headers: headers.isNotEmpty ? headers : null))
           .timeout(const Duration(seconds: 15));
 
       if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
         final contentType = response.headers['content-type']?.split(';').first.trim();
         return PhotoDownloadResult(
           success: true,
+          statusCode: 200,
           bytes: response.bodyBytes,
           mimeType: (contentType != null && contentType.isNotEmpty) ? contentType : 'image/jpeg',
         );
       }
       if (response.statusCode == 410) {
-        return const PhotoDownloadResult(success: false, expired: true);
+        return PhotoDownloadResult(
+          success: false,
+          expired: true,
+          statusCode: response.statusCode,
+        );
       }
       if (response.statusCode == 404) {
-        return const PhotoDownloadResult(success: false, notFound: true);
+        return PhotoDownloadResult(
+          success: false,
+          notFound: true,
+          statusCode: response.statusCode,
+        );
       }
-      return const PhotoDownloadResult(success: false);
+      return PhotoDownloadResult(
+        success: false,
+        statusCode: response.statusCode,
+      );
     } catch (_) {
       return const PhotoDownloadResult(success: false);
     }
@@ -356,7 +397,10 @@ class SyncClient {
           'deviceId': cleanDeviceId,
         },
       );
-      final response = await (_httpClient != null ? _httpClient.delete(uri) : http.delete(uri))
+      final headers = _buildHeaders();
+      final response = await (_httpClient != null
+              ? _httpClient.delete(uri, headers: headers.isNotEmpty ? headers : null)
+              : http.delete(uri, headers: headers.isNotEmpty ? headers : null))
           .timeout(const Duration(seconds: 8));
 
       return response.statusCode == 200 || response.statusCode == 404;

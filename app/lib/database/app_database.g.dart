@@ -88,6 +88,18 @@ class $EventsTable extends Events with TableInfo<$EventsTable, Event> {
   late final GeneratedColumn<String> shareRole = GeneratedColumn<String>(
       'share_role', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _shareSessionTokenMeta =
+      const VerificationMeta('shareSessionToken');
+  @override
+  late final GeneratedColumn<String> shareSessionToken =
+      GeneratedColumn<String>('share_session_token', aliasedName, true,
+          type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _shareAdminTokenMeta =
+      const VerificationMeta('shareAdminToken');
+  @override
+  late final GeneratedColumn<String> shareAdminToken = GeneratedColumn<String>(
+      'share_admin_token', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _adminRefereeNameMeta =
       const VerificationMeta('adminRefereeName');
   @override
@@ -127,6 +139,8 @@ class $EventsTable extends Events with TableInfo<$EventsTable, Event> {
         isShared,
         shareId,
         shareRole,
+        shareSessionToken,
+        shareAdminToken,
         adminRefereeName,
         adminDeviceId,
         escalateToDqThreshold,
@@ -206,6 +220,18 @@ class $EventsTable extends Events with TableInfo<$EventsTable, Event> {
       context.handle(_shareRoleMeta,
           shareRole.isAcceptableOrUnknown(data['share_role']!, _shareRoleMeta));
     }
+    if (data.containsKey('share_session_token')) {
+      context.handle(
+          _shareSessionTokenMeta,
+          shareSessionToken.isAcceptableOrUnknown(
+              data['share_session_token']!, _shareSessionTokenMeta));
+    }
+    if (data.containsKey('share_admin_token')) {
+      context.handle(
+          _shareAdminTokenMeta,
+          shareAdminToken.isAcceptableOrUnknown(
+              data['share_admin_token']!, _shareAdminTokenMeta));
+    }
     if (data.containsKey('admin_referee_name')) {
       context.handle(
           _adminRefereeNameMeta,
@@ -265,6 +291,10 @@ class $EventsTable extends Events with TableInfo<$EventsTable, Event> {
           .read(DriftSqlType.string, data['${effectivePrefix}share_id']),
       shareRole: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}share_role']),
+      shareSessionToken: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}share_session_token']),
+      shareAdminToken: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}share_admin_token']),
       adminRefereeName: attachedDatabase.typeMapping.read(
           DriftSqlType.string, data['${effectivePrefix}admin_referee_name']),
       adminDeviceId: attachedDatabase.typeMapping
@@ -296,6 +326,8 @@ class Event extends DataClass implements Insertable<Event> {
   final bool isShared;
   final String? shareId;
   final String? shareRole;
+  final String? shareSessionToken;
+  final String? shareAdminToken;
   final String? adminRefereeName;
   final String? adminDeviceId;
   final int? escalateToDqThreshold;
@@ -314,6 +346,8 @@ class Event extends DataClass implements Insertable<Event> {
       required this.isShared,
       this.shareId,
       this.shareRole,
+      this.shareSessionToken,
+      this.shareAdminToken,
       this.adminRefereeName,
       this.adminDeviceId,
       this.escalateToDqThreshold,
@@ -343,6 +377,12 @@ class Event extends DataClass implements Insertable<Event> {
     }
     if (!nullToAbsent || shareRole != null) {
       map['share_role'] = Variable<String>(shareRole);
+    }
+    if (!nullToAbsent || shareSessionToken != null) {
+      map['share_session_token'] = Variable<String>(shareSessionToken);
+    }
+    if (!nullToAbsent || shareAdminToken != null) {
+      map['share_admin_token'] = Variable<String>(shareAdminToken);
     }
     if (!nullToAbsent || adminRefereeName != null) {
       map['admin_referee_name'] = Variable<String>(adminRefereeName);
@@ -378,6 +418,12 @@ class Event extends DataClass implements Insertable<Event> {
       shareRole: shareRole == null && nullToAbsent
           ? const Value.absent()
           : Value(shareRole),
+      shareSessionToken: shareSessionToken == null && nullToAbsent
+          ? const Value.absent()
+          : Value(shareSessionToken),
+      shareAdminToken: shareAdminToken == null && nullToAbsent
+          ? const Value.absent()
+          : Value(shareAdminToken),
       adminRefereeName: adminRefereeName == null && nullToAbsent
           ? const Value.absent()
           : Value(adminRefereeName),
@@ -408,6 +454,9 @@ class Event extends DataClass implements Insertable<Event> {
       isShared: serializer.fromJson<bool>(json['isShared']),
       shareId: serializer.fromJson<String?>(json['shareId']),
       shareRole: serializer.fromJson<String?>(json['shareRole']),
+      shareSessionToken:
+          serializer.fromJson<String?>(json['shareSessionToken']),
+      shareAdminToken: serializer.fromJson<String?>(json['shareAdminToken']),
       adminRefereeName: serializer.fromJson<String?>(json['adminRefereeName']),
       adminDeviceId: serializer.fromJson<String?>(json['adminDeviceId']),
       escalateToDqThreshold:
@@ -432,6 +481,8 @@ class Event extends DataClass implements Insertable<Event> {
       'isShared': serializer.toJson<bool>(isShared),
       'shareId': serializer.toJson<String?>(shareId),
       'shareRole': serializer.toJson<String?>(shareRole),
+      'shareSessionToken': serializer.toJson<String?>(shareSessionToken),
+      'shareAdminToken': serializer.toJson<String?>(shareAdminToken),
       'adminRefereeName': serializer.toJson<String?>(adminRefereeName),
       'adminDeviceId': serializer.toJson<String?>(adminDeviceId),
       'escalateToDqThreshold': serializer.toJson<int?>(escalateToDqThreshold),
@@ -453,6 +504,8 @@ class Event extends DataClass implements Insertable<Event> {
           bool? isShared,
           Value<String?> shareId = const Value.absent(),
           Value<String?> shareRole = const Value.absent(),
+          Value<String?> shareSessionToken = const Value.absent(),
+          Value<String?> shareAdminToken = const Value.absent(),
           Value<String?> adminRefereeName = const Value.absent(),
           Value<String?> adminDeviceId = const Value.absent(),
           Value<int?> escalateToDqThreshold = const Value.absent(),
@@ -471,6 +524,12 @@ class Event extends DataClass implements Insertable<Event> {
         isShared: isShared ?? this.isShared,
         shareId: shareId.present ? shareId.value : this.shareId,
         shareRole: shareRole.present ? shareRole.value : this.shareRole,
+        shareSessionToken: shareSessionToken.present
+            ? shareSessionToken.value
+            : this.shareSessionToken,
+        shareAdminToken: shareAdminToken.present
+            ? shareAdminToken.value
+            : this.shareAdminToken,
         adminRefereeName: adminRefereeName.present
             ? adminRefereeName.value
             : this.adminRefereeName,
@@ -496,6 +555,12 @@ class Event extends DataClass implements Insertable<Event> {
       isShared: data.isShared.present ? data.isShared.value : this.isShared,
       shareId: data.shareId.present ? data.shareId.value : this.shareId,
       shareRole: data.shareRole.present ? data.shareRole.value : this.shareRole,
+      shareSessionToken: data.shareSessionToken.present
+          ? data.shareSessionToken.value
+          : this.shareSessionToken,
+      shareAdminToken: data.shareAdminToken.present
+          ? data.shareAdminToken.value
+          : this.shareAdminToken,
       adminRefereeName: data.adminRefereeName.present
           ? data.adminRefereeName.value
           : this.adminRefereeName,
@@ -525,6 +590,8 @@ class Event extends DataClass implements Insertable<Event> {
           ..write('isShared: $isShared, ')
           ..write('shareId: $shareId, ')
           ..write('shareRole: $shareRole, ')
+          ..write('shareSessionToken: $shareSessionToken, ')
+          ..write('shareAdminToken: $shareAdminToken, ')
           ..write('adminRefereeName: $adminRefereeName, ')
           ..write('adminDeviceId: $adminDeviceId, ')
           ..write('escalateToDqThreshold: $escalateToDqThreshold, ')
@@ -548,6 +615,8 @@ class Event extends DataClass implements Insertable<Event> {
       isShared,
       shareId,
       shareRole,
+      shareSessionToken,
+      shareAdminToken,
       adminRefereeName,
       adminDeviceId,
       escalateToDqThreshold,
@@ -569,6 +638,8 @@ class Event extends DataClass implements Insertable<Event> {
           other.isShared == this.isShared &&
           other.shareId == this.shareId &&
           other.shareRole == this.shareRole &&
+          other.shareSessionToken == this.shareSessionToken &&
+          other.shareAdminToken == this.shareAdminToken &&
           other.adminRefereeName == this.adminRefereeName &&
           other.adminDeviceId == this.adminDeviceId &&
           other.escalateToDqThreshold == this.escalateToDqThreshold &&
@@ -589,6 +660,8 @@ class EventsCompanion extends UpdateCompanion<Event> {
   final Value<bool> isShared;
   final Value<String?> shareId;
   final Value<String?> shareRole;
+  final Value<String?> shareSessionToken;
+  final Value<String?> shareAdminToken;
   final Value<String?> adminRefereeName;
   final Value<String?> adminDeviceId;
   final Value<int?> escalateToDqThreshold;
@@ -608,6 +681,8 @@ class EventsCompanion extends UpdateCompanion<Event> {
     this.isShared = const Value.absent(),
     this.shareId = const Value.absent(),
     this.shareRole = const Value.absent(),
+    this.shareSessionToken = const Value.absent(),
+    this.shareAdminToken = const Value.absent(),
     this.adminRefereeName = const Value.absent(),
     this.adminDeviceId = const Value.absent(),
     this.escalateToDqThreshold = const Value.absent(),
@@ -628,6 +703,8 @@ class EventsCompanion extends UpdateCompanion<Event> {
     this.isShared = const Value.absent(),
     this.shareId = const Value.absent(),
     this.shareRole = const Value.absent(),
+    this.shareSessionToken = const Value.absent(),
+    this.shareAdminToken = const Value.absent(),
     this.adminRefereeName = const Value.absent(),
     this.adminDeviceId = const Value.absent(),
     this.escalateToDqThreshold = const Value.absent(),
@@ -654,6 +731,8 @@ class EventsCompanion extends UpdateCompanion<Event> {
     Expression<bool>? isShared,
     Expression<String>? shareId,
     Expression<String>? shareRole,
+    Expression<String>? shareSessionToken,
+    Expression<String>? shareAdminToken,
     Expression<String>? adminRefereeName,
     Expression<String>? adminDeviceId,
     Expression<int>? escalateToDqThreshold,
@@ -674,6 +753,8 @@ class EventsCompanion extends UpdateCompanion<Event> {
       if (isShared != null) 'is_shared': isShared,
       if (shareId != null) 'share_id': shareId,
       if (shareRole != null) 'share_role': shareRole,
+      if (shareSessionToken != null) 'share_session_token': shareSessionToken,
+      if (shareAdminToken != null) 'share_admin_token': shareAdminToken,
       if (adminRefereeName != null) 'admin_referee_name': adminRefereeName,
       if (adminDeviceId != null) 'admin_device_id': adminDeviceId,
       if (escalateToDqThreshold != null)
@@ -697,6 +778,8 @@ class EventsCompanion extends UpdateCompanion<Event> {
       Value<bool>? isShared,
       Value<String?>? shareId,
       Value<String?>? shareRole,
+      Value<String?>? shareSessionToken,
+      Value<String?>? shareAdminToken,
       Value<String?>? adminRefereeName,
       Value<String?>? adminDeviceId,
       Value<int?>? escalateToDqThreshold,
@@ -716,6 +799,8 @@ class EventsCompanion extends UpdateCompanion<Event> {
       isShared: isShared ?? this.isShared,
       shareId: shareId ?? this.shareId,
       shareRole: shareRole ?? this.shareRole,
+      shareSessionToken: shareSessionToken ?? this.shareSessionToken,
+      shareAdminToken: shareAdminToken ?? this.shareAdminToken,
       adminRefereeName: adminRefereeName ?? this.adminRefereeName,
       adminDeviceId: adminDeviceId ?? this.adminDeviceId,
       escalateToDqThreshold:
@@ -767,6 +852,12 @@ class EventsCompanion extends UpdateCompanion<Event> {
     if (shareRole.present) {
       map['share_role'] = Variable<String>(shareRole.value);
     }
+    if (shareSessionToken.present) {
+      map['share_session_token'] = Variable<String>(shareSessionToken.value);
+    }
+    if (shareAdminToken.present) {
+      map['share_admin_token'] = Variable<String>(shareAdminToken.value);
+    }
     if (adminRefereeName.present) {
       map['admin_referee_name'] = Variable<String>(adminRefereeName.value);
     }
@@ -802,6 +893,8 @@ class EventsCompanion extends UpdateCompanion<Event> {
           ..write('isShared: $isShared, ')
           ..write('shareId: $shareId, ')
           ..write('shareRole: $shareRole, ')
+          ..write('shareSessionToken: $shareSessionToken, ')
+          ..write('shareAdminToken: $shareAdminToken, ')
           ..write('adminRefereeName: $adminRefereeName, ')
           ..write('adminDeviceId: $adminDeviceId, ')
           ..write('escalateToDqThreshold: $escalateToDqThreshold, ')
@@ -3486,6 +3579,8 @@ typedef $$EventsTableCreateCompanionBuilder = EventsCompanion Function({
   Value<bool> isShared,
   Value<String?> shareId,
   Value<String?> shareRole,
+  Value<String?> shareSessionToken,
+  Value<String?> shareAdminToken,
   Value<String?> adminRefereeName,
   Value<String?> adminDeviceId,
   Value<int?> escalateToDqThreshold,
@@ -3506,6 +3601,8 @@ typedef $$EventsTableUpdateCompanionBuilder = EventsCompanion Function({
   Value<bool> isShared,
   Value<String?> shareId,
   Value<String?> shareRole,
+  Value<String?> shareSessionToken,
+  Value<String?> shareAdminToken,
   Value<String?> adminRefereeName,
   Value<String?> adminDeviceId,
   Value<int?> escalateToDqThreshold,
@@ -3560,6 +3657,14 @@ class $$EventsTableFilterComposer
 
   ColumnFilters<String> get shareRole => $composableBuilder(
       column: $table.shareRole, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get shareSessionToken => $composableBuilder(
+      column: $table.shareSessionToken,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get shareAdminToken => $composableBuilder(
+      column: $table.shareAdminToken,
+      builder: (column) => ColumnFilters(column));
 
   ColumnFilters<String> get adminRefereeName => $composableBuilder(
       column: $table.adminRefereeName,
@@ -3623,6 +3728,14 @@ class $$EventsTableOrderingComposer
 
   ColumnOrderings<String> get shareRole => $composableBuilder(
       column: $table.shareRole, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get shareSessionToken => $composableBuilder(
+      column: $table.shareSessionToken,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get shareAdminToken => $composableBuilder(
+      column: $table.shareAdminToken,
+      builder: (column) => ColumnOrderings(column));
 
   ColumnOrderings<String> get adminRefereeName => $composableBuilder(
       column: $table.adminRefereeName,
@@ -3688,6 +3801,12 @@ class $$EventsTableAnnotationComposer
   GeneratedColumn<String> get shareRole =>
       $composableBuilder(column: $table.shareRole, builder: (column) => column);
 
+  GeneratedColumn<String> get shareSessionToken => $composableBuilder(
+      column: $table.shareSessionToken, builder: (column) => column);
+
+  GeneratedColumn<String> get shareAdminToken => $composableBuilder(
+      column: $table.shareAdminToken, builder: (column) => column);
+
   GeneratedColumn<String> get adminRefereeName => $composableBuilder(
       column: $table.adminRefereeName, builder: (column) => column);
 
@@ -3737,6 +3856,8 @@ class $$EventsTableTableManager extends RootTableManager<
             Value<bool> isShared = const Value.absent(),
             Value<String?> shareId = const Value.absent(),
             Value<String?> shareRole = const Value.absent(),
+            Value<String?> shareSessionToken = const Value.absent(),
+            Value<String?> shareAdminToken = const Value.absent(),
             Value<String?> adminRefereeName = const Value.absent(),
             Value<String?> adminDeviceId = const Value.absent(),
             Value<int?> escalateToDqThreshold = const Value.absent(),
@@ -3757,6 +3878,8 @@ class $$EventsTableTableManager extends RootTableManager<
             isShared: isShared,
             shareId: shareId,
             shareRole: shareRole,
+            shareSessionToken: shareSessionToken,
+            shareAdminToken: shareAdminToken,
             adminRefereeName: adminRefereeName,
             adminDeviceId: adminDeviceId,
             escalateToDqThreshold: escalateToDqThreshold,
@@ -3777,6 +3900,8 @@ class $$EventsTableTableManager extends RootTableManager<
             Value<bool> isShared = const Value.absent(),
             Value<String?> shareId = const Value.absent(),
             Value<String?> shareRole = const Value.absent(),
+            Value<String?> shareSessionToken = const Value.absent(),
+            Value<String?> shareAdminToken = const Value.absent(),
             Value<String?> adminRefereeName = const Value.absent(),
             Value<String?> adminDeviceId = const Value.absent(),
             Value<int?> escalateToDqThreshold = const Value.absent(),
@@ -3797,6 +3922,8 @@ class $$EventsTableTableManager extends RootTableManager<
             isShared: isShared,
             shareId: shareId,
             shareRole: shareRole,
+            shareSessionToken: shareSessionToken,
+            shareAdminToken: shareAdminToken,
             adminRefereeName: adminRefereeName,
             adminDeviceId: adminDeviceId,
             escalateToDqThreshold: escalateToDqThreshold,

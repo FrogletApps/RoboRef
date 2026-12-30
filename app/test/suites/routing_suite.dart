@@ -104,10 +104,15 @@ void main() {
       expect(rules.tabIndex, 3);
       expect(rules.canonicalPath, '/event/RE-V5RC-26-0042/rules');
 
-      final manage = AppRouter.parseRoute('/event/RE-V5RC-26-0042/manage?joinShare=abc123');
-      expect(manage.tabIndex, 4);
-      expect(manage.joinShare, 'ABC123');
-      expect(manage.canonicalPath, '/event/RE-V5RC-26-0042/manage');
+      final settingsTab = AppRouter.parseRoute('/event/RE-V5RC-26-0042/settings?joinShare=abc123');
+      expect(settingsTab.tabIndex, 4);
+      expect(settingsTab.joinShare, 'ABC123');
+      expect(settingsTab.canonicalPath, '/event/RE-V5RC-26-0042/settings');
+
+      final legacyManage = AppRouter.parseRoute('/event/RE-V5RC-26-0042/manage?joinShare=abc123');
+      expect(legacyManage.tabIndex, 4);
+      expect(legacyManage.joinShare, 'ABC123');
+      expect(legacyManage.canonicalPath, '/event/RE-V5RC-26-0042/settings');
 
       // Unknown tab defaults to matches (index 0)
       final unknownTab = AppRouter.parseRoute('/event/RE-V5RC-26-0042/unknown');
@@ -184,7 +189,7 @@ void main() {
       expect(AppRoutes.eventPath('re-v5rc-26-0042', tabIndex: 1), '/event/RE-V5RC-26-0042/teams');
       expect(AppRoutes.eventPath('re-v5rc-26-0042', tabIndex: 2), '/event/RE-V5RC-26-0042/notes');
       expect(AppRoutes.eventPath('re-v5rc-26-0042', tabIndex: 3), '/event/RE-V5RC-26-0042/rules');
-      expect(AppRoutes.eventPath('re-v5rc-26-0042', tabIndex: 4), '/event/RE-V5RC-26-0042/manage');
+      expect(AppRoutes.eventPath('re-v5rc-26-0042', tabIndex: 4), '/event/RE-V5RC-26-0042/settings');
       expect(AppRoutes.eventPath(''), '/');
     });
 
@@ -462,6 +467,14 @@ void main() {
     });
 
     testWidgets('supports Web Back/Forward and mobile popRoute across event tabs and overlays', (tester) async {
+      int selectedWorkspaceTabIndex() {
+        final navBar = find.byType(NavigationBar);
+        if (navBar.evaluate().isNotEmpty) {
+          return tester.widget<NavigationBar>(navBar).selectedIndex;
+        }
+        return tester.widget<NavigationRail>(find.byType(NavigationRail)).selectedIndex!;
+      }
+
       final delegate = AppRouterDelegate();
       addTearDown(delegate.dispose);
       await tester.pumpWidget(buildRoutedApp('/', delegate: delegate));
@@ -472,26 +485,26 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.byType(EventWorkspaceScreen), findsOneWidget);
-      expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 0);
+      expect(selectedWorkspaceTabIndex(), 0);
 
       await tester.tap(find.text('Teams'));
       await tester.pump();
-      expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 1);
+      expect(selectedWorkspaceTabIndex(), 1);
       expect(delegate.currentConfiguration.canonicalPath, '/event/RE-V5RC-26-0042/teams');
 
       await tester.tap(find.text('Notes'));
       await tester.pump();
-      expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 2);
+      expect(selectedWorkspaceTabIndex(), 2);
       expect(delegate.currentConfiguration.canonicalPath, '/event/RE-V5RC-26-0042/notes');
 
       // Browser Back: Notes -> Teams -> Matches -> Home
       await delegate.setNewRoutePath(AppRouter.parseRoute('/event/RE-V5RC-26-0042/teams'));
       await tester.pump();
-      expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 1);
+      expect(selectedWorkspaceTabIndex(), 1);
 
       await delegate.setNewRoutePath(AppRouter.parseRoute('/event/RE-V5RC-26-0042'));
       await tester.pump();
-      expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 0);
+      expect(selectedWorkspaceTabIndex(), 0);
 
       await delegate.setNewRoutePath(AppRouter.parseRoute('/'));
       await tester.pumpAndSettle();
@@ -501,17 +514,17 @@ void main() {
       await delegate.setNewRoutePath(AppRouter.parseRoute('/event/RE-V5RC-26-0042'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 0);
+      expect(selectedWorkspaceTabIndex(), 0);
 
       await delegate.setNewRoutePath(AppRouter.parseRoute('/event/RE-V5RC-26-0042/teams'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
-      expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 1);
+      expect(selectedWorkspaceTabIndex(), 1);
 
       await delegate.setNewRoutePath(AppRouter.parseRoute('/event/RE-V5RC-26-0042/notes'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
-      expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 2);
+      expect(selectedWorkspaceTabIndex(), 2);
 
       // Open an imperative dialog and verify popRoute closes dialog BEFORE popping tab
       showDialog<void>(
@@ -524,16 +537,16 @@ void main() {
       expect(await delegate.popRoute(), isTrue);
       await tester.pumpAndSettle();
       expect(find.text('Temp Dialog'), findsNothing);
-      expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 2);
+      expect(selectedWorkspaceTabIndex(), 2);
 
       // Mobile native back steps through visited tabs: Notes -> Teams -> Matches -> Home
       expect(await delegate.popRoute(), isTrue);
       await tester.pump();
-      expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 1);
+      expect(selectedWorkspaceTabIndex(), 1);
 
       expect(await delegate.popRoute(), isTrue);
       await tester.pump();
-      expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 0);
+      expect(selectedWorkspaceTabIndex(), 0);
 
       expect(await delegate.popRoute(), isTrue);
       await tester.pumpAndSettle();
@@ -546,7 +559,7 @@ void main() {
     testWidgets('AppRouter.goHome returns cleanly to Home from nested event tab', (tester) async {
       final delegate = AppRouterDelegate();
       addTearDown(delegate.dispose);
-      await tester.pumpWidget(buildRoutedApp('/event/RE-V5RC-26-0042/manage', delegate: delegate));
+      await tester.pumpWidget(buildRoutedApp('/event/RE-V5RC-26-0042/settings', delegate: delegate));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 

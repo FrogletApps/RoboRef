@@ -8,6 +8,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:roboref/core/utils/external_url_launcher.dart';
 import 'package:roboref/core/utils/sku_utils.dart';
 import 'package:drift/native.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
@@ -1394,7 +1396,7 @@ void main() {
     });
 
     testWidgets(
-      'hides Change Log tile on native iOS',
+      'hides Change Log and View Source tiles on native iOS',
       (tester) async {
         tester.view.physicalSize = const Size(800, 1600);
         tester.view.devicePixelRatio = 1.0;
@@ -1424,15 +1426,250 @@ void main() {
 
         expect(find.widgetWithText(ListTile, 'Change Log'), findsNothing);
         expect(find.text('About RoboRef'), findsOneWidget);
-        expect(find.widgetWithText(ListTile, 'View Source'), findsOneWidget);
+        expect(find.widgetWithText(ListTile, 'View Source'), findsNothing);
         expect(find.widgetWithText(ListTile, 'Privacy Policy'), findsOneWidget);
+        expect(find.widgetWithText(ListTile, 'Acceptable Use Agreement'), findsOneWidget);
         expect(find.widgetWithText(ListTile, 'Contact Us'), findsOneWidget);
       },
       variant: TargetPlatformVariant.only(TargetPlatform.iOS),
     );
 
     testWidgets(
-      'shows Change Log tile on Android',
+      'shows Acceptable Use Agreement tile on native iOS beneath Privacy Policy and opens read-only dialog',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 1600);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+
+        final container = ProviderContainer(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const MaterialApp(
+              home: SettingsScreen(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final privacyTile = find.widgetWithText(ListTile, 'Privacy Policy');
+        final acceptableUseTile = find.byKey(const ValueKey('settings_acceptable_use_tile'));
+        final contactUsTile = find.widgetWithText(ListTile, 'Contact Us');
+
+        expect(acceptableUseTile, findsOneWidget);
+        expect(find.widgetWithText(ListTile, 'Acceptable Use Agreement'), findsOneWidget);
+
+        final privacyPos = tester.getTopLeft(privacyTile).dy;
+        final acceptableUsePos = tester.getTopLeft(acceptableUseTile).dy;
+        final contactUsPos = tester.getTopLeft(contactUsTile).dy;
+
+        expect(privacyPos, lessThan(acceptableUsePos),
+            reason: 'Acceptable Use Agreement must be beneath Privacy Policy');
+        expect(acceptableUsePos, lessThan(contactUsPos),
+            reason: 'Acceptable Use Agreement must be above Contact Us');
+
+        await tester.tap(acceptableUseTile);
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const ValueKey('acceptable_use_agreement_dialog')), findsOneWidget);
+        expect(find.textContaining('reports@roboref.app'), findsOneWidget);
+        expect(find.textContaining('violating content may be removed'), findsOneWidget);
+        expect(find.byKey(const ValueKey('acceptable_use_close_button')), findsOneWidget);
+        expect(find.byKey(const ValueKey('acceptable_use_agree_button')), findsNothing);
+        expect(find.byKey(const ValueKey('acceptable_use_cancel_button')), findsNothing);
+
+        await tester.tap(find.byKey(const ValueKey('acceptable_use_close_button')));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const ValueKey('acceptable_use_agreement_dialog')), findsNothing);
+        expect(prefs.getBool('ugc_terms_accepted') ?? false, isFalse);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+    );
+
+    testWidgets(
+      'shows Acceptable Use Agreement tile on Android beneath Privacy Policy and opens read-only dialog',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 2000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+
+        final container = ProviderContainer(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const MaterialApp(
+              home: SettingsScreen(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final privacyTile = find.widgetWithText(ListTile, 'Privacy Policy');
+        final acceptableUseTile = find.byKey(const ValueKey('settings_acceptable_use_tile'));
+        final contactUsTile = find.widgetWithText(ListTile, 'Contact Us');
+
+        expect(acceptableUseTile, findsOneWidget);
+        expect(find.widgetWithText(ListTile, 'Acceptable Use Agreement'), findsOneWidget);
+
+        final privacyPos = tester.getTopLeft(privacyTile).dy;
+        final acceptableUsePos = tester.getTopLeft(acceptableUseTile).dy;
+        final contactUsPos = tester.getTopLeft(contactUsTile).dy;
+
+        expect(privacyPos, lessThan(acceptableUsePos),
+            reason: 'Acceptable Use Agreement must be beneath Privacy Policy');
+        expect(acceptableUsePos, lessThan(contactUsPos),
+            reason: 'Acceptable Use Agreement must be above Contact Us');
+
+        await tester.tap(acceptableUseTile);
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const ValueKey('acceptable_use_agreement_dialog')), findsOneWidget);
+        expect(find.textContaining('reports@roboref.app'), findsOneWidget);
+        expect(find.textContaining('violating content may be removed'), findsOneWidget);
+        expect(find.byKey(const ValueKey('acceptable_use_close_button')), findsOneWidget);
+        expect(find.byKey(const ValueKey('acceptable_use_agree_button')), findsNothing);
+        expect(find.byKey(const ValueKey('acceptable_use_cancel_button')), findsNothing);
+
+        await tester.tap(find.byKey(const ValueKey('acceptable_use_close_button')));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const ValueKey('acceptable_use_agreement_dialog')), findsNothing);
+        expect(prefs.getBool('ugc_terms_accepted') ?? false, isFalse);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
+    );
+
+    testWidgets(
+      'shows Acceptable Use Agreement tile on Web and opens read-only dialog',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 2000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+
+        final container = ProviderContainer(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const MaterialApp(
+              home: SettingsScreen(overrideIsWeb: true),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final tile = find.byKey(const ValueKey('settings_acceptable_use_tile'));
+        expect(tile, findsOneWidget);
+        expect(find.widgetWithText(ListTile, 'Acceptable Use Agreement'), findsOneWidget);
+
+        await tester.tap(tile);
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const ValueKey('acceptable_use_agreement_dialog')), findsOneWidget);
+        expect(find.textContaining('reports@roboref.app'), findsOneWidget);
+        expect(find.byKey(const ValueKey('acceptable_use_close_button')), findsOneWidget);
+        expect(find.byKey(const ValueKey('acceptable_use_agree_button')), findsNothing);
+        expect(find.byKey(const ValueKey('acceptable_use_cancel_button')), findsNothing);
+
+        await tester.tap(find.byKey(const ValueKey('acceptable_use_close_button')));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const ValueKey('acceptable_use_agreement_dialog')), findsNothing);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+    );
+
+    testWidgets(
+      'shows Acceptable Use Agreement tile in both production and test environments regardless of Emulate iOS',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 2000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+
+        Future<void> pumpForEnv(AppEnvironment env) async {
+          final container = ProviderContainer(
+            overrides: [
+              sharedPreferencesProvider.overrideWithValue(prefs),
+              syncSettingsEnvironmentProvider.overrideWithValue(env),
+            ],
+          );
+          addTearDown(container.dispose);
+          await tester.pumpWidget(
+            UncontrolledProviderScope(
+              container: container,
+              child: const MaterialApp(
+                home: SettingsScreen(overrideIsWeb: true),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+        }
+
+        for (final env in [AppEnvironment.production, AppEnvironment.test]) {
+          await pumpForEnv(env);
+          final tile = find.byKey(const ValueKey('settings_acceptable_use_tile'));
+          expect(tile, findsOneWidget);
+
+          await tester.tap(tile);
+          await tester.pumpAndSettle();
+          expect(find.byKey(const ValueKey('acceptable_use_agreement_dialog')), findsOneWidget);
+          expect(find.textContaining('reports@roboref.app'), findsOneWidget);
+          expect(find.byKey(const ValueKey('acceptable_use_close_button')), findsOneWidget);
+          expect(find.byKey(const ValueKey('acceptable_use_agree_button')), findsNothing);
+          expect(find.byKey(const ValueKey('acceptable_use_cancel_button')), findsNothing);
+
+          await tester.tap(find.byKey(const ValueKey('acceptable_use_close_button')));
+          await tester.pumpAndSettle();
+          expect(find.byKey(const ValueKey('acceptable_use_agreement_dialog')), findsNothing);
+        }
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
+    );
+
+    testWidgets(
+      'shows Change Log and View Source tiles on Android',
       (tester) async {
         tester.view.physicalSize = const Size(800, 1600);
         tester.view.devicePixelRatio = 1.0;
@@ -1461,12 +1698,13 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.widgetWithText(ListTile, 'Change Log'), findsOneWidget);
+        expect(find.widgetWithText(ListTile, 'View Source'), findsOneWidget);
       },
       variant: TargetPlatformVariant.only(TargetPlatform.android),
     );
 
     testWidgets(
-      'shows Change Log tile on Web even when platform is iOS',
+      'shows Change Log and View Source tiles on Web even when platform is iOS',
       (tester) async {
         tester.view.physicalSize = const Size(800, 1600);
         tester.view.devicePixelRatio = 1.0;
@@ -1495,8 +1733,75 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.widgetWithText(ListTile, 'Change Log'), findsOneWidget);
+        expect(find.widgetWithText(ListTile, 'View Source'), findsOneWidget);
       },
       variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+    );
+
+    testWidgets(
+      'Emulate iOS hides View Source in test env and is ignored in production',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 2400);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        SharedPreferences.setMockInitialValues({});
+        final testPrefs = await SharedPreferences.getInstance();
+
+        final testContainer = ProviderContainer(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(testPrefs),
+            syncSettingsEnvironmentProvider.overrideWithValue(AppEnvironment.test),
+          ],
+        );
+        addTearDown(testContainer.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: testContainer,
+            child: const MaterialApp(
+              home: SettingsScreen(overrideIsWeb: false),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.widgetWithText(ListTile, 'View Source'), findsOneWidget);
+
+        await tester.tap(find.byKey(const ValueKey('debug_emulate_ios_checkbox')));
+        await tester.pumpAndSettle();
+
+        expect(find.widgetWithText(ListTile, 'View Source'), findsNothing);
+        expect(find.widgetWithText(ListTile, 'Privacy Policy'), findsOneWidget);
+        expect(find.widgetWithText(ListTile, 'Contact Us'), findsOneWidget);
+
+        SharedPreferences.setMockInitialValues({'debug_emulate_ios': true});
+        final prodPrefs = await SharedPreferences.getInstance();
+
+        final prodContainer = ProviderContainer(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prodPrefs),
+            syncSettingsEnvironmentProvider.overrideWithValue(AppEnvironment.production),
+          ],
+        );
+        addTearDown(prodContainer.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: prodContainer,
+            child: const MaterialApp(
+              home: SettingsScreen(overrideIsWeb: false),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.widgetWithText(ListTile, 'View Source'), findsOneWidget);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
     );
 
     testWidgets('tapping View Source tile executes without errors', (tester) async {
@@ -1595,6 +1900,156 @@ void main() {
       expect(messageFinder, findsNothing);
       await tester.pump();
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Contact Us copies email or URL to clipboard when launchUrl returns false or throws', (tester) async {
+      tester.view.physicalSize = const Size(800, 1600);
+      tester.view.devicePixelRatio = 1.0;
+      final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      String? copiedText;
+
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (MethodCall call) async {
+        if (call.method == 'Clipboard.setData') {
+          final args = call.arguments as Map<dynamic, dynamic>;
+          copiedText = args['text'] as String?;
+        }
+        return null;
+      });
+
+      final launchedCalls = <({Uri uri, LaunchMode mode})>[];
+      debugLaunchUrlOverride = (uri, {mode = LaunchMode.platformDefault}) async {
+        launchedCalls.add((uri: uri, mode: mode));
+        return false;
+      };
+
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+        debugLaunchUrlOverride = null;
+        messenger.setMockMethodCallHandler(SystemChannels.platform, null);
+      });
+
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            home: SettingsScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(ListTile, 'Contact Us'));
+      await tester.pumpAndSettle();
+
+      final emailFinder = find.text('dev@roboref.app');
+      final issuesTitleFinder = find.text('RoboRef GitHub Issues');
+
+      // 1. launchUrl returns false for mailto: -> copies email without mailto: prefix
+      await tester.tap(emailFinder);
+      await tester.pumpAndSettle();
+
+      expect(launchedCalls, hasLength(1));
+      expect(launchedCalls.single.uri, equals(Uri.parse('mailto:dev@roboref.app')));
+      expect(launchedCalls.single.mode, equals(LaunchMode.externalApplication));
+      expect(copiedText, equals('dev@roboref.app'));
+      expect(find.text('Link copied to clipboard: dev@roboref.app'), findsOneWidget);
+      expect(find.textContaining('Could not open link'), findsNothing);
+
+      // 2. launchUrl throws for mailto: -> copies email without mailto: prefix
+      copiedText = null;
+      debugLaunchUrlOverride = (uri, {mode = LaunchMode.platformDefault}) async {
+        throw PlatformException(code: 'ACTIVITY_NOT_FOUND');
+      };
+
+      await tester.tap(emailFinder);
+      await tester.pumpAndSettle();
+
+      expect(copiedText, equals('dev@roboref.app'));
+      expect(find.text('Link copied to clipboard: dev@roboref.app'), findsOneWidget);
+
+      // 3. launchUrl returns false for https: -> copies full URL
+      copiedText = null;
+      debugLaunchUrlOverride = (uri, {mode = LaunchMode.platformDefault}) async => false;
+
+      await tester.tap(issuesTitleFinder);
+      await tester.pumpAndSettle();
+
+      expect(copiedText, equals('https://github.com/FrogletApps/RoboRef/issues'));
+      expect(
+        find.text('Link copied to clipboard: https://github.com/FrogletApps/RoboRef/issues'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('Contact Us does not copy to clipboard when mailto launch succeeds', (tester) async {
+      tester.view.physicalSize = const Size(800, 1600);
+      tester.view.devicePixelRatio = 1.0;
+      final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      String? copiedText;
+
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (MethodCall call) async {
+        if (call.method == 'Clipboard.setData') {
+          final args = call.arguments as Map<dynamic, dynamic>;
+          copiedText = args['text'] as String?;
+        }
+        return null;
+      });
+
+      final launchedCalls = <({Uri uri, LaunchMode mode})>[];
+      debugLaunchUrlOverride = (uri, {mode = LaunchMode.platformDefault}) async {
+        launchedCalls.add((uri: uri, mode: mode));
+        return true;
+      };
+
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+        debugLaunchUrlOverride = null;
+        messenger.setMockMethodCallHandler(SystemChannels.platform, null);
+      });
+
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            home: SettingsScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(ListTile, 'Contact Us'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('dev@roboref.app'));
+      await tester.pumpAndSettle();
+
+      expect(launchedCalls, hasLength(1));
+      expect(launchedCalls.single.uri, equals(Uri.parse('mailto:dev@roboref.app')));
+      expect(launchedCalls.single.mode, equals(LaunchMode.externalApplication));
+      expect(copiedText, isNull);
+      expect(find.textContaining('Link copied to clipboard'), findsNothing);
     });
   });
 

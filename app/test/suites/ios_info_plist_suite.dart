@@ -133,6 +133,27 @@ void main() {
         expect(filter, isNot(contains('android:pathPattern=""')));
       }
     });
+
+    test('declares VIEW intent queries for https, http, and mailto schemes', () {
+      final manifestFile = File('android/app/src/main/AndroidManifest.xml');
+      expect(manifestFile.existsSync(), isTrue);
+      final manifest = manifestFile.readAsStringSync();
+
+      final queriesMatch = RegExp(r'<queries>([\s\S]*?)</queries>').firstMatch(manifest);
+      expect(queriesMatch, isNotNull, reason: 'AndroidManifest.xml must declare a <queries> block');
+      final queriesBody = queriesMatch!.group(1)!;
+
+      for (final scheme in ['https', 'http', 'mailto']) {
+        final hasSchemeQuery = RegExp(
+          '<intent>[\\s\\S]*?android:name="android\\.intent\\.action\\.VIEW"[\\s\\S]*?android:scheme="$scheme"[\\s\\S]*?</intent>',
+        ).hasMatch(queriesBody);
+        expect(
+          hasSchemeQuery,
+          isTrue,
+          reason: 'AndroidManifest.xml <queries> must declare ACTION_VIEW intent for $scheme',
+        );
+      }
+    });
   });
 
   group('Cold Launch Local Network Safety', () {

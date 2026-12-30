@@ -20,7 +20,7 @@ void main() {
   });
 
   testWidgets('RoboRefApp Hierarchical Navigation test (Home Hub -> Event Workspace)', (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.physicalSize = const Size(480, 2400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() {
       tester.view.resetPhysicalSize();
@@ -122,7 +122,10 @@ void main() {
     expect((navBar.destinations[1] as NavigationDestination).label, 'Teams');
     expect((navBar.destinations[2] as NavigationDestination).label, 'Notes');
     expect((navBar.destinations[3] as NavigationDestination).label, 'Rules');
-    expect((navBar.destinations[4] as NavigationDestination).label, 'Manage');
+    expect((navBar.destinations[4] as NavigationDestination).label, 'Settings');
+    final settingsDest = navBar.destinations[4] as NavigationDestination;
+    expect((settingsDest.icon as Icon).icon, Icons.settings_outlined);
+    expect((settingsDest.selectedIcon as Icon).icon, Icons.settings);
 
     expect(
       find.descendant(of: find.byType(AppBar), matching: find.text('Match Schedule')),
@@ -134,9 +137,15 @@ void main() {
     );
     expect(find.byTooltip('Back'), findsNothing);
 
-    // Test switching to Manage tab in Event Workspace
-    await tester.tap(find.text('Manage'));
+    // Test switching to Settings tab in Event Workspace
+    await tester.tap(
+      find.descendant(of: find.byType(NavigationBar), matching: find.text('Settings')),
+    );
     await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: find.byType(AppBar), matching: find.text('Settings')),
+      findsOneWidget,
+    );
     expect(find.text('Current Event'), findsOneWidget);
     expect(find.byKey(const ValueKey('manage_connected_event_card')), findsOneWidget);
     expect(find.text('2026 Regional Tournament'), findsOneWidget);
@@ -176,7 +185,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 3);
 
-    await router.routerDelegate.popRoute(); // Rules -> Manage
+    await router.routerDelegate.popRoute(); // Rules -> Settings
     await tester.pumpAndSettle();
     expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 4);
 

@@ -12,13 +12,13 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:roboref/core/theme/app_theme.dart';
 import 'package:roboref/core/utils/escalation_utils.dart';
 import 'package:roboref/core/utils/event_regions.dart';
 import 'package:roboref/core/utils/server_info_sanitizer.dart';
+import 'package:roboref/core/widgets/qr_image_view.dart';
 import 'package:roboref/core/widgets/sheet_drag_handle.dart';
 import 'package:roboref/database/app_database.dart';
 import 'package:roboref/features/event_data/screens/event_import_sheet.dart';
@@ -27,6 +27,7 @@ import 'package:roboref/features/event_selection/screens/event_selection_screen.
 import 'package:roboref/features/event_selection/services/event_cache_service.dart';
 import 'package:roboref/features/event_selection/state/event_controller.dart';
 import 'package:roboref/features/event_selection/widgets/event_filters_bar.dart';
+import 'package:roboref/features/event_workspace/screens/event_workspace_screen.dart';
 import 'package:roboref/features/home/screens/changelog_screen.dart';
 import 'package:roboref/features/home/screens/home_screen.dart';
 import 'package:roboref/features/home/screens/share_screen.dart';
@@ -434,6 +435,9 @@ void main() {
 
       for (final entity in libDir.listSync(recursive: true)) {
         if (entity is! File || !entity.path.endsWith('.dart')) continue;
+        if (entity.path.replaceAll('\\', '/').endsWith('/core/widgets/qr_image_view.dart')) {
+          continue;
+        }
         final content = entity.readAsStringSync();
         for (final match in qrPattern.allMatches(content)) {
           final lookbackStart = (match.start - 400).clamp(0, match.start);
@@ -1365,6 +1369,112 @@ void main() {
         await expectPassesScreenReaderTreeAudit(
           tester,
           screenName: 'AddIncidentSheet (Team Not in Match Warning Dialog)',
+        );
+      } finally {
+        handle.dispose();
+      }
+    });
+
+    testWidgets(
+      'SettingsScreen Acceptable Use Agreement tile and read-only dialog pass screen reader audit',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 1600);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final handle = tester.ensureSemantics();
+        try {
+          await tester.pumpWidget(
+            buildTestableScreen(
+              child: const SettingsScreen(
+                showAppBar: true,
+                overrideIsWeb: false,
+                overrideVersion: '2026.12.29+400',
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final tile = find.byKey(const ValueKey('settings_acceptable_use_tile'));
+          await tester.scrollUntilVisible(
+            tile,
+            200,
+            scrollable: find.byType(Scrollable).first,
+          );
+          await tester.pumpAndSettle();
+          expect(tile, findsOneWidget);
+
+          await expectPassesScreenReaderTreeAudit(
+            tester,
+            screenName: 'SettingsScreen (Acceptable Use tile)',
+          );
+
+          await tester.tap(tile);
+          await tester.pumpAndSettle();
+          expect(find.byKey(const ValueKey('acceptable_use_agreement_dialog')), findsOneWidget);
+
+          await expectPassesScreenReaderTreeAudit(
+            tester,
+            screenName: 'Acceptable Use Agreement Dialog (Read-Only)',
+          );
+        } finally {
+          handle.dispose();
+        }
+      },
+      variant: const TargetPlatformVariant({TargetPlatform.android, TargetPlatform.iOS}),
+    );
+
+    testWidgets('EventWorkspaceScreen passes screen reader audit across compact, collapsed rail, and extended rail layouts', (tester) async {
+      final handle = tester.ensureSemantics();
+      try {
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+        tester.view.devicePixelRatio = 1.0;
+
+        // Compact phone (< 600dp)
+        tester.view.physicalSize = const Size(400, 800);
+        await tester.pumpWidget(
+          buildTestableScreen(child: const EventWorkspaceScreen()),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(NavigationBar), findsOneWidget);
+        await expectPassesScreenReaderTreeAudit(
+          tester,
+          screenName: 'EventWorkspaceScreen (Compact NavigationBar)',
+        );
+
+        // Tablet / foldable collapsed rail (600-1199dp)
+        tester.view.physicalSize = const Size(800, 800);
+        await tester.pumpAndSettle();
+        expect(find.byType(NavigationRail), findsOneWidget);
+        await expectPassesScreenReaderTreeAudit(
+          tester,
+          screenName: 'EventWorkspaceScreen (Collapsed NavigationRail 800dp)',
+        );
+
+        // Desktop extended rail (>= 1200dp)
+        tester.view.physicalSize = const Size(1280, 800);
+        await tester.pumpAndSettle();
+        final railExpanded = tester.widget<NavigationRail>(find.byType(NavigationRail));
+        expect(railExpanded.extended, isTrue);
+        await expectPassesScreenReaderTreeAudit(
+          tester,
+          screenName: 'EventWorkspaceScreen (Extended NavigationRail 1280dp)',
+        );
+
+        // Collapse extended rail via toggle button
+        await tester.tap(find.byKey(const ValueKey('workspace_rail_toggle_button')));
+        await tester.pumpAndSettle();
+        final railCollapsed = tester.widget<NavigationRail>(find.byType(NavigationRail));
+        expect(railCollapsed.extended, isFalse);
+        await expectPassesScreenReaderTreeAudit(
+          tester,
+          screenName: 'EventWorkspaceScreen (Toggled Collapsed NavigationRail 1280dp)',
         );
       } finally {
         handle.dispose();

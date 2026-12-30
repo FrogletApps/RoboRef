@@ -1,8 +1,9 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/utils/external_url_launcher.dart';
 import '../../../core/widgets/responsive_content_container.dart';
 import '../../../core/widgets/roboref_app_bar.dart';
 
@@ -43,7 +44,7 @@ class _PrivacyPolicyScreenState extends State<PrivacyPolicyScreen> {
     const urlStr = 'https://roboref.app/privacy';
     final uri = Uri.parse(urlStr);
     try {
-      final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      final launched = await launchExternalUrl(uri);
       if (!launched && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -57,6 +58,35 @@ class _PrivacyPolicyScreenState extends State<PrivacyPolicyScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(context.l10n.privacyCouldNotOpenLink),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _openMarkdownLink(BuildContext context, String? href) async {
+    final trimmed = href?.trim();
+    if (trimmed == null || trimmed.isEmpty) return;
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null) return;
+    final scheme = uri.scheme.toLowerCase();
+    if (scheme != 'mailto' && scheme != 'https' && scheme != 'http') return;
+
+    final copyValue = scheme == 'mailto' && uri.path.isNotEmpty ? uri.path : trimmed;
+    bool launched = false;
+    try {
+      launched = await launchExternalUrl(uri);
+    } catch (_) {
+      launched = false;
+    }
+
+    if (!launched) {
+      await Clipboard.setData(ClipboardData(text: copyValue));
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(context.l10n.commonLinkCopiedToClipboard(copyValue)),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -173,6 +203,23 @@ class _PrivacyPolicyScreenState extends State<PrivacyPolicyScreen> {
                         color: theme.colorScheme.primary,
                         fontWeight: FontWeight.bold,
                       ),
+                      strong: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: isDark ? Colors.white : Colors.black87,
+                      ),
+                      code: TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 12,
+                        color: theme.colorScheme.primary,
+                        backgroundColor: isDark ? const Color(0xFF27272A) : const Color(0xFFF4F4F5),
+                      ),
+                      codeblockDecoration: BoxDecoration(
+                        color: isDark ? const Color(0xFF18181B) : const Color(0xFFF4F4F5),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: isDark ? const Color(0xFF3F3F46) : const Color(0xFFE4E4E7),
+                        ),
+                      ),
                       horizontalRuleDecoration: BoxDecoration(
                         border: Border(
                           top: BorderSide(
@@ -181,7 +228,13 @@ class _PrivacyPolicyScreenState extends State<PrivacyPolicyScreen> {
                           ),
                         ),
                       ),
+                      a: TextStyle(
+                        color: theme.colorScheme.primary,
+                        decoration: TextDecoration.underline,
+                        decorationColor: theme.colorScheme.primary,
+                      ),
                     ),
+                    onTapLink: (text, href, title) => _openMarkdownLink(context, href),
                   ),
                 ),
                 const SizedBox(height: 32),
