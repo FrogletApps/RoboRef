@@ -19,6 +19,7 @@ import '../../event_data/screens/event_import_sheet.dart';
 import '../../event_selection/state/event_controller.dart';
 import '../../sharing/models/share_models.dart';
 import '../../sharing/state/share_controller.dart';
+import '../../sharing/widgets/acceptable_use_dialog.dart';
 import '../../sharing/widgets/event_share_sheet.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -1105,6 +1106,35 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
               ),
               const SizedBox(height: 10),
+              if (AppRouter.isEffectiveIosPlatform(
+                isWeb: widget.overrideIsWeb ?? kIsWeb,
+                emulateIos: settings.emulateIosEnabled,
+                environment: env,
+              )) ...[
+                Card(
+                  margin: EdgeInsets.zero,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    side: BorderSide(
+                      color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: ListTile(
+                    key: const ValueKey('settings_acceptable_use_tile'),
+                    leading: Icon(
+                      Icons.gavel_outlined,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    title: Text(
+                      context.l10n.acceptableUseTitle,
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                    ),
+                    trailing: const Icon(Icons.chevron_right, size: 20),
+                    onTap: () => showAcceptableUseAgreementDialog(context),
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
               Card(
                 margin: EdgeInsets.zero,
                 shape: RoundedRectangleBorder(

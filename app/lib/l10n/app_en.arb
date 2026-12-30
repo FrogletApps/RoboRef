@@ -2851,7 +2851,7 @@
   },
   "acceptableUseTitle": "Acceptable Use Agreement",
   "@acceptableUseTitle": {
-    "description": "Dialog title for the iOS-only Acceptable Use Agreement shown before creating or joining a shared event"
+    "description": "Title for the iOS-only Acceptable Use Agreement dialog shown before creating or joining a shared event and from Settings → About RoboRef"
   },
   "acceptableUseIntro": "Shared event sessions allow referees to share notes, display names, and photos across devices.",
   "@acceptableUseIntro": {
@@ -2864,6 +2864,10 @@
   "acceptableUseControls": "Participants can report objectionable content to the event admin and hide other participants at any time. Event admins can remove participants who violate these guidelines.",
   "@acceptableUseControls": {
     "description": "Moderation controls paragraph in the Acceptable Use Agreement dialog"
+  },
+  "acceptableUseEnforcement": "To report objectionable content or abusive behavior directly to the developer, email reports@roboref.app. Reports are reviewed and violating content may be removed.",
+  "@acceptableUseEnforcement": {
+    "description": "Developer abuse contact and enforcement policy paragraph in the Acceptable Use Agreement dialog"
   },
   "acceptableUseAgreeButton": "I Agree",
   "@acceptableUseAgreeButton": {
