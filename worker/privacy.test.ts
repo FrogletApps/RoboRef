@@ -407,6 +407,69 @@ describe("RoboRef Web Worker (/privacy & Static Assets)", () => {
     }
   });
 
+  it("returns 404 instead of SPA HTML fallback for missing unreleasedChangeLog.md on test environment", async () => {
+    const worker = createWebWorker();
+    const paths = [
+      "/assets/assets/generated/unreleasedChangeLog.md",
+      "/assets/assets/generated/unreleasedChangeLog.deadbeef.md",
+    ];
+
+    for (const pathname of paths) {
+      for (const upstreamStatus of [200, 404] as const) {
+        for (const method of ["GET", "HEAD"] as const) {
+          const res = await worker.fetch(
+            new Request(`https://test.roboref.app${pathname}`, { method }),
+            {
+              ENVIRONMENT: "test",
+              ASSETS: {
+                fetch: async () =>
+                  upstreamStatus === 200
+                    ? new Response("<!DOCTYPE html><html></html>", {
+                        status: 200,
+                        headers: { "Content-Type": "text/html; charset=utf-8" },
+                      })
+                    : new Response("Not Found", { status: 404 }),
+              },
+            }
+          );
+
+          assert.strictEqual(res.status, 404);
+          assert.strictEqual(res.headers.get("Content-Type"), "text/plain; charset=utf-8");
+          assert.strictEqual(
+            res.headers.get("Cache-Control"),
+            "public, max-age=0, must-revalidate"
+          );
+          assert.strictEqual(res.headers.get("X-Robots-Tag"), "noindex, nofollow");
+          assert.strictEqual(await res.text(), method === "HEAD" ? "" : "Not Found");
+        }
+      }
+    }
+  });
+
+  it("returns 404 without X-Robots-Tag when a missing generated asset on live falls back to SPA HTML", async () => {
+    const worker = createWebWorker();
+
+    const res = await worker.fetch(
+      new Request("https://roboref.app/assets/assets/generated/missing.md"),
+      {
+        ENVIRONMENT: "live",
+        ASSETS: {
+          fetch: async () =>
+            new Response("<!DOCTYPE html><html></html>", {
+              status: 200,
+              headers: { "Content-Type": "text/html; charset=utf-8" },
+            }),
+        },
+      }
+    );
+
+    assert.strictEqual(res.status, 404);
+    assert.strictEqual(res.headers.get("Content-Type"), "text/plain; charset=utf-8");
+    assert.strictEqual(res.headers.get("Cache-Control"), "public, max-age=0, must-revalidate");
+    assert.strictEqual(res.headers.get("X-Robots-Tag"), null);
+    assert.strictEqual(await res.text(), "Not Found");
+  });
+
   it("loads hashed privacy markdown via precache_manifest.json when unhashed path returns SPA HTML", async () => {
     const worker = createWebWorker();
     const mockMarkdown = "# RoboRef Privacy Policy\n\nHashed content\n";
