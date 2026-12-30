@@ -104,10 +104,15 @@ void main() {
       expect(rules.tabIndex, 3);
       expect(rules.canonicalPath, '/event/RE-V5RC-26-0042/rules');
 
-      final manage = AppRouter.parseRoute('/event/RE-V5RC-26-0042/manage?joinShare=abc123');
-      expect(manage.tabIndex, 4);
-      expect(manage.joinShare, 'ABC123');
-      expect(manage.canonicalPath, '/event/RE-V5RC-26-0042/manage');
+      final settingsTab = AppRouter.parseRoute('/event/RE-V5RC-26-0042/settings?joinShare=abc123');
+      expect(settingsTab.tabIndex, 4);
+      expect(settingsTab.joinShare, 'ABC123');
+      expect(settingsTab.canonicalPath, '/event/RE-V5RC-26-0042/settings');
+
+      final legacyManage = AppRouter.parseRoute('/event/RE-V5RC-26-0042/manage?joinShare=abc123');
+      expect(legacyManage.tabIndex, 4);
+      expect(legacyManage.joinShare, 'ABC123');
+      expect(legacyManage.canonicalPath, '/event/RE-V5RC-26-0042/settings');
 
       // Unknown tab defaults to matches (index 0)
       final unknownTab = AppRouter.parseRoute('/event/RE-V5RC-26-0042/unknown');
@@ -184,7 +189,7 @@ void main() {
       expect(AppRoutes.eventPath('re-v5rc-26-0042', tabIndex: 1), '/event/RE-V5RC-26-0042/teams');
       expect(AppRoutes.eventPath('re-v5rc-26-0042', tabIndex: 2), '/event/RE-V5RC-26-0042/notes');
       expect(AppRoutes.eventPath('re-v5rc-26-0042', tabIndex: 3), '/event/RE-V5RC-26-0042/rules');
-      expect(AppRoutes.eventPath('re-v5rc-26-0042', tabIndex: 4), '/event/RE-V5RC-26-0042/manage');
+      expect(AppRoutes.eventPath('re-v5rc-26-0042', tabIndex: 4), '/event/RE-V5RC-26-0042/settings');
       expect(AppRoutes.eventPath(''), '/');
     });
 
@@ -554,7 +559,7 @@ void main() {
     testWidgets('AppRouter.goHome returns cleanly to Home from nested event tab', (tester) async {
       final delegate = AppRouterDelegate();
       addTearDown(delegate.dispose);
-      await tester.pumpWidget(buildRoutedApp('/event/RE-V5RC-26-0042/manage', delegate: delegate));
+      await tester.pumpWidget(buildRoutedApp('/event/RE-V5RC-26-0042/settings', delegate: delegate));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 

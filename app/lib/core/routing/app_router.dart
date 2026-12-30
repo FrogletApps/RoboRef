@@ -28,7 +28,7 @@ abstract final class AppRoutes {
     'teams',
     'notes',
     'rules',
-    'manage',
+    'settings',
   ];
 
   static String tabNameForIndex(int index) {
@@ -40,7 +40,9 @@ abstract final class AppRoutes {
 
   static int tabIndexForName(String? name) {
     if (name == null || name.isEmpty) return 0;
-    final idx = eventTabs.indexOf(name.trim().toLowerCase());
+    final normalized = name.trim().toLowerCase();
+    if (normalized == 'manage') return 4;
+    final idx = eventTabs.indexOf(normalized);
     return idx >= 0 ? idx : 0;
   }
 
