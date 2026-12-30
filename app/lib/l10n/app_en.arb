@@ -625,6 +625,18 @@
   "@workspaceNavManage": {
     "description": "Bottom navigation label for the Manage tab"
   },
+  "workspaceNavSectionLabel": "NAVIGATION",
+  "@workspaceNavSectionLabel": {
+    "description": "Section heading displayed at the top of the extended workspace navigation rail on large screens"
+  },
+  "workspaceCollapseNavigationTooltip": "Collapse navigation",
+  "@workspaceCollapseNavigationTooltip": {
+    "description": "Tooltip for the button that collapses the extended workspace navigation rail"
+  },
+  "workspaceExpandNavigationTooltip": "Expand navigation",
+  "@workspaceExpandNavigationTooltip": {
+    "description": "Tooltip for the button that expands the collapsed workspace navigation rail on large screens"
+  },
   "workspaceRefreshMatchesTooltip": "Refresh Matches",
   "@workspaceRefreshMatchesTooltip": {
     "description": "Tooltip for refreshing the match schedule"
