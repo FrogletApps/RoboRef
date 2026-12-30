@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:roboref/features/home/screens/home_screen.dart';
 
 import 'suites/accessibility_suite.dart' as accessibility_suite;
+import 'suites/adaptive_navigation_suite.dart' as adaptive_navigation_suite;
 import 'suites/changelog_suite.dart' as changelog_suite;
 import 'suites/collapsible_filters_suite.dart' as collapsible_filters_suite;
 import 'suites/color_contrast_suite.dart' as color_contrast_suite;
@@ -57,6 +58,7 @@ void main() {
   // Note: test/screen_reader_semantics_test.dart is intentionally kept standalone
   // per AGENTS.md so `flutter test test/screen_reader_semantics_test.dart` runs directly.
   group('accessibility_suite', accessibility_suite.main);
+  group('adaptive_navigation_suite', adaptive_navigation_suite.main);
   group('changelog_suite', changelog_suite.main);
   group('collapsible_filters_suite', collapsible_filters_suite.main);
   group('color_contrast_suite', color_contrast_suite.main);

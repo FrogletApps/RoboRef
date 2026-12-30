@@ -3,13 +3,13 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/routing/app_router.dart';
 import '../../../core/theme/theme_controller.dart';
 import '../../../core/utils/debug_info_formatter.dart';
 import '../../../core/utils/escalation_utils.dart';
+import '../../../core/utils/external_url_launcher.dart';
 import '../../../core/utils/sku_utils.dart';
 import '../../../core/widgets/roboref_app_bar.dart';
 import '../state/sync_settings_controller.dart';
@@ -100,26 +100,32 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _openExternalUrl(BuildContext context, String urlString) async {
-    final uri = Uri.parse(urlString);
+    final trimmed = urlString.trim();
+    if (trimmed.isEmpty) return;
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null) return;
+
+    final scheme = uri.scheme.toLowerCase();
+    final copyValue = scheme == 'mailto' && uri.path.isNotEmpty ? uri.path : trimmed;
+
+    bool launched = false;
     try {
-      final success = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      if (!success && context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(context.l10n.commonCouldNotOpenLink(urlString)),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
+      launched = await launchExternalUrl(uri);
     } catch (_) {
+      launched = false;
+    }
+
+    if (!launched) {
+      await Clipboard.setData(ClipboardData(text: copyValue));
       if (context.mounted) {
-        Clipboard.setData(ClipboardData(text: urlString));
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(context.l10n.commonLinkCopiedToClipboard(urlString)),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(context.l10n.commonLinkCopiedToClipboard(copyValue)),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
       }
     }
   }
@@ -1060,28 +1066,35 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
                 const SizedBox(height: 10),
               ],
-              Card(
-                margin: EdgeInsets.zero,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  side: BorderSide(
-                    color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.35),
+              // Hidden on native iOS (App Store Guideline 2.3.10 — repo README links to Android/Google Play)
+              if (!AppRouter.isEffectiveIosPlatform(
+                isWeb: widget.overrideIsWeb ?? kIsWeb,
+                emulateIos: settings.emulateIosEnabled,
+                environment: env,
+              )) ...[
+                Card(
+                  margin: EdgeInsets.zero,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    side: BorderSide(
+                      color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: ListTile(
+                    leading: Icon(
+                      Icons.code_rounded,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    title: Text(
+                      context.l10n.settingsViewSourceItem,
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                    ),
+                    trailing: const Icon(Icons.chevron_right, size: 20),
+                    onTap: () => _openExternalUrl(context, 'https://github.com/FrogletApps/RoboRef'),
                   ),
                 ),
-                child: ListTile(
-                  leading: Icon(
-                    Icons.code_rounded,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                  title: Text(
-                    context.l10n.settingsViewSourceItem,
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                  ),
-                  trailing: const Icon(Icons.chevron_right, size: 20),
-                  onTap: () => _openExternalUrl(context, 'https://github.com/FrogletApps/RoboRef'),
-                ),
-              ),
-              const SizedBox(height: 10),
+                const SizedBox(height: 10),
+              ],
               Card(
                 margin: EdgeInsets.zero,
                 shape: RoundedRectangleBorder(

@@ -1,5 +1,11 @@
 # Change Log
 
+## Unreleased
+
+- **Adaptive Navigation**: Show a side navigation rail on tablets, foldables, and larger screens.
+- **Settings**: Hid the View Source option on iOS.
+- **Contact Us**: Automatically copy the support email address to your clipboard if no email app is available.
+
 ## 2026.12.28+554
 
 - **Privacy Policy**: Fixed links in the in-app privacy policy not opening.
