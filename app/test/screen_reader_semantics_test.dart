@@ -27,6 +27,7 @@ import 'package:roboref/features/event_selection/screens/event_selection_screen.
 import 'package:roboref/features/event_selection/services/event_cache_service.dart';
 import 'package:roboref/features/event_selection/state/event_controller.dart';
 import 'package:roboref/features/event_selection/widgets/event_filters_bar.dart';
+import 'package:roboref/features/event_workspace/screens/event_workspace_screen.dart';
 import 'package:roboref/features/home/screens/changelog_screen.dart';
 import 'package:roboref/features/home/screens/home_screen.dart';
 import 'package:roboref/features/home/screens/share_screen.dart';
@@ -1368,6 +1369,60 @@ void main() {
         await expectPassesScreenReaderTreeAudit(
           tester,
           screenName: 'AddIncidentSheet (Team Not in Match Warning Dialog)',
+        );
+      } finally {
+        handle.dispose();
+      }
+    });
+
+    testWidgets('EventWorkspaceScreen passes screen reader audit across compact, collapsed rail, and extended rail layouts', (tester) async {
+      final handle = tester.ensureSemantics();
+      try {
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+        tester.view.devicePixelRatio = 1.0;
+
+        // Compact phone (< 600dp)
+        tester.view.physicalSize = const Size(400, 800);
+        await tester.pumpWidget(
+          buildTestableScreen(child: const EventWorkspaceScreen()),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(NavigationBar), findsOneWidget);
+        await expectPassesScreenReaderTreeAudit(
+          tester,
+          screenName: 'EventWorkspaceScreen (Compact NavigationBar)',
+        );
+
+        // Tablet / foldable collapsed rail (600-1199dp)
+        tester.view.physicalSize = const Size(800, 800);
+        await tester.pumpAndSettle();
+        expect(find.byType(NavigationRail), findsOneWidget);
+        await expectPassesScreenReaderTreeAudit(
+          tester,
+          screenName: 'EventWorkspaceScreen (Collapsed NavigationRail 800dp)',
+        );
+
+        // Desktop extended rail (>= 1200dp)
+        tester.view.physicalSize = const Size(1280, 800);
+        await tester.pumpAndSettle();
+        final railExpanded = tester.widget<NavigationRail>(find.byType(NavigationRail));
+        expect(railExpanded.extended, isTrue);
+        await expectPassesScreenReaderTreeAudit(
+          tester,
+          screenName: 'EventWorkspaceScreen (Extended NavigationRail 1280dp)',
+        );
+
+        // Collapse extended rail via toggle button
+        await tester.tap(find.byKey(const ValueKey('workspace_rail_toggle_button')));
+        await tester.pumpAndSettle();
+        final railCollapsed = tester.widget<NavigationRail>(find.byType(NavigationRail));
+        expect(railCollapsed.extended, isFalse);
+        await expectPassesScreenReaderTreeAudit(
+          tester,
+          screenName: 'EventWorkspaceScreen (Toggled Collapsed NavigationRail 1280dp)',
         );
       } finally {
         handle.dispose();
