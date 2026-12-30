@@ -8,6 +8,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:roboref/core/utils/external_url_launcher.dart';
 import 'package:roboref/core/utils/sku_utils.dart';
 import 'package:drift/native.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
@@ -1663,6 +1665,156 @@ void main() {
       expect(messageFinder, findsNothing);
       await tester.pump();
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Contact Us copies email or URL to clipboard when launchUrl returns false or throws', (tester) async {
+      tester.view.physicalSize = const Size(800, 1600);
+      tester.view.devicePixelRatio = 1.0;
+      final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      String? copiedText;
+
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (MethodCall call) async {
+        if (call.method == 'Clipboard.setData') {
+          final args = call.arguments as Map<dynamic, dynamic>;
+          copiedText = args['text'] as String?;
+        }
+        return null;
+      });
+
+      final launchedCalls = <({Uri uri, LaunchMode mode})>[];
+      debugLaunchUrlOverride = (uri, {mode = LaunchMode.platformDefault}) async {
+        launchedCalls.add((uri: uri, mode: mode));
+        return false;
+      };
+
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+        debugLaunchUrlOverride = null;
+        messenger.setMockMethodCallHandler(SystemChannels.platform, null);
+      });
+
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            home: SettingsScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(ListTile, 'Contact Us'));
+      await tester.pumpAndSettle();
+
+      final emailFinder = find.text('dev@roboref.app');
+      final issuesTitleFinder = find.text('RoboRef GitHub Issues');
+
+      // 1. launchUrl returns false for mailto: -> copies email without mailto: prefix
+      await tester.tap(emailFinder);
+      await tester.pumpAndSettle();
+
+      expect(launchedCalls, hasLength(1));
+      expect(launchedCalls.single.uri, equals(Uri.parse('mailto:dev@roboref.app')));
+      expect(launchedCalls.single.mode, equals(LaunchMode.externalApplication));
+      expect(copiedText, equals('dev@roboref.app'));
+      expect(find.text('Link copied to clipboard: dev@roboref.app'), findsOneWidget);
+      expect(find.textContaining('Could not open link'), findsNothing);
+
+      // 2. launchUrl throws for mailto: -> copies email without mailto: prefix
+      copiedText = null;
+      debugLaunchUrlOverride = (uri, {mode = LaunchMode.platformDefault}) async {
+        throw PlatformException(code: 'ACTIVITY_NOT_FOUND');
+      };
+
+      await tester.tap(emailFinder);
+      await tester.pumpAndSettle();
+
+      expect(copiedText, equals('dev@roboref.app'));
+      expect(find.text('Link copied to clipboard: dev@roboref.app'), findsOneWidget);
+
+      // 3. launchUrl returns false for https: -> copies full URL
+      copiedText = null;
+      debugLaunchUrlOverride = (uri, {mode = LaunchMode.platformDefault}) async => false;
+
+      await tester.tap(issuesTitleFinder);
+      await tester.pumpAndSettle();
+
+      expect(copiedText, equals('https://github.com/FrogletApps/RoboRef/issues'));
+      expect(
+        find.text('Link copied to clipboard: https://github.com/FrogletApps/RoboRef/issues'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('Contact Us does not copy to clipboard when mailto launch succeeds', (tester) async {
+      tester.view.physicalSize = const Size(800, 1600);
+      tester.view.devicePixelRatio = 1.0;
+      final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      String? copiedText;
+
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (MethodCall call) async {
+        if (call.method == 'Clipboard.setData') {
+          final args = call.arguments as Map<dynamic, dynamic>;
+          copiedText = args['text'] as String?;
+        }
+        return null;
+      });
+
+      final launchedCalls = <({Uri uri, LaunchMode mode})>[];
+      debugLaunchUrlOverride = (uri, {mode = LaunchMode.platformDefault}) async {
+        launchedCalls.add((uri: uri, mode: mode));
+        return true;
+      };
+
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+        debugLaunchUrlOverride = null;
+        messenger.setMockMethodCallHandler(SystemChannels.platform, null);
+      });
+
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            home: SettingsScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(ListTile, 'Contact Us'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('dev@roboref.app'));
+      await tester.pumpAndSettle();
+
+      expect(launchedCalls, hasLength(1));
+      expect(launchedCalls.single.uri, equals(Uri.parse('mailto:dev@roboref.app')));
+      expect(launchedCalls.single.mode, equals(LaunchMode.externalApplication));
+      expect(copiedText, isNull);
+      expect(find.textContaining('Link copied to clipboard'), findsNothing);
     });
   });
 

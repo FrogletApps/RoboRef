@@ -3,13 +3,13 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/routing/app_router.dart';
 import '../../../core/theme/theme_controller.dart';
 import '../../../core/utils/debug_info_formatter.dart';
 import '../../../core/utils/escalation_utils.dart';
+import '../../../core/utils/external_url_launcher.dart';
 import '../../../core/utils/sku_utils.dart';
 import '../../../core/widgets/roboref_app_bar.dart';
 import '../state/sync_settings_controller.dart';
@@ -99,26 +99,32 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _openExternalUrl(BuildContext context, String urlString) async {
-    final uri = Uri.parse(urlString);
+    final trimmed = urlString.trim();
+    if (trimmed.isEmpty) return;
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null) return;
+
+    final scheme = uri.scheme.toLowerCase();
+    final copyValue = scheme == 'mailto' && uri.path.isNotEmpty ? uri.path : trimmed;
+
+    bool launched = false;
     try {
-      final success = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      if (!success && context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(context.l10n.commonCouldNotOpenLink(urlString)),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
+      launched = await launchExternalUrl(uri);
     } catch (_) {
+      launched = false;
+    }
+
+    if (!launched) {
+      await Clipboard.setData(ClipboardData(text: copyValue));
       if (context.mounted) {
-        Clipboard.setData(ClipboardData(text: urlString));
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(context.l10n.commonLinkCopiedToClipboard(urlString)),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(context.l10n.commonLinkCopiedToClipboard(copyValue)),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
       }
     }
   }
