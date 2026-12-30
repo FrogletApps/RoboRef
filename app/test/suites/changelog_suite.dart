@@ -23,6 +23,37 @@ class _FakeAssetBundle extends CachingAssetBundle {
   }
 }
 
+class _ManifestAssetBundle extends CachingAssetBundle {
+  final Map<String, String> assets;
+  final Set<String> manifestKeys;
+  final List<String> loadedKeys = [];
+
+  _ManifestAssetBundle({
+    required this.assets,
+    required this.manifestKeys,
+  });
+
+  @override
+  Future<ByteData> load(String key) async {
+    loadedKeys.add(key);
+    if (key == 'AssetManifest.bin') {
+      final manifest = <Object?, Object?>{
+        for (final assetKey in manifestKeys)
+          assetKey: <Map<Object?, Object?>>[
+            <Object?, Object?>{'asset': assetKey},
+          ],
+      };
+      return const StandardMessageCodec().encodeMessage(manifest)!;
+    }
+    final value = assets[key];
+    if (value == null) {
+      throw FlutterError('Unable to load asset: $key');
+    }
+    final bytes = utf8.encode(value);
+    return ByteData.sublistView(Uint8List.fromList(bytes));
+  }
+}
+
 String getPubspecVersion() {
   final pubspecFile = File('pubspec.yaml');
   if (!pubspecFile.existsSync()) {
@@ -542,6 +573,150 @@ void main() {
       expect(find.text('Pending'), findsNothing);
       expect(find.textContaining('Queued Entry', findRichText: true), findsNothing);
       expect(find.text('2026.12.20+450'), findsOneWidget);
+    });
+
+    test('parseUnreleasedChangeLog returns null for HTML SPA fallback payload', () {
+      const htmlFallback = '''
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!--
+    The path provided below has to start and end with a slash "/" in order for
+    it to work correctly.
+
+    For more details:
+    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
+
+    This is a placeholder for base href that will be replaced by the value of
+    the `--base-href` argument provided to `flutter build`.
+  -->
+  <base href="/">
+  <noscript><style>#roboref-splash{display:none!important;} html,body{overflow:auto;}</style></noscript>
+</head>
+<body></body>
+</html>
+''';
+
+      expect(parseUnreleasedChangeLog(htmlFallback), isNull);
+    });
+
+    test('loadUnreleasedChangeLogMarkdown and loadChangeLogReleases ignore HTML SPA fallback', () async {
+      const htmlFallback = '''
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!--
+    The path provided below has to start and end with a slash "/" in order for
+    it to work correctly.
+    the `--base-href` argument provided to `flutter build`.
+  -->
+  <noscript><style>#roboref-splash{display:none!important;}</style></noscript>
+</head>
+<body></body>
+</html>
+''';
+      const changelogWithUnreleased = '''
+# Change Log
+
+## Unreleased
+
+- **Privacy Policy**: Fixed links in the in-app privacy policy not opening.
+
+## 2026.12.27+534
+
+- **Shipped Item**: Already live.
+''';
+
+      final bundle = _FakeAssetBundle({
+        'assets/changeLog.md': changelogWithUnreleased,
+        kDefaultUnreleasedChangeLogAssetPath: htmlFallback,
+      });
+
+      final loaded = await loadUnreleasedChangeLogMarkdown(bundle: bundle);
+      expect(loaded, isNull);
+
+      final releases = await loadChangeLogReleases(
+        bundle: bundle,
+        environment: AppEnvironment.test,
+      );
+      expect(releases.length, 2);
+      expect(releases.first.isUnreleased, isTrue);
+      expect(releases.first.markdownContent, contains('Privacy Policy'));
+      expect(releases.first.markdownContent, isNot(contains('--base-href')));
+      expect(releases.first.markdownContent, isNot(contains('The path provided below')));
+      expect(releases.first.markdownContent, isNot(contains('noscript')));
+    });
+
+    test('loadUnreleasedChangeLogMarkdown skips load when AssetManifest omits asset and loads when present', () async {
+      const stagedContent = '- **Draft Feature**: Present in manifest.\n';
+
+      final omittedBundle = _ManifestAssetBundle(
+        assets: {
+          kDefaultUnreleasedChangeLogAssetPath: stagedContent,
+        },
+        manifestKeys: {'assets/changeLog.md'},
+      );
+
+      expect(await loadUnreleasedChangeLogMarkdown(bundle: omittedBundle), isNull);
+      expect(omittedBundle.loadedKeys, isNot(contains(kDefaultUnreleasedChangeLogAssetPath)));
+
+      final includedBundle = _ManifestAssetBundle(
+        assets: {
+          kDefaultUnreleasedChangeLogAssetPath: stagedContent,
+        },
+        manifestKeys: {'assets/changeLog.md', kDefaultUnreleasedChangeLogAssetPath},
+      );
+
+      expect(await loadUnreleasedChangeLogMarkdown(bundle: includedBundle), stagedContent);
+      expect(includedBundle.loadedKeys, contains(kDefaultUnreleasedChangeLogAssetPath));
+    });
+
+    testWidgets('ChangeLogScreen ignores HTML SPA fallback in test environment', (tester) async {
+      const htmlFallback = '''
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!--
+    The path provided below has to start and end with a slash "/" in order for
+    it to work correctly.
+    the `--base-href` argument provided to `flutter build`.
+  -->
+  <noscript><style>#roboref-splash{display:none!important;}</style></noscript>
+</head>
+<body></body>
+</html>
+''';
+      final bundle = _FakeAssetBundle({
+        'assets/changeLog.md': '''
+# Change Log
+
+## Unreleased
+
+- **Queued Entry**: From changeLog.md.
+
+## 2026.12.27+534
+
+- **Shipped Entry**: Already live.
+''',
+        kDefaultUnreleasedChangeLogAssetPath: htmlFallback,
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ChangeLogScreen(
+            assetBundle: bundle,
+            environment: AppEnvironment.test,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Unreleased'), findsOneWidget);
+      expect(find.text('Pending'), findsOneWidget);
+      expect(find.textContaining('Queued Entry', findRichText: true), findsWidgets);
+      expect(find.textContaining('--base-href', findRichText: true), findsNothing);
+      expect(find.textContaining('The path provided below', findRichText: true), findsNothing);
+      expect(find.textContaining('noscript', findRichText: true), findsNothing);
     });
   });
 }

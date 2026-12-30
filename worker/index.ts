@@ -196,16 +196,38 @@ export function createWebWorker() {
         return makeWellKnownNotFound();
       }
 
-      if (/^\/assets\/assets\/generated\/unreleasedChangeLog(?:\.[0-9a-f]+)?\.md$/i.test(url.pathname)) {
-        if (!nonLive) {
+      if (url.pathname.startsWith("/assets/assets/generated/")) {
+        const makeGeneratedNotFound = () => {
+          const headers: Record<string, string> = {
+            "Content-Type": "text/plain; charset=utf-8",
+            "Cache-Control": "public, max-age=0, must-revalidate",
+          };
+          if (nonLive) {
+            headers["X-Robots-Tag"] = "noindex, nofollow";
+          }
           return new Response(request.method === "HEAD" ? null : "Not Found", {
             status: 404,
-            headers: {
-              "Content-Type": "text/plain; charset=utf-8",
-              "Cache-Control": "public, max-age=0, must-revalidate",
-            },
+            headers,
           });
+        };
+
+        if (
+          !nonLive &&
+          /^\/assets\/assets\/generated\/unreleasedChangeLog(?:\.[0-9a-f]+)?\.md$/i.test(url.pathname)
+        ) {
+          return makeGeneratedNotFound();
         }
+
+        if (env?.ASSETS) {
+          const res = await env.ASSETS.fetch(request);
+          if (res.status === 404 || (res.status === 200 && isHtmlResponse(res))) {
+            await res.body?.cancel();
+            return makeGeneratedNotFound();
+          }
+          return res;
+        }
+
+        return makeGeneratedNotFound();
       }
 
       if (env?.ASSETS) {
