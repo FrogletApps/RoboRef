@@ -1,13 +1,14 @@
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
+import '../layout/window_size_class.dart';
 
 /// Shared responsive viewport breakpoints aligned with Material 3 window size classes.
 abstract final class ResponsiveBreakpoints {
   /// Compact viewport ceiling (`< 600dp` stays unchanged from mobile layout).
-  static const double compact = 600.0;
+  static const double compact = WindowBreakpoints.medium;
 
   /// Expanded viewport threshold for 2-column grids on Home and Event Selection.
-  static const double expanded = 840.0;
+  static const double expanded = WindowBreakpoints.expanded;
 
   /// Threshold for 2-column note card grid on Notes (`IncidentLoggerScreen`).
   static const double notesGrid = 900.0;
