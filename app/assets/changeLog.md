@@ -9,6 +9,7 @@
 - **Acceptable Use Agreement**: Added an Acceptable Use Agreement option under Settings → About RoboRef and included the developer abuse contact email.
 - **Privacy Policy**: Removed a badge from the top right of the web privacy policy page.
 - **Settings**: Renamed the Manage tab to Settings and updated its icon to match the home page.
+- **Settings**: Hidden sync server settings on live builds - this isn't ready to go as a live feature yet.
 
 ## 2026.12.28+554
 
