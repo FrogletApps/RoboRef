@@ -44,6 +44,8 @@ class _TeamListScreenState extends State<TeamListScreen> {
         final notesAsync = ref.watch(activeTournamentNotesProvider);
         final registeredTeamsAsync = ref.watch(activeTournamentTeamsProvider);
         final settings = ref.watch(syncSettingsProvider);
+        final experimentalFeaturesEnabled =
+            ref.watch(effectiveExperimentalFeaturesEnabledProvider);
         final isReloading = ref.watch(teamListControllerProvider);
         final sortState = ref.watch(teamSortProvider);
         final activeEventAsync = ref.watch(activeEventProvider);
@@ -116,7 +118,7 @@ class _TeamListScreenState extends State<TeamListScreen> {
                               }
                             },
                     ),
-                    if (settings.experimentalFeaturesEnabled)
+                    if (experimentalFeaturesEnabled)
                       IconButton(
                         icon: const Icon(Icons.download),
                         tooltip: context.l10n.workspaceImportTeamsTooltip,

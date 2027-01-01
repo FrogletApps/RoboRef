@@ -216,14 +216,23 @@ class _RoboRefAppState extends ConsumerState<RoboRefApp>
         resolveEffectiveBrightness(themeMode, platformBrightness);
     _syncWebThemeIfNeeded(themeMode, effectiveBrightness);
 
-    final env = ref.watch(syncSettingsEnvironmentProvider) ?? getAppEnvironment();
+    ref.listen<bool>(
+      syncSettingsProvider.select((s) => s.emulateLiveEnabled),
+      (previous, next) {
+        if (previous == true && !next && !_hasPickedLocalServer) {
+          setState(() => _hasPickedLocalServer = true);
+        }
+      },
+    );
+
+    final effectiveEnv = ref.watch(effectiveAppEnvironmentProvider);
     final pickerEnabled = ref.watch(localServerPickerOnLaunchProvider);
     final showLocalServerPicker =
-        pickerEnabled && env == AppEnvironment.local && !_hasPickedLocalServer;
+        pickerEnabled && effectiveEnv == AppEnvironment.local && !_hasPickedLocalServer;
 
     return MaterialApp.router(
-      title: getAppTitle(),
-      onGenerateTitle: (ctx) => getLocalizedAppTitle(ctx),
+      title: getAppTitle(effectiveEnv),
+      onGenerateTitle: (ctx) => getLocalizedAppTitle(ctx, effectiveEnv),
       debugShowCheckedModeBanner: false,
       color: kIsWeb
           ? AppTheme.backgroundColorForBrightness(effectiveBrightness)

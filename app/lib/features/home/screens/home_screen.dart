@@ -113,7 +113,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget build(BuildContext context) {
     final recentEventsAsync = ref.watch(recentEventsStreamProvider);
     final settings = ref.watch(syncSettingsProvider);
-    final env = getAppEnvironment();
+    final env = ref.watch(effectiveAppEnvironmentProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final envBadge = _buildEnvironmentBadge(context, env);
 

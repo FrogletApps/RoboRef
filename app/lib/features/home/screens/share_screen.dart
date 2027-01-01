@@ -1,24 +1,41 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/widgets/qr_image_view.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/utils/sku_utils.dart';
 import '../../../core/widgets/roboref_app_bar.dart';
+import '../../settings/state/sync_settings_controller.dart';
 
 class ShareScreen extends StatelessWidget {
   const ShareScreen({super.key});
 
-  String get shareUrl {
-    final env = getAppEnvironment();
+  static String shareUrlForEnvironment(AppEnvironment env) {
     if (env == AppEnvironment.test) {
       return 'https://test.roboref.app';
     }
     return 'https://roboref.app';
   }
 
+  String get shareUrl => shareUrlForEnvironment(getAppEnvironment());
+
   @override
   Widget build(BuildContext context) {
-    final url = shareUrl;
+    final hasProviderScope =
+        context.findAncestorWidgetOfExactType<UncontrolledProviderScope>() !=
+            null;
+    if (hasProviderScope) {
+      return Consumer(
+        builder: (context, ref, _) {
+          final env = ref.watch(effectiveAppEnvironmentProvider);
+          return _buildContent(context, shareUrlForEnvironment(env));
+        },
+      );
+    }
+    return _buildContent(context, shareUrl);
+  }
+
+  Widget _buildContent(BuildContext context, String url) {
 
     return Scaffold(
       appBar: RoboRefAppBar(

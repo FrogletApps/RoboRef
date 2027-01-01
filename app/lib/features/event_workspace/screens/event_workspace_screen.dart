@@ -513,6 +513,8 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
     });
 
     final settings = ref.watch(syncSettingsProvider);
+    final experimentalFeaturesEnabled =
+        ref.watch(effectiveExperimentalFeaturesEnabledProvider);
     final shareState = ref.watch(shareControllerProvider);
     final activeEventAsync = ref.watch(activeEventProvider);
     final event = activeEventAsync.value;
@@ -590,7 +592,7 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
                     },
             ),
           );
-          if (settings.experimentalFeaturesEnabled) {
+          if (experimentalFeaturesEnabled) {
             list.add(
               IconButton(
                 icon: const Icon(Icons.download),
@@ -649,7 +651,7 @@ class _EventWorkspaceScreenState extends ConsumerState<EventWorkspaceScreen> {
                     },
             ),
           );
-          if (settings.experimentalFeaturesEnabled) {
+          if (experimentalFeaturesEnabled) {
             list.add(
               IconButton(
                 icon: const Icon(Icons.download),

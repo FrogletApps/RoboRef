@@ -1929,7 +1929,7 @@
   "@settingsCurrentVersionDescription": {
     "description": "Helper text on the version card in Settings"
   },
-  "settingsExperimentalSection": "Experimental Features",
+  "settingsExperimentalSection": "Experimental Features - Test/Local only",
   "@settingsExperimentalSection": {
     "description": "Section header for experimental features"
   },
@@ -2872,7 +2872,7 @@
   "@headerRoboRefHomeTooltip": {
     "description": "Tooltip and semantic label for the RoboRef logo button in page headers that returns to the home screen"
   },
-  "settingsDebugModeSection": "Debug Mode",
+  "settingsDebugModeSection": "Debug Mode - Test/Local only",
   "@settingsDebugModeSection": {
     "description": "Section header for debug tools shown only in local or test deployments"
   },
@@ -2883,6 +2883,14 @@
   "settingsDebugEmulateIosDescription": "Test iOS-only features without an iOS device",
   "@settingsDebugEmulateIosDescription": {
     "description": "Subtitle under the Emulate iOS checkbox in Debug Mode"
+  },
+  "settingsDebugEmulateLiveLabel": "Emulate Live",
+  "@settingsDebugEmulateLiveLabel": {
+    "description": "Checkbox label in Debug Mode to emulate a live build UI"
+  },
+  "settingsDebugEmulateLiveDescription": "Show the UI as a live build. This toggle remains visible for debugging and will not appear on live builds.",
+  "@settingsDebugEmulateLiveDescription": {
+    "description": "Subtitle under the Emulate Live checkbox in Debug Mode"
   },
   "settingsDebugResetTermsButton": "Reset Acceptable Use Agreement",
   "@settingsDebugResetTermsButton": {

@@ -122,7 +122,8 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
     return Consumer(
       builder: (context, ref, child) {
         final matchesAsync = ref.watch(activeTournamentMatchesProvider);
-        final settings = ref.watch(syncSettingsProvider);
+        final experimentalFeaturesEnabled =
+            ref.watch(effectiveExperimentalFeaturesEnabledProvider);
         final isReloading = ref.watch(matchScheduleControllerProvider);
 
         // Only offer round types that actually exist in the schedule, and only
@@ -167,7 +168,7 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
                           ? null
                           : () => _handleRefreshMatches(context, ref),
                     ),
-                    if (settings.experimentalFeaturesEnabled)
+                    if (experimentalFeaturesEnabled)
                       IconButton(
                         icon: const Icon(Icons.download),
                         tooltip: context.l10n.workspaceImportScheduleTooltip,
@@ -318,7 +319,7 @@ class _MatchScheduleScreenState extends State<MatchScheduleScreen> {
                                         ),
                                       ),
                                     ],
-                                    if (settings.experimentalFeaturesEnabled) ...[
+                                    if (experimentalFeaturesEnabled) ...[
                                       const SizedBox(height: 12),
                                       ElevatedButton.icon(
                                         onPressed: () => _showImportSheet(context),

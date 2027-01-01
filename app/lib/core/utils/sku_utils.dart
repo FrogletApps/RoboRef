@@ -376,6 +376,19 @@ AppEnvironment getAppEnvironment() {
   );
 }
 
+/// Resolves the effective UI [AppEnvironment], applying Debug Mode "Emulate Live"
+/// only when running in local or test deployments.
+AppEnvironment resolveEffectiveAppEnvironment({
+  AppEnvironment? environment,
+  bool emulateLive = false,
+}) {
+  final env = environment ?? getAppEnvironment();
+  if (emulateLive && (env == AppEnvironment.local || env == AppEnvironment.test)) {
+    return AppEnvironment.production;
+  }
+  return env;
+}
+
 /// Retrieve the user-facing application title for the active or given environment.
 /// Examples: 'RoboRef Local', 'RoboRef Test', 'RoboRef'
 String getAppTitle([AppEnvironment? env]) {

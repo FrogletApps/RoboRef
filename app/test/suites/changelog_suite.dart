@@ -2,10 +2,13 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:roboref/core/utils/sku_utils.dart';
 import 'package:roboref/features/home/screens/changelog_screen.dart';
+import 'package:roboref/features/settings/state/sync_settings_controller.dart';
 
 class _FakeAssetBundle extends CachingAssetBundle {
   final Map<String, String> assets;
@@ -717,6 +720,44 @@ void main() {
       expect(find.textContaining('--base-href', findRichText: true), findsNothing);
       expect(find.textContaining('The path provided below', findRichText: true), findsNothing);
       expect(find.textContaining('noscript', findRichText: true), findsNothing);
+    });
+
+    testWidgets('ChangeLogScreen hides Unreleased section when Emulate Live is enabled in test env', (tester) async {
+      SharedPreferences.setMockInitialValues({'debug_emulate_live': true});
+      final prefs = await SharedPreferences.getInstance();
+      final bundle = _FakeAssetBundle({
+        'assets/changeLog.md': '''
+# Change Log
+
+## Unreleased
+
+- **Queued Entry**: From changeLog.md.
+
+## 2026.12.27+534
+
+- **Shipped Entry**: Already live.
+''',
+        kDefaultUnreleasedChangeLogAssetPath: '- **Staged Entry**: Should be hidden.',
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            syncSettingsEnvironmentProvider.overrideWithValue(AppEnvironment.test),
+          ],
+          child: MaterialApp(
+            home: ChangeLogScreen(assetBundle: bundle),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Unreleased'), findsNothing);
+      expect(find.text('Pending'), findsNothing);
+      expect(find.textContaining('Queued Entry', findRichText: true), findsNothing);
+      expect(find.textContaining('Staged Entry', findRichText: true), findsNothing);
+      expect(find.textContaining('Shipped Entry', findRichText: true), findsWidgets);
     });
   });
 }

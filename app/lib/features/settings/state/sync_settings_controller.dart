@@ -169,6 +169,7 @@ class SyncSettingsState {
   final bool? lastConnectionSuccess;
   final bool experimentalFeaturesEnabled;
   final bool emulateIosEnabled;
+  final bool emulateLiveEnabled;
   final bool ugcTermsAccepted;
   final int defaultEscalateToDqThreshold;
   final String? serverName;
@@ -188,6 +189,7 @@ class SyncSettingsState {
     this.lastConnectionSuccess,
     this.experimentalFeaturesEnabled = false,
     this.emulateIosEnabled = false,
+    this.emulateLiveEnabled = false,
     this.ugcTermsAccepted = false,
     this.defaultEscalateToDqThreshold = kDefaultEscalateToDqThreshold,
     this.serverName,
@@ -208,6 +210,7 @@ class SyncSettingsState {
     bool? lastConnectionSuccess,
     bool? experimentalFeaturesEnabled,
     bool? emulateIosEnabled,
+    bool? emulateLiveEnabled,
     bool? ugcTermsAccepted,
     int? defaultEscalateToDqThreshold,
     Object? serverName = _unset,
@@ -228,6 +231,7 @@ class SyncSettingsState {
       experimentalFeaturesEnabled:
           experimentalFeaturesEnabled ?? this.experimentalFeaturesEnabled,
       emulateIosEnabled: emulateIosEnabled ?? this.emulateIosEnabled,
+      emulateLiveEnabled: emulateLiveEnabled ?? this.emulateLiveEnabled,
       ugcTermsAccepted: ugcTermsAccepted ?? this.ugcTermsAccepted,
       defaultEscalateToDqThreshold:
           defaultEscalateToDqThreshold ?? this.defaultEscalateToDqThreshold,
@@ -280,6 +284,7 @@ class SyncSettingsNotifier extends Notifier<SyncSettingsState> {
       serverUrl: resolveDefaultServerUrl(prefs: prefs, environment: env, sku: currentSku),
       experimentalFeaturesEnabled: prefs?.getBool('experimental_features_enabled') ?? false,
       emulateIosEnabled: prefs?.getBool('debug_emulate_ios') ?? false,
+      emulateLiveEnabled: prefs?.getBool('debug_emulate_live') ?? false,
       ugcTermsAccepted: prefs?.getBool('ugc_terms_accepted') ?? false,
       defaultEscalateToDqThreshold: normalizeEscalateToDqThreshold(
         prefs?.getInt(defaultEscalateToDqPrefKey),
@@ -304,6 +309,11 @@ class SyncSettingsNotifier extends Notifier<SyncSettingsState> {
   void setEmulateIosEnabled(bool enabled) {
     _prefs?.setBool('debug_emulate_ios', enabled);
     state = state.copyWith(emulateIosEnabled: enabled);
+  }
+
+  void setEmulateLiveEnabled(bool enabled) {
+    _prefs?.setBool('debug_emulate_live', enabled);
+    state = state.copyWith(emulateLiveEnabled: enabled);
   }
 
   void setUgcTermsAccepted(bool accepted) {
@@ -626,3 +636,24 @@ final localServerPickerOnLaunchProvider = Provider<bool>((ref) => false);
 
 final syncSettingsProvider =
     NotifierProvider<SyncSettingsNotifier, SyncSettingsState>(SyncSettingsNotifier.new);
+
+final effectiveAppEnvironmentProvider = Provider<AppEnvironment>((ref) {
+  final actualEnv = ref.watch(syncSettingsEnvironmentProvider) ?? getAppEnvironment();
+  final emulateLive = ref.watch(
+    syncSettingsProvider.select((s) => s.emulateLiveEnabled),
+  );
+  return resolveEffectiveAppEnvironment(
+    environment: actualEnv,
+    emulateLive: emulateLive,
+  );
+});
+
+final effectiveExperimentalFeaturesEnabledProvider = Provider<bool>((ref) {
+  final effectiveEnv = ref.watch(effectiveAppEnvironmentProvider);
+  if (effectiveEnv == AppEnvironment.production) {
+    return false;
+  }
+  return ref.watch(
+    syncSettingsProvider.select((s) => s.experimentalFeaturesEnabled),
+  );
+});
