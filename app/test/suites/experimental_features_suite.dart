@@ -205,7 +205,7 @@ void main() {
   });
 
   group('SettingsScreen Experimental Features Flow', () {
-    testWidgets('shows warning dialog on enabling and toggles visibility of TM CSV import', (tester) async {
+    testWidgets('toggles Event Data Import and Language Toggle directly under Debug Mode', (tester) async {
       tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -216,6 +216,7 @@ void main() {
       SharedPreferences.setMockInitialValues({
         'current_sku': 'TEST-SKU',
         'experimental_features_enabled': false,
+        'debug_show_language_toggle': false,
       });
       final prefs = await SharedPreferences.getInstance();
 
@@ -232,55 +233,57 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Verify initial state: Checkbox is unchecked, TM CSV button and Language dropdown are absent
-      final checkboxFinder = find.widgetWithText(
-        CheckboxListTile,
-        'Enable extra features that may not work as intended',
-      );
-      expect(checkboxFinder, findsOneWidget);
-      expect(tester.widget<CheckboxListTile>(checkboxFinder).value, isFalse);
+      // Verify initial state: both toggles are under Debug Mode and unchecked
+      expect(find.text('Debug Mode - Test/Local only'), findsOneWidget);
+      expect(find.text('Experimental Features - Test/Local only'), findsNothing);
+      final importCheckboxFinder = find.byKey(const ValueKey('debug_event_data_import_checkbox'));
+      final languageCheckboxFinder = find.byKey(const ValueKey('debug_show_language_toggle_checkbox'));
+      expect(importCheckboxFinder, findsOneWidget);
+      expect(languageCheckboxFinder, findsOneWidget);
+      expect(find.text('Enable Event Data Import (Experimental)'), findsOneWidget);
+      expect(find.text('Show Language Toggle (Experimental)'), findsOneWidget);
+      expect(tester.widget<CheckboxListTile>(importCheckboxFinder).value, isFalse);
+      expect(tester.widget<CheckboxListTile>(languageCheckboxFinder).value, isFalse);
       expect(find.text('Import Event Data (TM CSV)'), findsNothing);
       expect(find.text('Language'), findsNothing);
 
-      // Tap checkbox to enable
-      await tester.tap(checkboxFinder);
+      // Tap Event Data Import checkbox to enable immediately (no warning dialog)
+      await tester.tap(importCheckboxFinder);
       await tester.pumpAndSettle();
 
-      // Warning dialog appears
-      expect(find.text('Warning!  Experimental Features!'), findsOneWidget);
-      expect(find.text('Ticking this will enable extra features that may not work as intended'), findsOneWidget);
-
-      // Cancel keeps it disabled
-      await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
-      await tester.pumpAndSettle();
-      expect(find.text('Warning!  Experimental Features!'), findsNothing);
-      expect(tester.widget<CheckboxListTile>(checkboxFinder).value, isFalse);
-      expect(find.text('Import Event Data (TM CSV)'), findsNothing);
-      expect(find.text('Language'), findsNothing);
-
-      // Tap checkbox again and confirm Enable
-      await tester.tap(checkboxFinder);
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Enable'));
-      await tester.pumpAndSettle();
-
-      // Checkbox is checked and button + Language dropdown are revealed
-      expect(tester.widget<CheckboxListTile>(checkboxFinder).value, isTrue);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(tester.widget<CheckboxListTile>(importCheckboxFinder).value, isTrue);
       expect(find.text('Import Event Data (TM CSV)'), findsOneWidget);
-      expect(find.text('Language'), findsOneWidget);
+      expect(find.text('Language'), findsNothing);
 
       // Untick disables immediately
-      await tester.tap(checkboxFinder);
+      await tester.tap(importCheckboxFinder);
       await tester.pumpAndSettle();
-      expect(tester.widget<CheckboxListTile>(checkboxFinder).value, isFalse);
+      expect(tester.widget<CheckboxListTile>(importCheckboxFinder).value, isFalse);
       expect(find.text('Import Event Data (TM CSV)'), findsNothing);
       expect(find.text('Language'), findsNothing);
+
+      // Tap Language Toggle checkbox to enable immediately (no warning dialog)
+      await tester.tap(languageCheckboxFinder);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(tester.widget<CheckboxListTile>(languageCheckboxFinder).value, isTrue);
+      expect(find.text('Language'), findsOneWidget);
+      expect(find.text('Import Event Data (TM CSV)'), findsNothing);
+
+      // Untick disables immediately
+      await tester.tap(languageCheckboxFinder);
+      await tester.pumpAndSettle();
+      expect(tester.widget<CheckboxListTile>(languageCheckboxFinder).value, isFalse);
+      expect(find.text('Language'), findsNothing);
+      expect(find.text('Import Event Data (TM CSV)'), findsNothing);
 
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
     });
 
-    testWidgets('hides experimental features toggle and Language dropdown in live / production releases', (tester) async {
+    testWidgets('hides experimental features toggles and Language dropdown in live / production releases', (tester) async {
       tester.view.physicalSize = const Size(800, 1400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -290,6 +293,7 @@ void main() {
 
       SharedPreferences.setMockInitialValues({
         'experimental_features_enabled': true,
+        'debug_show_language_toggle': true,
       });
       final prefs = await SharedPreferences.getInstance();
 
@@ -307,16 +311,18 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Experimental Features - Test/Local only'), findsNothing);
-      expect(find.text('Enable extra features that may not work as intended'), findsNothing);
+      expect(find.text('Debug Mode - Test/Local only'), findsNothing);
+      expect(find.text('Enable Event Data Import (Experimental)'), findsNothing);
+      expect(find.text('Show Language Toggle (Experimental)'), findsNothing);
       expect(find.byType(CheckboxListTile), findsNothing);
+      expect(find.text('Import Event Data'), findsNothing);
       expect(find.text('Language'), findsNothing);
 
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
     });
 
-    testWidgets('shows experimental features toggle in test deployments', (tester) async {
+    testWidgets('shows experimental toggles under Debug Mode in test deployments', (tester) async {
       tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -341,21 +347,18 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Experimental Features - Test/Local only'), findsOneWidget);
-      expect(find.text('Enable extra features that may not work as intended'), findsOneWidget);
-      expect(
-        find.widgetWithText(
-          CheckboxListTile,
-          'Enable extra features that may not work as intended',
-        ),
-        findsOneWidget,
-      );
+      expect(find.text('Debug Mode - Test/Local only'), findsOneWidget);
+      expect(find.text('Experimental Features - Test/Local only'), findsNothing);
+      expect(find.text('Enable Event Data Import (Experimental)'), findsOneWidget);
+      expect(find.byKey(const ValueKey('debug_event_data_import_checkbox')), findsOneWidget);
+      expect(find.text('Show Language Toggle (Experimental)'), findsOneWidget);
+      expect(find.byKey(const ValueKey('debug_show_language_toggle_checkbox')), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
     });
 
-    testWidgets('shows experimental features toggle in local deployments', (tester) async {
+    testWidgets('shows experimental toggles under Debug Mode in local deployments', (tester) async {
       tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -380,15 +383,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Experimental Features - Test/Local only'), findsOneWidget);
-      expect(find.text('Enable extra features that may not work as intended'), findsOneWidget);
-      expect(
-        find.widgetWithText(
-          CheckboxListTile,
-          'Enable extra features that may not work as intended',
-        ),
-        findsOneWidget,
-      );
+      expect(find.text('Debug Mode - Test/Local only'), findsOneWidget);
+      expect(find.text('Experimental Features - Test/Local only'), findsNothing);
+      expect(find.text('Enable Event Data Import (Experimental)'), findsOneWidget);
+      expect(find.byKey(const ValueKey('debug_event_data_import_checkbox')), findsOneWidget);
+      expect(find.text('Show Language Toggle (Experimental)'), findsOneWidget);
+      expect(find.byKey(const ValueKey('debug_show_language_toggle_checkbox')), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
