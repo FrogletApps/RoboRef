@@ -4,6 +4,7 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/utils/sku_utils.dart';
+import '../../../core/widgets/responsive_content_container.dart';
 import '../../../core/widgets/roboref_app_bar.dart';
 import '../../settings/state/sync_settings_controller.dart';
 
@@ -281,7 +282,14 @@ class _ChangeLogScreenState extends State<ChangeLogScreen> {
           ),
         ],
       ),
-      body: RefreshIndicator(
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final listPadding = ResponsiveContentContainer.listPadding(
+            constraints.maxWidth,
+            maxContentWidth: ResponsiveMaxWidths.prose,
+            basePadding: const EdgeInsets.all(16.0),
+          );
+          return RefreshIndicator(
         onRefresh: () async {
           _loadChangeLog();
           await _changelogFuture;
@@ -310,7 +318,8 @@ class _ChangeLogScreenState extends State<ChangeLogScreen> {
 
             if (snapshot.hasError) {
               return ListView(
-                padding: const EdgeInsets.all(16.0),
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: listPadding,
                 children: [
                   Card(
                     color: Colors.red.shade900.withValues(alpha: 0.15),
@@ -355,7 +364,8 @@ class _ChangeLogScreenState extends State<ChangeLogScreen> {
             final filteredReleases = _filterReleases(releases, _searchQuery);
 
             return ListView(
-              padding: const EdgeInsets.all(16.0),
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: listPadding,
               children: [
                 // 1. Search & Filter Bar
                 if (releases.isNotEmpty) ...[
@@ -379,6 +389,8 @@ class _ChangeLogScreenState extends State<ChangeLogScreen> {
             );
           },
         ),
+          );
+        },
       ),
     );
   }

@@ -31,6 +31,7 @@ import '../../../core/utils/violation_warning_utils.dart';
 import '../../../core/utils/team_utils.dart';
 import '../../../core/utils/match_utils.dart';
 import '../../../core/utils/sku_utils.dart';
+import '../../../core/widgets/responsive_content_container.dart';
 import '../../../core/widgets/roboref_app_bar.dart';
 import '../../../core/widgets/sheet_drag_handle.dart';
 
@@ -107,42 +108,55 @@ class _IncidentLoggerScreenState extends State<IncidentLoggerScreen> {
                   ],
                 )
               : null,
-      body: Column(
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final maxWidth = constraints.maxWidth;
+          final useTwoColumns = maxWidth >= ResponsiveBreakpoints.notesGrid;
+          final listMaxWidth = useTwoColumns
+              ? ResponsiveMaxWidths.twoColumnGrid
+              : ResponsiveMaxWidths.form;
+
+          return Column(
         children: [
           // Search / Filter bar
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
-            child: TextField(
-              controller: _searchController,
-              decoration: InputDecoration(
-                hintText: context.l10n.incidentsSearchHint,
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: _searchQuery.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear),
-                        tooltip: context.l10n.commonClearSearch,
-                        onPressed: () {
-                          _searchController.clear();
-                          setState(() => _searchQuery = '');
-                        },
-                      )
-                    : null,
-                isDense: true,
-                filled: true,
-                fillColor: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
+            child: ResponsiveContentContainer(
+              maxWidth: ResponsiveMaxWidths.form,
+              child: TextField(
+                controller: _searchController,
+                decoration: InputDecoration(
+                  hintText: context.l10n.incidentsSearchHint,
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: _searchQuery.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.clear),
+                          tooltip: context.l10n.commonClearSearch,
+                          onPressed: () {
+                            _searchController.clear();
+                            setState(() => _searchQuery = '');
+                          },
+                        )
+                      : null,
+                  isDense: true,
+                  filled: true,
+                  fillColor: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide.none,
+                  ),
                 ),
+                onChanged: (val) => setState(() => _searchQuery = val.trim().toLowerCase()),
               ),
-              onChanged: (val) => setState(() => _searchQuery = val.trim().toLowerCase()),
             ),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: SingleChildScrollView(
+            child: ResponsiveContentContainer(
+              maxWidth: ResponsiveMaxWidths.form,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Builder(
                   builder: (context) {
@@ -207,6 +221,7 @@ class _IncidentLoggerScreenState extends State<IncidentLoggerScreen> {
                     );
                   },
                 ),
+              ),
               ),
             ),
           ),
@@ -278,185 +293,57 @@ class _IncidentLoggerScreenState extends State<IncidentLoggerScreen> {
 
                   return ListView.separated(
                     physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  itemCount: filtered.length,
-                  separatorBuilder: (ctx, i) => const SizedBox(height: 8),
-                  itemBuilder: (context, index) {
-                    final note = filtered[index];
-                    List<dynamic> ruleCodes = [];
-                    try {
-                      ruleCodes = jsonDecode(note.ruleCodesJson);
-                    } catch (_) {}
-                    final editHistory = parseNoteEditHistory(note.editHistoryJson);
-                    final canReportNote =
-                        isEventShared && note.deviceId.trim() != localDeviceId;
-
-                    return Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(12.0),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            SizedBox(
-                              width: double.infinity,
-                              child: Wrap(
-                                alignment: WrapAlignment.spaceBetween,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                spacing: 8,
-                                runSpacing: 6,
-                                children: [
-                                  Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                        decoration: BoxDecoration(
-                                          color: Theme.of(context).colorScheme.primaryContainer,
-                                          borderRadius: BorderRadius.circular(6),
-                                        ),
-                                        child: Text(
-                                          note.teamNumber,
-                                          style: TextStyle(
-                                            fontWeight: FontWeight.bold,
-                                            color: Theme.of(context).colorScheme.onPrimaryContainer,
-                                          ),
-                                        ),
-                                      ),
-                                      if (note.matchId != null && note.matchId!.isNotEmpty) ...[
-                                        const SizedBox(width: 8),
-                                        Text(
-                                          formatMatchShortName(note.matchId!),
-                                          style: TextStyle(
-                                            fontWeight: FontWeight.w600,
-                                            color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                          ),
-                                        ),
-                                      ],
-                                    ],
-                                  ),
-                                  Wrap(
-                                    spacing: 6,
-                                    runSpacing: 4,
-                                    crossAxisAlignment: WrapCrossAlignment.center,
-                                    children: [
-                                      if (note.forJudges) const ForJudgesBadge(),
-                                      SeverityBadge(severity: note.severity),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            if (ruleCodes.isNotEmpty) ...[
-                              Wrap(
-                                spacing: 6,
-                                runSpacing: 4,
-                                children: ruleCodes.map((rule) {
-                                  final ruleStr = rule.toString();
-                                  final matchedRule = ruleset.findRule(ruleStr);
-                                  final summary = matchedRule?.summary;
-                                  final displayText = summary != null ? '${matchedRule!.code} $summary' : ruleStr;
-                                  return Tooltip(
-                                    excludeFromSemantics: true,
-                                    message: summary != null ? '${matchedRule!.code}: $summary' : ruleStr,
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.5),
-                                        border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4)),
-                                        borderRadius: BorderRadius.circular(4),
-                                      ),
-                                      child: Text(
-                                        displayText,
-                                        style: TextStyle(
-                                          color: Theme.of(context).colorScheme.primary,
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                    ),
-                                  );
-                                }).toList(),
-                              ),
-                              const SizedBox(height: 6),
-                            ],
-                            if (note.notes.isNotEmpty)
-                              Text(
-                                note.notes,
-                                style: const TextStyle(fontSize: 14),
-                              ),
-                            NotePhotoStrip(note: note),
-                            const SizedBox(height: 8),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Expanded(
-                                  child: NoteAttributionColumn(
-                                    note: note,
-                                    editHistory: editHistory,
-                                  ),
-                                ),
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    if (editHistory.isNotEmpty)
-                                      IconButton(
-                                        icon: const Icon(Icons.history, size: 18),
-                                        tooltip: context.l10n.incidentsEditHistoryTooltip,
-                                        onPressed: () => NoteEditHistorySheet.show(context, note: note),
-                                      ),
-                                    IconButton(
-                                      icon: const Icon(Icons.edit_outlined, size: 18),
-                                      tooltip: context.l10n.incidentsEditNoteTooltip,
-                                      onPressed: () => _showEditIncidentDialog(context, note),
-                                    ),
-                                    IconButton(
-                                      icon: const Icon(Icons.delete_outline, size: 18, color: Colors.redAccent),
-                                      tooltip: context.l10n.incidentsDeleteNoteTooltip,
-                                      onPressed: () => _confirmDelete(context, ref, note.id),
-                                    ),
-                                    if (canReportNote)
-                                      PopupMenuButton<String>(
-                                        key: ValueKey('note_more_menu_${note.id}'),
-                                        icon: const Icon(Icons.more_vert, size: 18),
-                                        tooltip: context.l10n.incidentsMoreOptionsTooltip,
-                                        onSelected: (value) {
-                                          if (value == 'report') {
-                                            _confirmReport(context, ref, note);
-                                          }
-                                        },
-                                        itemBuilder: (menuContext) => [
-                                          PopupMenuItem<String>(
-                                            key: ValueKey('note_report_content_${note.id}'),
-                                            value: 'report',
-                                            child: Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                const ExcludeSemantics(
-                                                  child: Icon(Icons.flag_outlined, size: 18),
-                                                ),
-                                                const SizedBox(width: 8),
-                                                Text(menuContext.l10n.incidentsReportContentAction),
-                                              ],
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                );
+                    padding: ResponsiveContentContainer.listPadding(
+                      maxWidth,
+                      maxContentWidth: listMaxWidth,
+                      basePadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    ),
+                    itemCount: useTwoColumns
+                        ? (filtered.length + 1) ~/ 2
+                        : filtered.length,
+                    separatorBuilder: (ctx, i) =>
+                        SizedBox(height: useTwoColumns ? 12 : 8),
+                    itemBuilder: (context, index) {
+                      if (!useTwoColumns) {
+                        final note = filtered[index];
+                        return _buildNoteCard(
+                          context,
+                          ref,
+                          note,
+                          ruleset,
+                          canReportNote:
+                              isEventShared && note.deviceId.trim() != localDeviceId,
+                        );
+                      }
+                      return buildResponsiveCardRow(
+                        context: context,
+                        startIndex: index * 2,
+                        itemCount: filtered.length,
+                        crossAxisCount: 2,
+                        crossAxisSpacing: 12.0,
+                        equalizeRowHeights: false,
+                        itemBuilder: (ctx, i) {
+                          final note = filtered[i];
+                          return _buildNoteCard(
+                            ctx,
+                            ref,
+                            note,
+                            ruleset,
+                            margin: EdgeInsets.zero,
+                            canReportNote:
+                                isEventShared && note.deviceId.trim() != localDeviceId,
+                          );
+                        },
+                      );
+                    },
+                  );
               },
             ),
           ),
         ),
       ],
+      );
+        },
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showAddIncidentDialog(context),
@@ -465,6 +352,182 @@ class _IncidentLoggerScreenState extends State<IncidentLoggerScreen> {
       ),
     );
       },
+    );
+  }
+
+  Widget _buildNoteCard(
+    BuildContext context,
+    WidgetRef ref,
+    IncidentNote note,
+    GameRuleset ruleset, {
+    EdgeInsetsGeometry? margin,
+    required bool canReportNote,
+  }) {
+    List<dynamic> ruleCodes = [];
+    try {
+      ruleCodes = jsonDecode(note.ruleCodesJson);
+    } catch (_) {}
+    final editHistory = parseNoteEditHistory(note.editHistoryJson);
+
+    return Card(
+      margin: margin,
+      child: Padding(
+        padding: const EdgeInsets.all(12.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.primaryContainer,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          note.teamNumber,
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: Theme.of(context).colorScheme.onPrimaryContainer,
+                          ),
+                        ),
+                      ),
+                      if (note.matchId != null && note.matchId!.isNotEmpty) ...[
+                        const SizedBox(width: 8),
+                        Text(
+                          formatMatchShortName(note.matchId!),
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (note.forJudges) const ForJudgesBadge(),
+                      SeverityBadge(severity: note.severity),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            if (ruleCodes.isNotEmpty) ...[
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: ruleCodes.map((rule) {
+                  final ruleStr = rule.toString();
+                  final matchedRule = ruleset.findRule(ruleStr);
+                  final summary = matchedRule?.summary;
+                  final displayText = summary != null ? '${matchedRule!.code} $summary' : ruleStr;
+                  return Tooltip(
+                    excludeFromSemantics: true,
+                    message: summary != null ? '${matchedRule!.code}: $summary' : ruleStr,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.5),
+                        border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4)),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        displayText,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.primary,
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 6),
+            ],
+            if (note.notes.isNotEmpty)
+              Text(
+                note.notes,
+                style: const TextStyle(fontSize: 14),
+              ),
+            NotePhotoStrip(note: note),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: NoteAttributionColumn(
+                    note: note,
+                    editHistory: editHistory,
+                  ),
+                ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (editHistory.isNotEmpty)
+                      IconButton(
+                        icon: const Icon(Icons.history, size: 18),
+                        tooltip: context.l10n.incidentsEditHistoryTooltip,
+                        onPressed: () => NoteEditHistorySheet.show(context, note: note),
+                      ),
+                    IconButton(
+                      icon: const Icon(Icons.edit_outlined, size: 18),
+                      tooltip: context.l10n.incidentsEditNoteTooltip,
+                      onPressed: () => _showEditIncidentDialog(context, note),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.delete_outline, size: 18, color: Colors.redAccent),
+                      tooltip: context.l10n.incidentsDeleteNoteTooltip,
+                      onPressed: () => _confirmDelete(context, ref, note.id),
+                    ),
+                    if (canReportNote)
+                      PopupMenuButton<String>(
+                        key: ValueKey('note_more_menu_${note.id}'),
+                        icon: const Icon(Icons.more_vert, size: 18),
+                        tooltip: context.l10n.incidentsMoreOptionsTooltip,
+                        onSelected: (value) {
+                          if (value == 'report') {
+                            _confirmReport(context, ref, note);
+                          }
+                        },
+                        itemBuilder: (menuContext) => [
+                          PopupMenuItem<String>(
+                            key: ValueKey('note_report_content_${note.id}'),
+                            value: 'report',
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const ExcludeSemantics(
+                                  child: Icon(Icons.flag_outlined, size: 18),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(menuContext.l10n.incidentsReportContentAction),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 

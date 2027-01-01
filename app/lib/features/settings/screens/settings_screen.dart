@@ -12,6 +12,7 @@ import '../../../core/utils/debug_info_formatter.dart';
 import '../../../core/utils/escalation_utils.dart';
 import '../../../core/utils/external_url_launcher.dart';
 import '../../../core/utils/sku_utils.dart';
+import '../../../core/widgets/responsive_content_container.dart';
 import '../../../core/widgets/roboref_app_bar.dart';
 import '../state/sync_settings_controller.dart';
 import '../../incidents/state/incident_controller.dart';
@@ -245,9 +246,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                 )
               : null,
-          body: ListView(
-            padding: const EdgeInsets.all(16.0),
-            children: [
+          body: LayoutBuilder(
+            builder: (context, constraints) => ListView(
+              padding: ResponsiveContentContainer.listPadding(
+                constraints.maxWidth,
+                maxContentWidth: ResponsiveMaxWidths.form,
+                basePadding: const EdgeInsets.all(16.0),
+              ),
+              children: [
               // Current Event Banner (Event Manage Page only)
               if (_isEventManagePage) ...[
                 Text(
@@ -1319,6 +1325,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ],
             const SizedBox(height: 16),
           ],
+        ),
         ),
         );
       },

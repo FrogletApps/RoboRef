@@ -7,6 +7,7 @@ import '../../../core/state/filter_visibility_controller.dart';
 import '../../../core/utils/event_regions.dart';
 import '../../../core/utils/sku_utils.dart';
 import '../../../core/widgets/collapsible_filter_controls.dart';
+import '../../../core/widgets/responsive_content_container.dart';
 import '../../../core/widgets/roboref_app_bar.dart';
 import '../models/event_model.dart';
 import '../services/event_cache_service.dart';
@@ -549,7 +550,15 @@ class _EventSelectionScreenState extends ConsumerState<EventSelectionScreen> {
           ),
         ],
       ),
-      body: Column(
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final maxWidth = constraints.maxWidth;
+          final useTwoColumns = maxWidth >= ResponsiveBreakpoints.expanded;
+          final listMaxWidth = useTwoColumns
+              ? ResponsiveMaxWidths.twoColumnGrid
+              : ResponsiveMaxWidths.form;
+
+          return Column(
         children: [
           // Search & Filters Header
           CollapsibleFilterContainer(
@@ -587,35 +596,38 @@ class _EventSelectionScreenState extends ConsumerState<EventSelectionScreen> {
                             ? 0.0
                             : (10.0 - tapTargetHalfPadding).clamp(2.0, 10.0),
                       ),
-                      child: TextField(
-                        controller: _searchController,
-                        focusNode: _searchFocusNode,
-                        autofocus: false,
-                        decoration: InputDecoration(
-                          hintText: context.l10n.eventSelectionSearchHint,
-                          prefixIcon: const Icon(Icons.search),
-                          suffixIcon: _searchQuery.isNotEmpty
-                              ? IconButton(
-                                  icon: const Icon(Icons.clear),
-                                  tooltip: context.l10n.commonClearSearch,
-                                  onPressed: () {
-                                    _searchController.clear();
-                                    _onSearchChanged('');
-                                  },
-                                )
-                              : null,
-                          isDense: true,
-                          filled: true,
-                          fillColor: Theme.of(context)
-                              .colorScheme
-                              .surfaceContainerHighest
-                              .withValues(alpha: 0.4),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide.none,
+                      child: ResponsiveContentContainer(
+                        maxWidth: ResponsiveMaxWidths.form,
+                        child: TextField(
+                          controller: _searchController,
+                          focusNode: _searchFocusNode,
+                          autofocus: false,
+                          decoration: InputDecoration(
+                            hintText: context.l10n.eventSelectionSearchHint,
+                            prefixIcon: const Icon(Icons.search),
+                            suffixIcon: _searchQuery.isNotEmpty
+                                ? IconButton(
+                                    icon: const Icon(Icons.clear),
+                                    tooltip: context.l10n.commonClearSearch,
+                                    onPressed: () {
+                                      _searchController.clear();
+                                      _onSearchChanged('');
+                                    },
+                                  )
+                                : null,
+                            isDense: true,
+                            filled: true,
+                            fillColor: Theme.of(context)
+                                .colorScheme
+                                .surfaceContainerHighest
+                                .withValues(alpha: 0.4),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide.none,
+                            ),
                           ),
+                          onChanged: _onSearchChanged,
                         ),
-                        onChanged: _onSearchChanged,
                       ),
                     ),
                   ),
@@ -633,42 +645,50 @@ class _EventSelectionScreenState extends ConsumerState<EventSelectionScreen> {
             child: RefreshIndicator(
               onRefresh: () => _fetchEvents(isExplicitReload: true),
               child: ListView(
-                padding: const EdgeInsets.all(16.0),
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: ResponsiveContentContainer.listPadding(
+                  maxWidth,
+                  maxContentWidth: listMaxWidth,
+                  basePadding: const EdgeInsets.all(16.0),
+                ),
                 children: [
                   // Direct SKU Entry Card (if user typed a valid custom SKU)
                   if (isCustomSkuValid && !displayEvents.any((e) => e.sku.toUpperCase() == cleanQuery)) ...[
-                    Card(
-                      color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.3),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        side: BorderSide(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.5)),
-                      ),
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.all(16),
-                        leading: CircleAvatar(
-                          backgroundColor: getSkuColor(cleanQuery),
-                          child: const Icon(Icons.add, color: Colors.white),
+                    ResponsiveContentContainer(
+                      maxWidth: ResponsiveMaxWidths.form,
+                      child: Card(
+                        color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.3),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          side: BorderSide(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.5)),
                         ),
-                        title: Text(
-                          cleanQuery,
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'monospace'),
-                        ),
-                        subtitle: Text(context.l10n.eventSelectionAddCustomSchedule(getSkuProgram(cleanQuery))),
-                        trailing: ElevatedButton(
-                          onPressed: () async {
-                            final prog = getSkuProgram(cleanQuery);
-                            await _handleEventSelection(
-                              EventModel(
-                                sku: cleanQuery,
-                                name: context.l10n.eventSelectionCustomTournamentName(prog, cleanQuery),
-                                program: prog,
-                                season: '2026-2027',
-                                startDate: DateTime.now().toIso8601String(),
-                                endDate: DateTime.now().toIso8601String(),
-                              ),
-                            );
-                          },
-                          child: Text(context.l10n.eventSelectionAddAndSelect),
+                        child: ListTile(
+                          contentPadding: const EdgeInsets.all(16),
+                          leading: CircleAvatar(
+                            backgroundColor: getSkuColor(cleanQuery),
+                            child: const Icon(Icons.add, color: Colors.white),
+                          ),
+                          title: Text(
+                            cleanQuery,
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'monospace'),
+                          ),
+                          subtitle: Text(context.l10n.eventSelectionAddCustomSchedule(getSkuProgram(cleanQuery))),
+                          trailing: ElevatedButton(
+                            onPressed: () async {
+                              final prog = getSkuProgram(cleanQuery);
+                              await _handleEventSelection(
+                                EventModel(
+                                  sku: cleanQuery,
+                                  name: context.l10n.eventSelectionCustomTournamentName(prog, cleanQuery),
+                                  program: prog,
+                                  season: '2026-2027',
+                                  startDate: DateTime.now().toIso8601String(),
+                                  endDate: DateTime.now().toIso8601String(),
+                                ),
+                              );
+                            },
+                            child: Text(context.l10n.eventSelectionAddAndSelect),
+                          ),
                         ),
                       ),
                     ),
@@ -798,92 +818,22 @@ class _EventSelectionScreenState extends ConsumerState<EventSelectionScreen> {
                       ),
                     )
                   else
-                    ...displayEvents.map((event) {
-                      final color = getSkuColor(event.sku);
-                      final colorScheme = Theme.of(context).colorScheme;
-                      final skuTextColor = getSkuForegroundColor(
-                        event.sku,
-                        Theme.of(context).brightness,
-                      );
-                      final dateRange = formatEventDateRange(event.startDate, event.endDate, locale);
-
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(12),
-                          onTap: () => _handleEventSelection(event),
-                          child: Padding(
-                            padding: const EdgeInsets.all(14.0),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                // Top Row: SKU Badge + Dates
-                                SizedBox(
-                                  width: double.infinity,
-                                  child: Wrap(
-                                    alignment: WrapAlignment.spaceBetween,
-                                    crossAxisAlignment: WrapCrossAlignment.center,
-                                    spacing: 8,
-                                    runSpacing: 4,
-                                    children: [
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                        decoration: BoxDecoration(
-                                          color: color.withValues(alpha: 0.15),
-                                          borderRadius: BorderRadius.circular(6),
-                                          border: Border.all(color: color.withValues(alpha: 0.4)),
-                                        ),
-                                        child: Text(
-                                          event.sku,
-                                          style: TextStyle(
-                                            color: skuTextColor,
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 12,
-                                            fontFamily: 'monospace',
-                                          ),
-                                        ),
-                                      ),
-                                      if (dateRange.isNotEmpty)
-                                        Text(
-                                          dateRange,
-                                          style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-
-                                // Event Name
-                                Text(
-                                  event.name,
-                                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                                ),
-
-                                // Venue / City Location
-                                if (event.venue != null || event.city != null) ...[
-                                  const SizedBox(height: 4),
-                                  Row(
-                                    children: [
-                                      Icon(Icons.location_on_outlined, size: 14, color: colorScheme.onSurfaceVariant),
-                                      const SizedBox(width: 4),
-                                      Expanded(
-                                        child: Text(
-                                          [event.venue, event.city, event.region]
-                                              .where((s) => s != null && s.isNotEmpty)
-                                              .join(', '),
-                                          style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ),
-                      );
-                    }),
+                    ...buildResponsiveCardRows(
+                      context: context,
+                      itemCount: displayEvents.length,
+                      crossAxisCount: useTwoColumns ? 2 : 1,
+                      crossAxisSpacing: 12.0,
+                      mainAxisSpacing: useTwoColumns ? 12.0 : 0.0,
+                      equalizeRowHeights: true,
+                      itemBuilder: (ctx, i) => _buildEventCard(
+                        ctx,
+                        displayEvents[i],
+                        locale,
+                        margin: useTwoColumns
+                            ? EdgeInsets.zero
+                            : const EdgeInsets.only(bottom: 12),
+                      ),
+                    ),
 
                   // Load More Button
                   if (!_isLoading && displayEvents.isNotEmpty && _hasMorePages) ...[
@@ -912,6 +862,100 @@ class _EventSelectionScreenState extends ConsumerState<EventSelectionScreen> {
             ),
           ),
         ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildEventCard(
+    BuildContext context,
+    EventModel event,
+    String locale, {
+    required EdgeInsetsGeometry margin,
+  }) {
+    final color = getSkuColor(event.sku);
+    final colorScheme = Theme.of(context).colorScheme;
+    final skuTextColor = getSkuForegroundColor(
+      event.sku,
+      Theme.of(context).brightness,
+    );
+    final dateRange = formatEventDateRange(event.startDate, event.endDate, locale);
+
+    return Card(
+      margin: margin,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => _handleEventSelection(event),
+        child: Padding(
+          padding: const EdgeInsets.all(14.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Top Row: SKU Badge + Dates
+              SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: color.withValues(alpha: 0.4)),
+                      ),
+                      child: Text(
+                        event.sku,
+                        style: TextStyle(
+                          color: skuTextColor,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                          fontFamily: 'monospace',
+                        ),
+                      ),
+                    ),
+                    if (dateRange.isNotEmpty)
+                      Text(
+                        dateRange,
+                        style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+
+              // Event Name
+              Text(
+                event.name,
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+              ),
+
+              // Venue / City Location
+              if (event.venue != null || event.city != null) ...[
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Icon(Icons.location_on_outlined, size: 14, color: colorScheme.onSurfaceVariant),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        [event.venue, event.city, event.region]
+                            .where((s) => s != null && s.isNotEmpty)
+                            .join(', '),
+                        style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }

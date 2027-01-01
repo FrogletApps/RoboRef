@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/utils/match_utils.dart';
 import '../../../core/utils/sku_utils.dart';
+import '../../../core/widgets/responsive_content_container.dart';
 import '../../../database/app_database.dart';
 import '../../event_selection/state/event_controller.dart';
 import '../../incidents/models/note_edit_entry.dart';
@@ -49,9 +50,11 @@ class UserReportsScreen extends ConsumerWidget {
       ),
       body: reportedNotes.isEmpty
           ? Center(
-              child: Padding(
+              child: ResponsiveContentContainer(
+                maxWidth: ResponsiveMaxWidths.form,
                 padding: const EdgeInsets.all(24),
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     ExcludeSemantics(
@@ -74,9 +77,14 @@ class UserReportsScreen extends ConsumerWidget {
                 ),
               ),
             )
-          : ListView.separated(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-              itemCount: reportedNotes.length,
+          : LayoutBuilder(
+              builder: (context, constraints) => ListView.separated(
+                padding: ResponsiveContentContainer.listPadding(
+                  constraints.maxWidth,
+                  maxContentWidth: ResponsiveMaxWidths.form,
+                  basePadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                ),
+                itemCount: reportedNotes.length,
               separatorBuilder: (_, __) => const SizedBox(height: 8),
               itemBuilder: (context, index) {
                 final item = reportedNotes[index];
@@ -283,6 +291,7 @@ class UserReportsScreen extends ConsumerWidget {
                   ),
                 );
               },
+            ),
             ),
     );
   }
