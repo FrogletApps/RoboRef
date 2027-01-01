@@ -40,4 +40,7 @@ enum WindowSizeClass {
 
   /// Whether the leading `NavigationRail` supports the extended (inline label) state.
   bool get supportsExtendedNavigationRail => isLarge;
+
+  /// Whether list-detail screens (Matches, Teams, Rules) display a 2-pane layout (`>= 840dp`).
+  bool get usesTwoPaneLayout => isExpanded || isLarge;
 }

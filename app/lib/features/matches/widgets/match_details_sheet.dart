@@ -7,6 +7,7 @@ import '../../../core/utils/escalation_utils.dart';
 import '../../../core/utils/match_utils.dart';
 import '../../../core/utils/sku_utils.dart';
 import '../../../core/utils/team_utils.dart';
+import '../../../core/widgets/master_detail_layout.dart';
 import '../../../core/widgets/sheet_drag_handle.dart';
 import '../../../database/app_database.dart';
 import '../../event_selection/state/event_controller.dart';
@@ -20,6 +21,14 @@ import '../../teams/state/team_controller.dart';
 import '../../teams/widgets/team_details_sheet.dart';
 import 'match_card.dart';
 
+/// Callback invoked when tapping a team card inside [MatchDetailsSheet].
+typedef MatchTeamSelectedCallback = void Function({
+  required String teamNumber,
+  required List<IncidentNote> initialNotes,
+  String? teamName,
+  String? school,
+});
+
 /// Opens the modal bottom sheet showing teams in a match, their match-specific
 /// violation summaries, and quick Add Note actions.
 Future<void> showMatchDetailsSheet(
@@ -27,16 +36,8 @@ Future<void> showMatchDetailsSheet(
   required String matchName,
   required List<String> redTeams,
   required List<String> blueTeams,
+  ValueChanged<Route<dynamic>?>? onRouteCreated,
 }) {
-  final isOldSchedule = isOldScheduleMatch(matchName);
-  final baseShortName = formatMatchShortName(stripOldScheduleSuffix(matchName));
-  final displayMatchName = isOldSchedule
-      ? context.l10n.matchScheduleOldSchedule(baseShortName)
-      : baseShortName;
-  final sortedRedTeams = List<String>.from(redTeams)..sort(compareTeamNumbers);
-  final sortedBlueTeams = List<String>.from(blueTeams)..sort(compareTeamNumbers);
-  final isSingleAlliance = sortedBlueTeams.isEmpty;
-
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -44,124 +45,225 @@ Future<void> showMatchDetailsSheet(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
     builder: (ctx) {
-      return Consumer(
-        builder: (context, ref, _) {
-          final notes = ref.watch(activeTournamentNotesProvider).value ?? [];
-          final registeredTeams = ref.watch(activeTournamentTeamsProvider).value ?? const <Team>[];
-          final Map<String, Team> teamByNumber = {
-            for (final t in registeredTeams) t.teamNumber.trim().toUpperCase(): t,
-          };
-          final settings = ref.watch(syncSettingsProvider);
-          final activeEventAsync = ref.watch(activeEventProvider);
-          final escalateThreshold = ref.watch(activeEventEscalateToDqThresholdProvider);
-          final program = activeEventAsync.value?.program ?? getSkuProgram(settings.currentSku);
-          final season = activeEventAsync.value?.season ?? '2026-2027';
-          final ruleset = getGameRuleset(
-            program,
-            season,
-            locale: Localizations.maybeLocaleOf(context),
-          );
-          final fullMatchName = localizeMatchName(context, matchName);
-          final isDark = Theme.of(context).brightness == Brightness.dark;
-
-          return ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.sizeOf(context).height * 0.8,
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SheetDragHandle(color: Colors.grey.shade300),
-                  const SizedBox(height: 12),
-                  Text(
-                    fullMatchName.isNotEmpty ? fullMatchName : displayMatchName,
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: isOldSchedule ? Theme.of(context).colorScheme.onSurfaceVariant : null,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  if (sortedRedTeams.isEmpty && sortedBlueTeams.isEmpty)
-                    Text(
-                      context.l10n.matchScheduleNoTeamsAssigned,
-                      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
-                    )
-                  else
-                    Flexible(
-                      child: SingleChildScrollView(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            ...sortedRedTeams.map((teamStr) {
-                              final registered = teamByNumber[teamStr.trim().toUpperCase()];
-                              return _buildMatchTeamDetailsCard(
-                                context: context,
-                                sheetContext: ctx,
-                                teamNumber: teamStr,
-                                teamName: normalizeTeamDisplayName(registered?.teamName, teamStr),
-                                school: normalizeTeamSchool(registered?.organization),
-                                matchName: matchName,
-                                displayMatchName: displayMatchName,
-                                allianceColor: isSingleAlliance
-                                    ? Theme.of(context).colorScheme.primary
-                                    : Colors.red.shade700,
-                                allianceLabel: isSingleAlliance
-                                    ? null
-                                    : context.l10n.matchScheduleAllianceRed,
-                                allianceLabelTextColor: isSingleAlliance
-                                    ? null
-                                    : (isDark ? Colors.red.shade200 : Colors.red.shade800),
-                                allianceSemanticsLabel: isSingleAlliance
-                                    ? context.l10n.matchScheduleTeamCardSemanticsSingle(teamStr)
-                                    : context.l10n.matchScheduleTeamCardSemanticsRed(teamStr),
-                                allNotes: notes,
-                                ruleset: ruleset,
-                                escalateToDqThreshold: escalateThreshold,
-                              );
-                            }),
-                            ...sortedBlueTeams.map((teamStr) {
-                              final registered = teamByNumber[teamStr.trim().toUpperCase()];
-                              return _buildMatchTeamDetailsCard(
-                                context: context,
-                                sheetContext: ctx,
-                                teamNumber: teamStr,
-                                teamName: normalizeTeamDisplayName(registered?.teamName, teamStr),
-                                school: normalizeTeamSchool(registered?.organization),
-                                matchName: matchName,
-                                displayMatchName: displayMatchName,
-                                allianceColor: Colors.blue.shade700,
-                                allianceLabel: context.l10n.matchScheduleAllianceBlue,
-                                allianceLabelTextColor:
-                                    isDark ? Colors.blue.shade200 : Colors.blue.shade800,
-                                allianceSemanticsLabel:
-                                    context.l10n.matchScheduleTeamCardSemanticsBlue(teamStr),
-                                allNotes: notes,
-                                ruleset: ruleset,
-                                escalateToDqThreshold: escalateThreshold,
-                              );
-                            }),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          );
-        },
+      onRouteCreated?.call(ModalRoute.of(ctx));
+      return MatchDetailsSheet(
+        matchName: matchName,
+        redTeams: redTeams,
+        blueTeams: blueTeams,
+        isInlinePane: false,
       );
     },
   );
 }
 
+/// Reusable match detail view rendered either inside a modal bottom sheet (`< 840dp`)
+/// or inline in the trailing pane of a 2-pane layout (`>= 840dp`).
+class MatchDetailsSheet extends ConsumerWidget {
+  final String matchName;
+  final List<String> redTeams;
+  final List<String> blueTeams;
+  final String? field;
+  final String? scheduledTime;
+  final bool isInlinePane;
+  final VoidCallback? onBack;
+  final String? backLabel;
+  final MatchTeamSelectedCallback? onTeamSelected;
+
+  const MatchDetailsSheet({
+    super.key,
+    required this.matchName,
+    required this.redTeams,
+    required this.blueTeams,
+    this.field,
+    this.scheduledTime,
+    this.isInlinePane = false,
+    this.onBack,
+    this.backLabel,
+    this.onTeamSelected,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isOldSchedule = isOldScheduleMatch(matchName);
+    final baseShortName = formatMatchShortName(stripOldScheduleSuffix(matchName));
+    final displayMatchName = isOldSchedule
+        ? context.l10n.matchScheduleOldSchedule(baseShortName)
+        : baseShortName;
+    final sortedRedTeams = List<String>.from(redTeams)..sort(compareTeamNumbers);
+    final sortedBlueTeams = List<String>.from(blueTeams)..sort(compareTeamNumbers);
+    final isSingleAlliance = sortedBlueTeams.isEmpty;
+
+    final notes = ref.watch(activeTournamentNotesProvider).value ?? [];
+    final registeredTeams = ref.watch(activeTournamentTeamsProvider).value ?? const <Team>[];
+    final Map<String, Team> teamByNumber = {
+      for (final t in registeredTeams) t.teamNumber.trim().toUpperCase(): t,
+    };
+    final settings = ref.watch(syncSettingsProvider);
+    final activeEventAsync = ref.watch(activeEventProvider);
+    final escalateThreshold = ref.watch(activeEventEscalateToDqThresholdProvider);
+    final program = activeEventAsync.value?.program ?? getSkuProgram(settings.currentSku);
+    final season = activeEventAsync.value?.season ?? '2026-2027';
+    final ruleset = getGameRuleset(
+      program,
+      season,
+      locale: Localizations.maybeLocaleOf(context),
+    );
+    final fullMatchName = localizeMatchName(context, matchName);
+    final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final metadataParts = <String>[];
+    if (isInlinePane) {
+      if (field != null && field!.trim().isNotEmpty) {
+        metadataParts.add(field!.trim());
+      }
+      final scheduleInfo = formatMatchScheduleDateTime(scheduledTime, context: context);
+      if (scheduleInfo.date != null && scheduleInfo.date!.isNotEmpty) {
+        metadataParts.add(scheduleInfo.date!);
+      }
+      if (scheduleInfo.time != null && scheduleInfo.time!.isNotEmpty) {
+        metadataParts.add(scheduleInfo.time!);
+      }
+    }
+
+    final titleWidget = Text(
+      fullMatchName.isNotEmpty ? fullMatchName : displayMatchName,
+      style: TextStyle(
+        fontSize: 20,
+        fontWeight: FontWeight.bold,
+        color: isOldSchedule ? colorScheme.onSurfaceVariant : null,
+      ),
+    );
+
+    final teamListContent = SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ...sortedRedTeams.map((teamStr) {
+            final registered = teamByNumber[teamStr.trim().toUpperCase()];
+            return _buildMatchTeamDetailsCard(
+              context: context,
+              isInlinePane: isInlinePane,
+              teamNumber: teamStr,
+              teamName: normalizeTeamDisplayName(registered?.teamName, teamStr),
+              school: normalizeTeamSchool(registered?.organization),
+              matchName: matchName,
+              displayMatchName: displayMatchName,
+              allianceColor: isSingleAlliance
+                  ? colorScheme.primary
+                  : Colors.red.shade700,
+              allianceLabel: isSingleAlliance
+                  ? null
+                  : context.l10n.matchScheduleAllianceRed,
+              allianceLabelTextColor: isSingleAlliance
+                  ? null
+                  : (isDark ? Colors.red.shade200 : Colors.red.shade800),
+              allianceSemanticsLabel: isSingleAlliance
+                  ? context.l10n.matchScheduleTeamCardSemanticsSingle(teamStr)
+                  : context.l10n.matchScheduleTeamCardSemanticsRed(teamStr),
+              allNotes: notes,
+              ruleset: ruleset,
+              escalateToDqThreshold: escalateThreshold,
+              onTeamSelected: onTeamSelected,
+            );
+          }),
+          ...sortedBlueTeams.map((teamStr) {
+            final registered = teamByNumber[teamStr.trim().toUpperCase()];
+            return _buildMatchTeamDetailsCard(
+              context: context,
+              isInlinePane: isInlinePane,
+              teamNumber: teamStr,
+              teamName: normalizeTeamDisplayName(registered?.teamName, teamStr),
+              school: normalizeTeamSchool(registered?.organization),
+              matchName: matchName,
+              displayMatchName: displayMatchName,
+              allianceColor: Colors.blue.shade700,
+              allianceLabel: context.l10n.matchScheduleAllianceBlue,
+              allianceLabelTextColor:
+                  isDark ? Colors.blue.shade200 : Colors.blue.shade800,
+              allianceSemanticsLabel:
+                  context.l10n.matchScheduleTeamCardSemanticsBlue(teamStr),
+              allNotes: notes,
+              ruleset: ruleset,
+              escalateToDqThreshold: escalateThreshold,
+              onTeamSelected: onTeamSelected,
+            );
+          }),
+        ],
+      ),
+    );
+
+    final column = Column(
+      mainAxisSize: isInlinePane ? MainAxisSize.max : MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (!isInlinePane) ...[
+          SheetDragHandle(color: Colors.grey.shade300),
+          const SizedBox(height: 12),
+        ] else if (onBack != null) ...[
+          MasterDetailBackHeader(
+            label: backLabel ?? context.l10n.commonClose,
+            onBack: onBack!,
+          ),
+          const SizedBox(height: 4),
+        ],
+        if (isInlinePane)
+          Semantics(
+            header: true,
+            child: titleWidget,
+          )
+        else
+          titleWidget,
+        if (metadataParts.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Semantics(
+            label: metadataParts.join(', '),
+            excludeSemantics: true,
+            child: Text(
+              metadataParts.join(' · '),
+              style: TextStyle(
+                fontSize: 13,
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(height: 16),
+        if (sortedRedTeams.isEmpty && sortedBlueTeams.isEmpty)
+          Text(
+            context.l10n.matchScheduleNoTeamsAssigned,
+            style: TextStyle(color: colorScheme.onSurfaceVariant),
+          )
+        else if (isInlinePane)
+          Expanded(child: teamListContent)
+        else
+          Flexible(child: teamListContent),
+      ],
+    );
+
+    if (isInlinePane) {
+      return Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: column,
+      );
+    }
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.8,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: column,
+      ),
+    );
+  }
+}
+
 Widget _buildMatchTeamDetailsCard({
   required BuildContext context,
-  required BuildContext sheetContext,
+  required bool isInlinePane,
   required String teamNumber,
   String? teamName,
   String? school,
@@ -174,6 +276,7 @@ Widget _buildMatchTeamDetailsCard({
   required List<IncidentNote> allNotes,
   required GameRuleset ruleset,
   required int escalateToDqThreshold,
+  MatchTeamSelectedCallback? onTeamSelected,
 }) {
   final teamUpper = teamNumber.trim().toUpperCase();
   final teamNotes =
@@ -258,9 +361,14 @@ Widget _buildMatchTeamDetailsCard({
   final addNoteButton = FilledButton.tonalIcon(
     key: ValueKey('add_note_$teamNumber'),
     onPressed: () {
-      Navigator.pop(sheetContext);
+      BuildContext targetContext = context;
+      if (!isInlinePane) {
+        final navigator = Navigator.of(context);
+        targetContext = navigator.context;
+        navigator.pop();
+      }
       showModalBottomSheet(
-        context: context,
+        context: targetContext,
         isScrollControlled: true,
         useSafeArea: true,
         shape: const RoundedRectangleBorder(
@@ -303,7 +411,8 @@ Widget _buildMatchTeamDetailsCard({
                   ))
               .toList(),
         );
-  final centerAddNote = violationEntries.length <= 1 && !escalationStatus.hasWarning;
+  final isLargeText = MediaQuery.textScalerOf(context).scale(14.0) / 14.0 >= 1.5;
+  final centerAddNote = !isLargeText && violationEntries.length <= 1 && !escalationStatus.hasWarning;
 
   return Container(
     key: ValueKey('match_team_$teamNumber'),
@@ -327,17 +436,45 @@ Widget _buildMatchTeamDetailsCard({
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
           onTap: () {
-            showTeamDetailsSheet(
-              sheetContext,
-              teamNumber: teamNumber,
-              initialNotes: teamNotes,
-              teamName: teamName,
-              school: school,
-            );
+            if (onTeamSelected != null) {
+              onTeamSelected(
+                teamNumber: teamNumber,
+                initialNotes: teamNotes,
+                teamName: teamName,
+                school: school,
+              );
+            } else {
+              showTeamDetailsSheet(
+                context,
+                teamNumber: teamNumber,
+                initialNotes: teamNotes,
+                teamName: teamName,
+                school: school,
+              );
+            }
           },
           child: Padding(
             padding: const EdgeInsets.all(12),
-            child: centerAddNote
+            child: isLargeText
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      teamPill,
+                      const SizedBox(height: 8),
+                      notesContent,
+                      if (escalationStatus.hasWarning) ...[
+                        const SizedBox(height: 6),
+                        EscalationRecommendationBadge(
+                          key: ValueKey('match_team_escalation_$teamNumber'),
+                          status: escalationStatus,
+                        ),
+                      ],
+                      const SizedBox(height: 8),
+                      addNoteButton,
+                    ],
+                  )
+                : centerAddNote
                 ? Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
