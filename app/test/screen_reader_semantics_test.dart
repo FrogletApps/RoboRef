@@ -41,6 +41,7 @@ import 'package:roboref/features/incidents/widgets/note_photo_strip.dart';
 import 'package:roboref/features/incidents/widgets/note_photo_viewer_dialog.dart';
 import 'package:roboref/features/matches/screens/match_schedule_screen.dart';
 import 'package:roboref/features/rules/screens/rules_screen.dart';
+import 'package:roboref/features/settings/screens/local_server_picker_screen.dart';
 import 'package:roboref/features/settings/screens/privacy_policy_screen.dart';
 import 'package:roboref/features/settings/screens/settings_screen.dart';
 import 'package:roboref/features/settings/state/sync_settings_controller.dart';
@@ -1375,6 +1376,40 @@ void main() {
       }
     });
 
+    testWidgets('LocalServerPickerScreen passes screen reader audit and announces custom URL validation error via liveRegion', (tester) async {
+      final handle = tester.ensureSemantics();
+      try {
+        await tester.pumpWidget(
+          buildTestableScreen(
+            child: LocalServerPickerScreen(
+              initialServerUrl: kLocalSyncServerUrl,
+              onServerSelected: (_) {},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const ValueKey('server_picker_option_custom')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('server_picker_continue_button')));
+        await tester.pumpAndSettle();
+
+        final errorFinder = find.text('Please enter a valid server URL');
+        expect(errorFinder, findsOneWidget);
+        expect(
+          tester.getSemantics(errorFinder).getSemanticsData().flagsCollection.isLiveRegion,
+          isTrue,
+        );
+
+        await expectPassesScreenReaderTreeAudit(
+          tester,
+          screenName: 'LocalServerPickerScreen',
+        );
+      } finally {
+        handle.dispose();
+      }
+    });
+
     testWidgets(
       'SettingsScreen Acceptable Use Agreement tile and read-only dialog pass screen reader audit',
       (tester) async {
@@ -1475,6 +1510,88 @@ void main() {
         await expectPassesScreenReaderTreeAudit(
           tester,
           screenName: 'EventWorkspaceScreen (Toggled Collapsed NavigationRail 1280dp)',
+        );
+      } finally {
+        handle.dispose();
+      }
+    });
+
+    testWidgets('Master-detail 2-pane Matches, Teams, and Rules pass screen reader audit at 1280x800', (tester) async {
+      final handle = tester.ensureSemantics();
+      try {
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+        tester.view.devicePixelRatio = 1.0;
+        tester.view.physicalSize = const Size(1280, 800);
+
+        // 1. MatchScheduleScreen 2-pane + inline drill-down
+        await tester.pumpWidget(
+          buildTestableScreen(child: const MatchScheduleScreen()),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('master_detail_row')), findsOneWidget);
+        final selectedMatchInkWell = find.ancestor(
+          of: find.text('Q 12'),
+          matching: find.byType(InkWell),
+        ).first;
+        expect(
+          tester.getSemantics(selectedMatchInkWell).getSemanticsData().flagsCollection.isSelected,
+          equals(ui.Tristate.isTrue),
+        );
+        await expectPassesScreenReaderTreeAudit(
+          tester,
+          screenName: 'MatchScheduleScreen (2-pane)',
+        );
+
+        await tester.tap(
+          find.descendant(
+            of: find.byKey(const ValueKey('master_detail_detail_pane')),
+            matching: find.byKey(const ValueKey('match_team_1114A')),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('detail_pane_back_button')), findsOneWidget);
+        await expectPassesScreenReaderTreeAudit(
+          tester,
+          screenName: 'MatchScheduleScreen (2-pane Team Drill-Down)',
+        );
+
+        // 2. TeamListScreen 2-pane (217A sorts before 1114A naturally)
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump();
+        await tester.pumpWidget(
+          buildTestableScreen(child: const TeamListScreen()),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('master_detail_row')), findsOneWidget);
+        final selectedTeamCard = find.byKey(const ValueKey('team_card_217A'));
+        expect(
+          tester.getSemantics(selectedTeamCard).getSemanticsData().flagsCollection.isSelected,
+          equals(ui.Tristate.isTrue),
+        );
+        await expectPassesScreenReaderTreeAudit(
+          tester,
+          screenName: 'TeamListScreen (2-pane)',
+        );
+
+        // 3. RulesScreen 2-pane
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump();
+        await tester.pumpWidget(
+          buildTestableScreen(child: const RulesScreen()),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('master_detail_row')), findsOneWidget);
+        final selectedRuleCard = find.byKey(const ValueKey('rule_card_SG1'));
+        expect(
+          tester.getSemantics(selectedRuleCard).getSemanticsData().flagsCollection.isSelected,
+          equals(ui.Tristate.isTrue),
+        );
+        await expectPassesScreenReaderTreeAudit(
+          tester,
+          screenName: 'RulesScreen (2-pane)',
         );
       } finally {
         handle.dispose();

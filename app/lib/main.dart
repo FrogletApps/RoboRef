@@ -14,6 +14,7 @@ import 'core/theme/app_theme.dart';
 import 'core/theme/theme_controller.dart';
 import 'core/theme/web_theme_sync.dart';
 import 'core/utils/sku_utils.dart';
+import 'features/settings/screens/local_server_picker_screen.dart';
 import 'features/settings/state/sync_settings_controller.dart';
 
 /// Supported UI locales backed by actual ARB translations in `lib/l10n/`.
@@ -137,6 +138,7 @@ Future<void> main() async {
     ProviderScope(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
+        localServerPickerOnLaunchProvider.overrideWithValue(true),
       ],
       child: const RoboRefApp(),
     ),
@@ -161,6 +163,7 @@ class _RoboRefAppState extends ConsumerState<RoboRefApp>
   late final RouterConfig<ParsedAppRoute> _routerConfig;
   ThemeMode? _lastSyncedThemeMode;
   Brightness? _lastSyncedBrightness;
+  bool _hasPickedLocalServer = false;
 
   @override
   void initState() {
@@ -213,9 +216,23 @@ class _RoboRefAppState extends ConsumerState<RoboRefApp>
         resolveEffectiveBrightness(themeMode, platformBrightness);
     _syncWebThemeIfNeeded(themeMode, effectiveBrightness);
 
+    ref.listen<bool>(
+      syncSettingsProvider.select((s) => s.emulateLiveEnabled),
+      (previous, next) {
+        if (previous == true && !next && !_hasPickedLocalServer) {
+          setState(() => _hasPickedLocalServer = true);
+        }
+      },
+    );
+
+    final effectiveEnv = ref.watch(effectiveAppEnvironmentProvider);
+    final pickerEnabled = ref.watch(localServerPickerOnLaunchProvider);
+    final showLocalServerPicker =
+        pickerEnabled && effectiveEnv == AppEnvironment.local && !_hasPickedLocalServer;
+
     return MaterialApp.router(
-      title: getAppTitle(),
-      onGenerateTitle: (ctx) => getLocalizedAppTitle(ctx),
+      title: getAppTitle(effectiveEnv),
+      onGenerateTitle: (ctx) => getLocalizedAppTitle(ctx, effectiveEnv),
       debugShowCheckedModeBanner: false,
       color: kIsWeb
           ? AppTheme.backgroundColorForBrightness(effectiveBrightness)
@@ -233,6 +250,29 @@ class _RoboRefAppState extends ConsumerState<RoboRefApp>
       supportedLocales: appSupportedLocales,
       localeResolutionCallback: resolveAppLocale,
       routerConfig: _routerConfig,
+      builder: showLocalServerPicker
+          ? (context, child) {
+              final currentServerUrl = ref.read(syncSettingsProvider).serverUrl;
+              return Navigator(
+                pages: [
+                  MaterialPage<void>(
+                    key: const ValueKey('local_server_picker_page'),
+                    child: LocalServerPickerScreen(
+                      initialServerUrl: currentServerUrl,
+                      onServerSelected: (selectedUrl) {
+                        ref.read(syncSettingsProvider.notifier).setServerUrl(
+                              selectedUrl,
+                              clearEventOverrides: true,
+                            );
+                        setState(() => _hasPickedLocalServer = true);
+                      },
+                    ),
+                  ),
+                ],
+                onDidRemovePage: (_) {},
+              );
+            }
+          : null,
     );
   }
 }

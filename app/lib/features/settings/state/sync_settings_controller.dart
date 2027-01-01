@@ -9,6 +9,44 @@ import '../../../core/utils/escalation_utils.dart';
 import '../../../core/utils/server_info_sanitizer.dart';
 import '../../../core/utils/sku_utils.dart';
 
+const String kLocalSyncServerUrl = 'http://localhost:8080';
+const String kTestSyncServerUrl = 'https://test.roboref.app';
+const String kLiveSyncServerUrl = 'https://roboref.app';
+
+enum SyncServerPreset {
+  local,
+  test,
+  live,
+  custom,
+}
+
+String? urlForSyncServerPreset(SyncServerPreset preset) {
+  switch (preset) {
+    case SyncServerPreset.local:
+      return kLocalSyncServerUrl;
+    case SyncServerPreset.test:
+      return kTestSyncServerUrl;
+    case SyncServerPreset.live:
+      return kLiveSyncServerUrl;
+    case SyncServerPreset.custom:
+      return null;
+  }
+}
+
+SyncServerPreset detectSyncServerPreset(String rawUrl) {
+  final clean = normalizeServerBaseUrl(rawUrl).toLowerCase();
+  if (clean == 'http://localhost:8080' || clean == 'https://localhost:8080') {
+    return SyncServerPreset.local;
+  }
+  if (clean == 'https://test.roboref.app' || clean == 'http://test.roboref.app') {
+    return SyncServerPreset.test;
+  }
+  if (clean == 'https://roboref.app' || clean == 'http://roboref.app') {
+    return SyncServerPreset.live;
+  }
+  return SyncServerPreset.custom;
+}
+
 enum ServerConnectionStatus {
   unknown,
   connectedLocal,
@@ -130,7 +168,9 @@ class SyncSettingsState {
   final String? lastConnectionMessage;
   final bool? lastConnectionSuccess;
   final bool experimentalFeaturesEnabled;
+  final bool showLanguageToggleEnabled;
   final bool emulateIosEnabled;
+  final bool emulateLiveEnabled;
   final bool ugcTermsAccepted;
   final int defaultEscalateToDqThreshold;
   final String? serverName;
@@ -149,7 +189,9 @@ class SyncSettingsState {
     this.lastConnectionMessage,
     this.lastConnectionSuccess,
     this.experimentalFeaturesEnabled = false,
+    this.showLanguageToggleEnabled = false,
     this.emulateIosEnabled = false,
+    this.emulateLiveEnabled = false,
     this.ugcTermsAccepted = false,
     this.defaultEscalateToDqThreshold = kDefaultEscalateToDqThreshold,
     this.serverName,
@@ -169,7 +211,9 @@ class SyncSettingsState {
     String? lastConnectionMessage,
     bool? lastConnectionSuccess,
     bool? experimentalFeaturesEnabled,
+    bool? showLanguageToggleEnabled,
     bool? emulateIosEnabled,
+    bool? emulateLiveEnabled,
     bool? ugcTermsAccepted,
     int? defaultEscalateToDqThreshold,
     Object? serverName = _unset,
@@ -189,7 +233,10 @@ class SyncSettingsState {
       lastConnectionSuccess: lastConnectionSuccess ?? this.lastConnectionSuccess,
       experimentalFeaturesEnabled:
           experimentalFeaturesEnabled ?? this.experimentalFeaturesEnabled,
+      showLanguageToggleEnabled:
+          showLanguageToggleEnabled ?? this.showLanguageToggleEnabled,
       emulateIosEnabled: emulateIosEnabled ?? this.emulateIosEnabled,
+      emulateLiveEnabled: emulateLiveEnabled ?? this.emulateLiveEnabled,
       ugcTermsAccepted: ugcTermsAccepted ?? this.ugcTermsAccepted,
       defaultEscalateToDqThreshold:
           defaultEscalateToDqThreshold ?? this.defaultEscalateToDqThreshold,
@@ -241,7 +288,9 @@ class SyncSettingsNotifier extends Notifier<SyncSettingsState> {
       deviceId: prefs?.getString('device_id') ?? const Uuid().v4(),
       serverUrl: resolveDefaultServerUrl(prefs: prefs, environment: env, sku: currentSku),
       experimentalFeaturesEnabled: prefs?.getBool('experimental_features_enabled') ?? false,
+      showLanguageToggleEnabled: prefs?.getBool('debug_show_language_toggle') ?? false,
       emulateIosEnabled: prefs?.getBool('debug_emulate_ios') ?? false,
+      emulateLiveEnabled: prefs?.getBool('debug_emulate_live') ?? false,
       ugcTermsAccepted: prefs?.getBool('ugc_terms_accepted') ?? false,
       defaultEscalateToDqThreshold: normalizeEscalateToDqThreshold(
         prefs?.getInt(defaultEscalateToDqPrefKey),
@@ -263,9 +312,19 @@ class SyncSettingsNotifier extends Notifier<SyncSettingsState> {
     state = state.copyWith(experimentalFeaturesEnabled: enabled);
   }
 
+  void setShowLanguageToggleEnabled(bool enabled) {
+    _prefs?.setBool('debug_show_language_toggle', enabled);
+    state = state.copyWith(showLanguageToggleEnabled: enabled);
+  }
+
   void setEmulateIosEnabled(bool enabled) {
     _prefs?.setBool('debug_emulate_ios', enabled);
     state = state.copyWith(emulateIosEnabled: enabled);
+  }
+
+  void setEmulateLiveEnabled(bool enabled) {
+    _prefs?.setBool('debug_emulate_live', enabled);
+    state = state.copyWith(emulateLiveEnabled: enabled);
   }
 
   void setUgcTermsAccepted(bool accepted) {
@@ -304,7 +363,33 @@ class SyncSettingsNotifier extends Notifier<SyncSettingsState> {
     state = state.copyWith(refereeName: name);
   }
 
-  void setServerUrl(String url, {String? sku}) {
+  void setServerUrl(
+    String url, {
+    String? sku,
+    bool clearEventOverrides = false,
+    bool checkHealth = true,
+  }) {
+    if (clearEventOverrides) {
+      final overrideKeys = (_prefs?.getKeys() ?? const <String>{})
+          .where((k) => k.startsWith('server_url_'))
+          .toList();
+      for (final key in overrideKeys) {
+        _prefs?.remove(key);
+      }
+      _prefs?.setString('server_url', url);
+      final serverChanged = url.trim() != state.serverUrl.trim();
+      state = state.copyWith(
+        serverUrl: url,
+        serverName: serverChanged ? null : state.serverName,
+        serverVersion: serverChanged ? null : state.serverVersion,
+        serverEnvironment: serverChanged ? null : state.serverEnvironment,
+      );
+      if (checkHealth) {
+        checkServerHealth();
+      }
+      return;
+    }
+
     final targetSku = (sku ?? state.currentSku).trim().toUpperCase();
     if (targetSku.isNotEmpty) {
       _prefs?.setString('server_url_$targetSku', url);
@@ -318,7 +403,9 @@ class SyncSettingsNotifier extends Notifier<SyncSettingsState> {
         serverVersion: serverChanged ? null : state.serverVersion,
         serverEnvironment: serverChanged ? null : state.serverEnvironment,
       );
-      checkServerHealth();
+      if (checkHealth) {
+        checkServerHealth();
+      }
     }
   }
 
@@ -556,6 +643,38 @@ final sharedPreferencesProvider = Provider<SharedPreferences>((ref) {
 
 final syncSettingsHttpClientProvider = Provider<http.Client?>((ref) => null);
 final syncSettingsEnvironmentProvider = Provider<AppEnvironment?>((ref) => null);
+final localServerPickerOnLaunchProvider = Provider<bool>((ref) => false);
 
 final syncSettingsProvider =
     NotifierProvider<SyncSettingsNotifier, SyncSettingsState>(SyncSettingsNotifier.new);
+
+final effectiveAppEnvironmentProvider = Provider<AppEnvironment>((ref) {
+  final actualEnv = ref.watch(syncSettingsEnvironmentProvider) ?? getAppEnvironment();
+  final emulateLive = ref.watch(
+    syncSettingsProvider.select((s) => s.emulateLiveEnabled),
+  );
+  return resolveEffectiveAppEnvironment(
+    environment: actualEnv,
+    emulateLive: emulateLive,
+  );
+});
+
+final effectiveExperimentalFeaturesEnabledProvider = Provider<bool>((ref) {
+  final effectiveEnv = ref.watch(effectiveAppEnvironmentProvider);
+  if (effectiveEnv == AppEnvironment.production) {
+    return false;
+  }
+  return ref.watch(
+    syncSettingsProvider.select((s) => s.experimentalFeaturesEnabled),
+  );
+});
+
+final effectiveShowLanguageToggleEnabledProvider = Provider<bool>((ref) {
+  final effectiveEnv = ref.watch(effectiveAppEnvironmentProvider);
+  if (effectiveEnv == AppEnvironment.production) {
+    return false;
+  }
+  return ref.watch(
+    syncSettingsProvider.select((s) => s.showLanguageToggleEnabled),
+  );
+});

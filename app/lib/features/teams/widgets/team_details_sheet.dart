@@ -6,6 +6,7 @@ import '../../../core/l10n/l10n.dart';
 import '../../../core/utils/escalation_utils.dart';
 import '../../../core/utils/match_utils.dart';
 import '../../../core/utils/team_utils.dart';
+import '../../../core/widgets/master_detail_layout.dart';
 import '../../../core/widgets/sheet_drag_handle.dart';
 import '../../../database/app_database.dart';
 import '../../event_selection/state/event_controller.dart';
@@ -35,6 +36,7 @@ Future<void> showTeamDetailsSheet(
   String? teamName,
   String? school,
   TeamDetailsTab initialTab = TeamDetailsTab.notes,
+  ValueChanged<Route<dynamic>?>? onRouteCreated,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -43,13 +45,16 @@ Future<void> showTeamDetailsSheet(
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
-    builder: (ctx) => TeamDetailsSheet(
-      teamNumber: teamNumber,
-      initialNotes: initialNotes,
-      teamName: teamName,
-      school: school,
-      initialTab: initialTab,
-    ),
+    builder: (ctx) {
+      onRouteCreated?.call(ModalRoute.of(ctx));
+      return TeamDetailsSheet(
+        teamNumber: teamNumber,
+        initialNotes: initialNotes,
+        teamName: teamName,
+        school: school,
+        initialTab: initialTab,
+      );
+    },
   );
 }
 
@@ -59,6 +64,10 @@ class TeamDetailsSheet extends ConsumerStatefulWidget {
   final String? teamName;
   final String? school;
   final TeamDetailsTab initialTab;
+  final bool isInlinePane;
+  final VoidCallback? onBack;
+  final String? backLabel;
+  final void Function(Matche match)? onMatchSelected;
 
   const TeamDetailsSheet({
     super.key,
@@ -67,6 +76,10 @@ class TeamDetailsSheet extends ConsumerStatefulWidget {
     this.teamName,
     this.school,
     this.initialTab = TeamDetailsTab.notes,
+    this.isInlinePane = false,
+    this.onBack,
+    this.backLabel,
+    this.onMatchSelected,
   });
 
   @override
@@ -136,13 +149,20 @@ class _TeamDetailsSheetState extends ConsumerState<TeamDetailsSheet> {
       if (effectiveSchool != null && effectiveSchool.isNotEmpty) effectiveSchool,
     ];
     final isLargeText = MediaQuery.textScalerOf(context).scale(14.0) / 14.0 >= 1.5;
+    final titleText = Text(
+      context.l10n.teamListTeamDetailsTitle(widget.teamNumber),
+      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+    );
     final headerText = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          context.l10n.teamListTeamDetailsTitle(widget.teamNumber),
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-        ),
+        if (widget.isInlinePane)
+          Semantics(
+            header: true,
+            child: titleText,
+          )
+        else
+          titleText,
         if (subtitleParts.isNotEmpty) ...[
           const SizedBox(height: 2),
           Text(
@@ -156,12 +176,18 @@ class _TeamDetailsSheetState extends ConsumerState<TeamDetailsSheet> {
       ],
     );
     final addNoteButton = TextButton.icon(
+      style: TextButton.styleFrom(
+        minimumSize: const Size(48, 48),
+      ),
       onPressed: () {
-        final navigator = Navigator.of(context);
-        final hostContext = navigator.context;
-        navigator.pop();
+        BuildContext targetContext = context;
+        if (!widget.isInlinePane) {
+          final navigator = Navigator.of(context);
+          targetContext = navigator.context;
+          navigator.pop();
+        }
         showModalBottomSheet(
-          context: hostContext,
+          context: targetContext,
           isScrollControlled: true,
           useSafeArea: true,
           shape: const RoundedRectangleBorder(
@@ -174,17 +200,21 @@ class _TeamDetailsSheetState extends ConsumerState<TeamDetailsSheet> {
       label: Text(context.l10n.commonAddNote),
     );
 
-    return ConstrainedBox(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * 0.8,
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+    final content = Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (!widget.isInlinePane) ...[
             SheetDragHandle(color: Colors.grey.shade300),
             const SizedBox(height: 12),
+          ] else if (widget.onBack != null) ...[
+            MasterDetailBackHeader(
+              label: widget.backLabel ?? context.l10n.commonClose,
+              onBack: widget.onBack!,
+            ),
+            const SizedBox(height: 4),
+          ],
             if (isLargeText) ...[
               headerText,
               const SizedBox(height: 4),
@@ -240,7 +270,17 @@ class _TeamDetailsSheetState extends ConsumerState<TeamDetailsSheet> {
             ),
           ],
         ),
+      );
+
+    if (widget.isInlinePane) {
+      return content;
+    }
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.8,
       ),
+      child: content,
     );
   }
 
@@ -267,6 +307,7 @@ class _TeamDetailsSheetState extends ConsumerState<TeamDetailsSheet> {
     );
 
     final notesList = ListView.separated(
+      key: ValueKey('team_notes_list_${widget.teamNumber}'),
       itemCount: notes.length,
       separatorBuilder: (c, i) => const Divider(),
       itemBuilder: (c, i) {
@@ -347,11 +388,14 @@ class _TeamDetailsSheetState extends ConsumerState<TeamDetailsSheet> {
                         icon: const Icon(Icons.edit_outlined, size: 18),
                         tooltip: c.l10n.incidentsEditNoteTooltip,
                         onPressed: () {
-                          final navigator = Navigator.of(context);
-                          final hostContext = navigator.context;
-                          navigator.pop();
+                          BuildContext targetContext = context;
+                          if (!widget.isInlinePane) {
+                            final navigator = Navigator.of(context);
+                            targetContext = navigator.context;
+                            navigator.pop();
+                          }
                           showModalBottomSheet(
-                            context: hostContext,
+                            context: targetContext,
                             isScrollControlled: true,
                             useSafeArea: true,
                             shape: const RoundedRectangleBorder(
@@ -512,6 +556,7 @@ class _TeamDetailsSheetState extends ConsumerState<TeamDetailsSheet> {
         }
 
         return ListView.separated(
+          key: ValueKey('team_schedule_list_${widget.teamNumber}'),
           padding: const EdgeInsets.only(bottom: 8),
           itemCount: teamMatches.length,
           separatorBuilder: (_, __) => const SizedBox(height: 8),
@@ -523,12 +568,18 @@ class _TeamDetailsSheetState extends ConsumerState<TeamDetailsSheet> {
             return MatchCard(
               match: match,
               highlightedTeamNumber: widget.teamNumber,
-              onTap: () => showMatchDetailsSheet(
-                context,
-                matchName: match.name,
-                redTeams: redTeams,
-                blueTeams: blueTeams,
-              ),
+              onTap: () {
+                if (widget.onMatchSelected != null) {
+                  widget.onMatchSelected!(match);
+                } else {
+                  showMatchDetailsSheet(
+                    context,
+                    matchName: match.name,
+                    redTeams: redTeams,
+                    blueTeams: blueTeams,
+                  );
+                }
+              },
             );
           },
         );

@@ -178,9 +178,10 @@ void main() {
       expect(frFallbackRuleset.gameTitle, isNot('Juego de Prueba'));
     });
 
-    testWidgets('SettingsScreen hides Language dropdown when experimental features are disabled', (tester) async {
+    testWidgets('SettingsScreen hides Language dropdown when language toggle is disabled even if event data import is enabled', (tester) async {
       SharedPreferences.setMockInitialValues({
-        'experimental_features_enabled': false,
+        'experimental_features_enabled': true,
+        'debug_show_language_toggle': false,
       });
       final prefs = await SharedPreferences.getInstance();
 
@@ -202,9 +203,9 @@ void main() {
       expect(find.byKey(const ValueKey('language_dropdown_system')), findsNothing);
     });
 
-    testWidgets('SettingsScreen hides Language dropdown in production even if experimental pref is true', (tester) async {
+    testWidgets('SettingsScreen hides Language dropdown in production even if language toggle pref is true', (tester) async {
       SharedPreferences.setMockInitialValues({
-        'experimental_features_enabled': true,
+        'debug_show_language_toggle': true,
       });
       final prodPrefs = await SharedPreferences.getInstance();
 
@@ -227,9 +228,9 @@ void main() {
       expect(find.byKey(const ValueKey('language_dropdown_system')), findsNothing);
     });
 
-    testWidgets('SettingsScreen displays Language dropdown under Appearance when experimental features enabled and updates localeProvider', (tester) async {
+    testWidgets('SettingsScreen displays Language dropdown under Appearance when language toggle enabled and updates localeProvider', (tester) async {
       SharedPreferences.setMockInitialValues({
-        'experimental_features_enabled': true,
+        'debug_show_language_toggle': true,
       });
       final prefs = await SharedPreferences.getInstance();
 
@@ -247,10 +248,18 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      final languageDropdown = find.byKey(const ValueKey('language_dropdown_system'));
+      await tester.scrollUntilVisible(
+        languageDropdown,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+
       expect(find.text('Language'), findsOneWidget);
       expect(find.text('System Default'), findsOneWidget);
 
-      await tester.tap(find.byKey(const ValueKey('language_dropdown_system')));
+      await tester.tap(languageDropdown);
       await tester.pumpAndSettle();
 
       expect(find.text('English'), findsWidgets);

@@ -1686,9 +1686,9 @@
   "@settingsSharingNotEnabledDescription": {
     "description": "Description explaining local storage when sharing is not enabled"
   },
-  "settingsSyncServerConfigSection": "Sync Server Configuration",
+  "settingsSyncServerConfigSection": "Sync Server Configuration - Test/Local only",
   "@settingsSyncServerConfigSection": {
-    "description": "Section header for sync server configuration"
+    "description": "Section header for sync server configuration on test and local builds"
   },
   "settingsSyncServerConfigAdminDesc": "Connect to the cloud server or a server on your local network",
   "@settingsSyncServerConfigAdminDesc": {
@@ -1711,18 +1711,17 @@
   "@settingsSyncServerModeLabel": {
     "description": "Dropdown label for selecting the sync server mode"
   },
-  "settingsServerOptionCloud": "Cloud Server ({cloudUrl})",
-  "@settingsServerOptionCloud": {
-    "description": "Dropdown item for the cloud sync server",
-    "placeholders": {
-      "cloudUrl": {
-        "type": "String"
-      }
-    }
+  "settingsServerOptionLocal": "Local (http://localhost:8080)",
+  "@settingsServerOptionLocal": {
+    "description": "Dropdown item for the local sync server"
   },
-  "settingsServerOptionLan": "Local Server (http://roboref.local:8080)",
-  "@settingsServerOptionLan": {
-    "description": "Dropdown item for the venue LAN sync server"
+  "settingsServerOptionTest": "Test (https://test.roboref.app)",
+  "@settingsServerOptionTest": {
+    "description": "Dropdown item for the test cloud sync server"
+  },
+  "settingsServerOptionLive": "Live (https://roboref.app)",
+  "@settingsServerOptionLive": {
+    "description": "Dropdown item for the live cloud sync server"
   },
   "settingsServerOptionCustom": "Custom Server URL",
   "@settingsServerOptionCustom": {
@@ -1775,14 +1774,6 @@
       }
     }
   },
-  "settingsTriggeredSyncSnackbar": "Triggered background sync...",
-  "@settingsTriggeredSyncSnackbar": {
-    "description": "Snackbar message when Sync Now is pressed"
-  },
-  "settingsSyncNowButton": "Sync Now",
-  "@settingsSyncNowButton": {
-    "description": "Button label to trigger synchronization immediately"
-  },
   "settingsTestingConnectionTo": "Testing connection to {target}...",
   "@settingsTestingConnectionTo": {
     "description": "Snackbar message while testing connection to a server URL",
@@ -1821,6 +1812,46 @@
   "settingsTestConnectionButton": "Test Connection",
   "@settingsTestConnectionButton": {
     "description": "Button label to test server connectivity"
+  },
+  "serverPickerTitle": "Select Sync Server",
+  "@serverPickerTitle": {
+    "description": "Title on the local testing launch server picker screen"
+  },
+  "serverPickerSubtitle": "Choose which sync server to use for local testing.",
+  "@serverPickerSubtitle": {
+    "description": "Subtitle on the local testing launch server picker screen"
+  },
+  "serverPickerLocalBadge": "LOCAL TESTING",
+  "@serverPickerLocalBadge": {
+    "description": "Badge label on the local testing launch server picker screen"
+  },
+  "serverPickerOptionLocalTitle": "Local",
+  "@serverPickerOptionLocalTitle": {
+    "description": "Title for the Local server preset on the launch server picker"
+  },
+  "serverPickerOptionTestTitle": "Test",
+  "@serverPickerOptionTestTitle": {
+    "description": "Title for the Test server preset on the launch server picker"
+  },
+  "serverPickerOptionLiveTitle": "Live",
+  "@serverPickerOptionLiveTitle": {
+    "description": "Title for the Live server preset on the launch server picker"
+  },
+  "serverPickerOptionCustomTitle": "Custom",
+  "@serverPickerOptionCustomTitle": {
+    "description": "Title for the Custom server option on the launch server picker"
+  },
+  "serverPickerOptionCustomSubtitle": "Enter a custom sync server URL",
+  "@serverPickerOptionCustomSubtitle": {
+    "description": "Subtitle for the Custom server option on the launch server picker"
+  },
+  "serverPickerCustomUrlError": "Please enter a valid server URL",
+  "@serverPickerCustomUrlError": {
+    "description": "Validation error shown when an invalid custom server URL is submitted"
+  },
+  "serverPickerContinueButton": "Continue",
+  "@serverPickerContinueButton": {
+    "description": "Primary action button on the local testing launch server picker"
   },
   "settingsBadgeLocalhost": "Local Server (localhost)",
   "@settingsBadgeLocalhost": {
@@ -1897,22 +1928,6 @@
   "settingsCurrentVersionDescription": "Use this to let a developer know what version you are using if you encounter an issue.",
   "@settingsCurrentVersionDescription": {
     "description": "Helper text on the version card in Settings"
-  },
-  "settingsExperimentalSection": "Experimental Features",
-  "@settingsExperimentalSection": {
-    "description": "Section header for experimental features"
-  },
-  "settingsExperimentalCheckboxLabel": "Enable extra features that may not work as intended",
-  "@settingsExperimentalCheckboxLabel": {
-    "description": "Checkbox title for enabling experimental features"
-  },
-  "settingsExperimentalWarningTitle": "Warning!  Experimental Features!",
-  "@settingsExperimentalWarningTitle": {
-    "description": "Title of the confirmation dialog when enabling experimental features"
-  },
-  "settingsExperimentalWarningContent": "Ticking this will enable extra features that may not work as intended",
-  "@settingsExperimentalWarningContent": {
-    "description": "Content of the confirmation dialog when enabling experimental features"
   },
   "settingsImportEventDataSection": "Import Event Data",
   "@settingsImportEventDataSection": {
@@ -2841,7 +2856,7 @@
   "@headerRoboRefHomeTooltip": {
     "description": "Tooltip and semantic label for the RoboRef logo button in page headers that returns to the home screen"
   },
-  "settingsDebugModeSection": "Debug Mode",
+  "settingsDebugModeSection": "Debug Mode - Test/Local only",
   "@settingsDebugModeSection": {
     "description": "Section header for debug tools shown only in local or test deployments"
   },
@@ -2852,6 +2867,30 @@
   "settingsDebugEmulateIosDescription": "Test iOS-only features without an iOS device",
   "@settingsDebugEmulateIosDescription": {
     "description": "Subtitle under the Emulate iOS checkbox in Debug Mode"
+  },
+  "settingsDebugEventDataImportLabel": "Enable Event Data Import (Experimental)",
+  "@settingsDebugEventDataImportLabel": {
+    "description": "Checkbox label in Debug Mode to enable local CSV event data import buttons"
+  },
+  "settingsDebugEventDataImportDescription": "Show local CSV import buttons for teams and match schedules",
+  "@settingsDebugEventDataImportDescription": {
+    "description": "Subtitle under the Enable Event Data Import checkbox in Debug Mode"
+  },
+  "settingsDebugShowLanguageToggleLabel": "Show Language Toggle (Experimental)",
+  "@settingsDebugShowLanguageToggleLabel": {
+    "description": "Checkbox label in Debug Mode to show the language dropdown under Appearance"
+  },
+  "settingsDebugShowLanguageToggleDescription": "Show the language dropdown under Appearance",
+  "@settingsDebugShowLanguageToggleDescription": {
+    "description": "Subtitle under the Show Language Toggle checkbox in Debug Mode"
+  },
+  "settingsDebugEmulateLiveLabel": "Emulate Live",
+  "@settingsDebugEmulateLiveLabel": {
+    "description": "Checkbox label in Debug Mode to emulate a live build UI"
+  },
+  "settingsDebugEmulateLiveDescription": "Show the UI as a live build. This toggle remains visible for debugging and will not appear on live builds.",
+  "@settingsDebugEmulateLiveDescription": {
+    "description": "Subtitle under the Emulate Live checkbox in Debug Mode"
   },
   "settingsDebugResetTermsButton": "Reset Acceptable Use Agreement",
   "@settingsDebugResetTermsButton": {
@@ -3310,5 +3349,47 @@
   "incidentsTeamNotInMatchSaveAnyway": "Save Anyway",
   "@incidentsTeamNotInMatchSaveAnyway": {
     "description": "Button label to save the note even though the team is not listed in the selected match"
+  },
+  "matchScheduleSelectMatchPrompt": "Select a match to view details",
+  "@matchScheduleSelectMatchPrompt": {
+    "description": "Empty-state heading in the match schedule detail pane when no match is selected"
+  },
+  "matchScheduleSelectMatchSubtitle": "Choose a match from the list to inspect teams, violations, and log notes.",
+  "@matchScheduleSelectMatchSubtitle": {
+    "description": "Empty-state subtitle in the match schedule detail pane when no match is selected"
+  },
+  "teamListSelectTeamPrompt": "Select a team to view details",
+  "@teamListSelectTeamPrompt": {
+    "description": "Empty-state heading in the team list detail pane when no team is selected"
+  },
+  "teamListSelectTeamSubtitle": "Choose a team from the list to view notes and match schedule.",
+  "@teamListSelectTeamSubtitle": {
+    "description": "Empty-state subtitle in the team list detail pane when no team is selected"
+  },
+  "rulesSelectRulePrompt": "Select a rule to view details",
+  "@rulesSelectRulePrompt": {
+    "description": "Empty-state heading in the rules detail pane when no rule is selected"
+  },
+  "rulesSelectRuleSubtitle": "Choose a rule from the list to view its full summary and manual links.",
+  "@rulesSelectRuleSubtitle": {
+    "description": "Empty-state subtitle in the rules detail pane when no rule is selected"
+  },
+  "masterDetailBackToMatch": "Back to {matchName}",
+  "@masterDetailBackToMatch": {
+    "description": "Back button label shown when drilling down from a match detail pane into a team detail pane",
+    "placeholders": {
+      "matchName": {
+        "type": "String"
+      }
+    }
+  },
+  "masterDetailBackToTeam": "Back to Team {teamNumber}",
+  "@masterDetailBackToTeam": {
+    "description": "Back button label shown when drilling down from a team detail pane into a match detail pane",
+    "placeholders": {
+      "teamNumber": {
+        "type": "String"
+      }
+    }
   }
 }
