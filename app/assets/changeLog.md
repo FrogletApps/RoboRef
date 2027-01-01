@@ -1,5 +1,9 @@
 # Change Log
 
+## Unreleased
+
+- **Layout**: Show side-by-side list and details for Matches, Teams, and Rules on tablets and large screens.
+
 ## 2026.12.31+595
 
 - **Adaptive Navigation**: Show a side navigation rail on tablets, foldables, and larger screens.
