@@ -11,9 +11,13 @@ import '../../rules/data/default_rules.dart';
 import '../../rules/models/rule_model.dart';
 import '../../settings/state/sync_settings_controller.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/layout/window_size_class.dart';
+import '../../../core/utils/match_utils.dart';
 import '../../../core/utils/team_utils.dart';
 import '../../../core/utils/sku_utils.dart';
+import '../../../core/widgets/master_detail_layout.dart';
 import '../../../core/widgets/roboref_app_bar.dart';
+import '../../matches/widgets/match_details_sheet.dart';
 
 class TeamListScreen extends StatefulWidget {
   final bool showAppBar;
@@ -29,11 +33,19 @@ class TeamListScreen extends StatefulWidget {
 
 class _TeamListScreenState extends State<TeamListScreen> {
   final TextEditingController _searchController = TextEditingController();
+  final GlobalKey _listPaneKey = GlobalKey();
+  final ScrollController _listScrollController = ScrollController();
   String _search = '';
+  String? _selectedTeamNumber;
+  Matche? _drillDownMatch;
+  String? _drillDownForTeamNumber;
+  Route<dynamic>? _activeModalSheetRoute;
+  bool _wasTwoPane = false;
 
   @override
   void dispose() {
     _searchController.dispose();
+    _listScrollController.dispose();
     super.dispose();
   }
 
@@ -60,6 +72,439 @@ class _TeamListScreenState extends State<TeamListScreen> {
         final badgeTopOffset = -(badgeHeightEstimate * 0.45);
         final outerTopPadding = (badgeHeightEstimate * 0.45) + 4.0;
         final cardTopPadding = (badgeHeightEstimate * 0.55) + 6.0;
+
+        final isTwoPane = WindowSizeClass.of(context).usesTwoPaneLayout;
+        if (!_wasTwoPane && isTwoPane && _activeModalSheetRoute?.isActive == true) {
+          final route = _activeModalSheetRoute!;
+          _activeModalSheetRoute = null;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && route.isActive) {
+              Navigator.of(context).removeRoute(route);
+            }
+          });
+        }
+        _wasTwoPane = isTwoPane;
+
+        final allNotes = notesAsync.value ?? const <IncidentNote>[];
+        final registeredTeams = registeredTeamsAsync.value ?? const <Team>[];
+        final Map<String, List<IncidentNote>> teamNotes = {};
+        for (final note in allNotes) {
+          teamNotes.putIfAbsent(note.teamNumber, () => []).add(note);
+        }
+
+        final Map<String, Team> teamByNumber = {
+          for (final t in registeredTeams) t.teamNumber: t,
+        };
+
+        final Set<String> allTeamNumbers = {
+          ...teamNotes.keys,
+          ...teamByNumber.keys,
+        };
+
+        final entries = allTeamNumbers.map((teamNum) {
+          final registered = teamByNumber[teamNum];
+          return TeamListEntry(
+            teamNumber: teamNum,
+            teamName: registered?.teamName,
+            school: registered?.organization,
+            rank: registered?.rank,
+          );
+        }).where((entry) {
+          return matchesTeamSearch(
+            query: _search,
+            teamNumber: entry.teamNumber,
+            teamName: entry.teamName,
+            school: entry.school,
+          );
+        }).toList()
+          ..sort(
+            (a, b) => compareTeamEntries(
+              a,
+              b,
+              sortBy: sortState.field,
+              ascending: sortState.ascending,
+            ),
+          );
+
+        TeamListEntry? effectiveSelectedEntry;
+        if (entries.isNotEmpty) {
+          if (_selectedTeamNumber != null) {
+            final selectedUpper = _selectedTeamNumber!.trim().toUpperCase();
+            for (final entry in entries) {
+              if (entry.teamNumber.trim().toUpperCase() == selectedUpper) {
+                effectiveSelectedEntry = entry;
+                break;
+              }
+            }
+          }
+          effectiveSelectedEntry ??= entries.first;
+        }
+
+        final listPane = Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
+              child: TextField(
+                controller: _searchController,
+                decoration: InputDecoration(
+                  hintText: context.l10n.teamListSearchHint,
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: _search.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.clear),
+                          tooltip: context.l10n.commonClearSearch,
+                          onPressed: () {
+                            _searchController.clear();
+                            setState(() => _search = '');
+                          },
+                        )
+                      : null,
+                  isDense: true,
+                  filled: true,
+                  fillColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+                onChanged: (val) => setState(() => _search = val.trim()),
+              ),
+            ),
+            _buildSortBar(context, ref, sortState),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: () async {
+                  final result = await ref.read(teamListControllerProvider.notifier).refreshTeams();
+                  if (context.mounted) {
+                    if (result.success) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            result.teamsCount > 0
+                                ? context.l10n.workspaceUpdatedTeams(result.teamsCount)
+                                : context.l10n.workspaceTeamListUpToDate,
+                          ),
+                          duration: const Duration(seconds: 2),
+                        ),
+                      );
+                    } else {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(result.errorMessage ?? context.l10n.workspaceFailedToUpdateTeams),
+                          backgroundColor: Theme.of(context).colorScheme.error,
+                          duration: const Duration(seconds: 3),
+                        ),
+                      );
+                    }
+                  }
+                },
+                child: notesAsync.when(
+                  skipLoadingOnReload: true,
+                  loading: () => const Center(child: CircularProgressIndicator()),
+                  error: (err, _) => LayoutBuilder(
+                    builder: (context, constraints) => SingleChildScrollView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                        child: Center(child: Text(context.l10n.teamListErrorLoading('$err'))),
+                      ),
+                    ),
+                  ),
+                  data: (notes) {
+                    if (entries.isEmpty) {
+                      return LayoutBuilder(
+                        builder: (context, constraints) => SingleChildScrollView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                            child: Center(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 24),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      Symbols.groups,
+                                      size: 64,
+                                      color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    Text(
+                                      _search.isEmpty
+                                          ? context.l10n.teamListEmpty
+                                          : context.l10n.teamListNoTeamsMatching(_search),
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 16),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    }
+
+                    return ListView.builder(
+                      key: const PageStorageKey<String>('team_list_view'),
+                      controller: _listScrollController,
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(14, 10, 12, 8),
+                      itemCount: entries.length,
+                      itemBuilder: (context, index) {
+                        final entry = entries[index];
+                        final team = entry.teamNumber;
+                        final list = teamNotes[team] ?? [];
+                        final teamName = normalizeTeamDisplayName(entry.teamName, team);
+                        final school = normalizeTeamSchool(entry.school);
+                        final teamRank = entry.rank;
+                        final issueEntries = aggregateTeamIssues(list, ruleset: ruleset);
+                        final isCardSelected = isTwoPane &&
+                            effectiveSelectedEntry != null &&
+                            effectiveSelectedEntry.teamNumber.trim().toUpperCase() ==
+                                team.trim().toUpperCase();
+
+                        final cardContent = Padding(
+                          padding: EdgeInsets.fromLTRB(14, cardTopPadding, 14, 12),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Flexible(
+                                          flex: teamName != null ? 0 : 1,
+                                          child: Text(
+                                            team,
+                                            key: ValueKey('team_card_number_$team'),
+                                            style: const TextStyle(
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                        ),
+                                        if (teamName != null) ...[
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: Text(
+                                              teamName,
+                                              style: TextStyle(
+                                                fontSize: 13,
+                                                color: colorScheme.onSurfaceVariant,
+                                              ),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                    if (school != null) ...[
+                                      const SizedBox(height: 3),
+                                      Row(
+                                        children: [
+                                          ExcludeSemantics(
+                                            child: Icon(
+                                              Icons.group_outlined,
+                                              size: 14,
+                                              color: colorScheme.onSurfaceVariant,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Expanded(
+                                            child: Text(
+                                              school,
+                                              style: TextStyle(
+                                                fontSize: 13,
+                                                color: colorScheme.onSurfaceVariant,
+                                              ),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                    if (issueEntries.isEmpty) ...[
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        context.l10n.teamListNoteCount(0),
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          color: colorScheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ] else ...[
+                                      const SizedBox(height: 6),
+                                      Wrap(
+                                        spacing: 6,
+                                        runSpacing: 4,
+                                        children: issueEntries
+                                            .map(
+                                              (issueEntry) => _buildIssuePill(
+                                                context: context,
+                                                ruleset: ruleset,
+                                                entry: issueEntry,
+                                              ),
+                                            )
+                                            .toList(),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              ExcludeSemantics(
+                                child: Icon(
+                                  Icons.chevron_right,
+                                  color: isCardSelected
+                                      ? colorScheme.primary
+                                      : colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+
+                        final inkWell = InkWell(
+                          borderRadius: BorderRadius.circular(12),
+                          onTap: () {
+                            setState(() {
+                              _selectedTeamNumber = team;
+                              _drillDownMatch = null;
+                              _drillDownForTeamNumber = null;
+                            });
+                            if (!isTwoPane) {
+                              Route<dynamic>? createdRoute;
+                              showTeamDetailsSheet(
+                                context,
+                                teamNumber: team,
+                                initialNotes: list,
+                                teamName: teamName,
+                                school: school,
+                                onRouteCreated: (route) {
+                                  createdRoute = route;
+                                  _activeModalSheetRoute = route;
+                                },
+                              ).whenComplete(() {
+                                if (_activeModalSheetRoute == createdRoute) {
+                                  _activeModalSheetRoute = null;
+                                }
+                              });
+                            }
+                          },
+                          child: cardContent,
+                        );
+
+                        return Padding(
+                          padding: EdgeInsetsDirectional.only(
+                            top: outerTopPadding,
+                            bottom: 4,
+                            start: 4,
+                          ),
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              Card(
+                                key: ValueKey('team_card_$team'),
+                                margin: EdgeInsets.zero,
+                                color: isCardSelected
+                                    ? masterDetailSelectedCardColor(context)
+                                    : null,
+                                shape: isCardSelected
+                                    ? masterDetailSelectedCardShape(context)
+                                    : null,
+                                child: isCardSelected
+                                    ? Semantics(
+                                        selected: true,
+                                        child: inkWell,
+                                      )
+                                    : inkWell,
+                              ),
+                              PositionedDirectional(
+                                top: badgeTopOffset,
+                                start: -4,
+                                child: IgnorePointer(
+                                  ignoring: true,
+                                  child: _buildRankBadge(context, team, teamRank),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+            ),
+          ],
+        );
+
+        final Widget detailPane;
+        if (effectiveSelectedEntry == null) {
+          detailPane = MasterDetailEmptyPane(
+            icon: Symbols.groups,
+            title: context.l10n.teamListSelectTeamPrompt,
+            subtitle: context.l10n.teamListSelectTeamSubtitle,
+          );
+        } else if (_drillDownMatch != null &&
+            _drillDownForTeamNumber?.trim().toUpperCase() ==
+                effectiveSelectedEntry.teamNumber.trim().toUpperCase()) {
+          final selectedEntry = effectiveSelectedEntry;
+          final drillMatch = _drillDownMatch!;
+          detailPane = MatchDetailsSheet(
+            key: ValueKey('team_detail_match_${drillMatch.matchId}'),
+            matchName: drillMatch.name,
+            redTeams: parseMatchTeams(drillMatch.redTeamsJson),
+            blueTeams: parseMatchTeams(drillMatch.blueTeamsJson),
+            field: drillMatch.field,
+            scheduledTime: drillMatch.scheduledTime,
+            isInlinePane: true,
+            backLabel: context.l10n.masterDetailBackToTeam(selectedEntry.teamNumber),
+            onBack: () {
+              setState(() {
+                _drillDownMatch = null;
+                _drillDownForTeamNumber = null;
+              });
+            },
+            onTeamSelected: ({
+              required teamNumber,
+              required initialNotes,
+              teamName,
+              school,
+            }) {
+              setState(() {
+                _selectedTeamNumber = teamNumber;
+                _drillDownMatch = null;
+                _drillDownForTeamNumber = null;
+              });
+            },
+          );
+        } else {
+          final selectedEntry = effectiveSelectedEntry;
+          detailPane = TeamDetailsSheet(
+            key: const ValueKey('team_detail_pane'),
+            teamNumber: selectedEntry.teamNumber,
+            initialNotes: teamNotes[selectedEntry.teamNumber] ?? const <IncidentNote>[],
+            teamName: normalizeTeamDisplayName(
+              selectedEntry.teamName,
+              selectedEntry.teamNumber,
+            ),
+            school: normalizeTeamSchool(selectedEntry.school),
+            isInlinePane: true,
+            onMatchSelected: (selectedMatch) {
+              setState(() {
+                _drillDownMatch = selectedMatch;
+                _drillDownForTeamNumber = selectedEntry.teamNumber;
+              });
+            },
+          );
+        }
 
         return Scaffold(
           appBar: widget.showAppBar
@@ -134,310 +579,11 @@ class _TeamListScreenState extends State<TeamListScreen> {
                   ],
                 )
               : null,
-          body: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
-                child: TextField(
-                  controller: _searchController,
-                  decoration: InputDecoration(
-                    hintText: context.l10n.teamListSearchHint,
-                    prefixIcon: const Icon(Icons.search),
-                    suffixIcon: _search.isNotEmpty
-                        ? IconButton(
-                            icon: const Icon(Icons.clear),
-                            tooltip: context.l10n.commonClearSearch,
-                            onPressed: () {
-                              _searchController.clear();
-                              setState(() => _search = '');
-                            },
-                          )
-                        : null,
-                    isDense: true,
-                    filled: true,
-                    fillColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide.none,
-                    ),
-                  ),
-                  onChanged: (val) => setState(() => _search = val.trim()),
-                ),
-              ),
-              _buildSortBar(context, ref, sortState),
-              Expanded(
-                child: RefreshIndicator(
-                  onRefresh: () async {
-                    final result = await ref.read(teamListControllerProvider.notifier).refreshTeams();
-                    if (context.mounted) {
-                      if (result.success) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              result.teamsCount > 0
-                                  ? context.l10n.workspaceUpdatedTeams(result.teamsCount)
-                                  : context.l10n.workspaceTeamListUpToDate,
-                            ),
-                            duration: const Duration(seconds: 2),
-                          ),
-                        );
-                      } else {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(result.errorMessage ?? context.l10n.workspaceFailedToUpdateTeams),
-                            backgroundColor: Theme.of(context).colorScheme.error,
-                            duration: const Duration(seconds: 3),
-                          ),
-                        );
-                      }
-                    }
-                  },
-                  child: notesAsync.when(
-                    skipLoadingOnReload: true,
-                    loading: () => const Center(child: CircularProgressIndicator()),
-                    error: (err, _) => LayoutBuilder(
-                      builder: (context, constraints) => SingleChildScrollView(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                          child: Center(child: Text(context.l10n.teamListErrorLoading('$err'))),
-                        ),
-                      ),
-                    ),
-                    data: (notes) {
-                      final registeredTeams = registeredTeamsAsync.value ?? [];
-                      final Map<String, List<IncidentNote>> teamNotes = {};
-                      for (final note in notes) {
-                        teamNotes.putIfAbsent(note.teamNumber, () => []).add(note);
-                      }
-
-                      final Map<String, Team> teamByNumber = {
-                        for (final t in registeredTeams) t.teamNumber: t,
-                      };
-
-                      final Set<String> allTeamNumbers = {
-                        ...teamNotes.keys,
-                        ...teamByNumber.keys,
-                      };
-
-                      final entries = allTeamNumbers.map((teamNum) {
-                        final registered = teamByNumber[teamNum];
-                        return TeamListEntry(
-                          teamNumber: teamNum,
-                          teamName: registered?.teamName,
-                          school: registered?.organization,
-                          rank: registered?.rank,
-                        );
-                      }).where((entry) {
-                        return matchesTeamSearch(
-                          query: _search,
-                          teamNumber: entry.teamNumber,
-                          teamName: entry.teamName,
-                          school: entry.school,
-                        );
-                      }).toList()
-                        ..sort(
-                          (a, b) => compareTeamEntries(
-                            a,
-                            b,
-                            sortBy: sortState.field,
-                            ascending: sortState.ascending,
-                          ),
-                        );
-
-                      if (entries.isEmpty) {
-                        return LayoutBuilder(
-                          builder: (context, constraints) => SingleChildScrollView(
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                              child: Center(
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                                  child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Icon(
-                                        Symbols.groups,
-                                        size: 64,
-                                        color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
-                                      ),
-                                      const SizedBox(height: 12),
-                                      Text(
-                                        _search.isEmpty
-                                            ? context.l10n.teamListEmpty
-                                            : context.l10n.teamListNoTeamsMatching(_search),
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 16),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        );
-                      }
-
-                      return ListView.builder(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.fromLTRB(14, 10, 12, 8),
-                        itemCount: entries.length,
-                        itemBuilder: (context, index) {
-                          final entry = entries[index];
-                          final team = entry.teamNumber;
-                          final list = teamNotes[team] ?? [];
-                          final teamName = normalizeTeamDisplayName(entry.teamName, team);
-                          final school = normalizeTeamSchool(entry.school);
-                          final teamRank = entry.rank;
-                          final issueEntries = aggregateTeamIssues(list, ruleset: ruleset);
-
-                          return Padding(
-                            padding: EdgeInsetsDirectional.only(
-                              top: outerTopPadding,
-                              bottom: 4,
-                              start: 4,
-                            ),
-                            child: Stack(
-                              clipBehavior: Clip.none,
-                              children: [
-                                Card(
-                                  key: ValueKey('team_card_$team'),
-                                  margin: EdgeInsets.zero,
-                                  child: InkWell(
-                                    borderRadius: BorderRadius.circular(12),
-                                    onTap: () {
-                                      showTeamDetailsSheet(
-                                        context,
-                                        teamNumber: team,
-                                        initialNotes: list,
-                                        teamName: teamName,
-                                        school: school,
-                                      );
-                                    },
-                                    child: Padding(
-                                      padding: EdgeInsets.fromLTRB(14, cardTopPadding, 14, 12),
-                                      child: Row(
-                                        crossAxisAlignment: CrossAxisAlignment.center,
-                                        children: [
-                                          Expanded(
-                                            child: Column(
-                                              crossAxisAlignment: CrossAxisAlignment.start,
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                Row(
-                                                  children: [
-                                                    Flexible(
-                                                      flex: teamName != null ? 0 : 1,
-                                                      child: Text(
-                                                        team,
-                                                        key: ValueKey('team_card_number_$team'),
-                                                        style: const TextStyle(
-                                                          fontSize: 16,
-                                                          fontWeight: FontWeight.bold,
-                                                        ),
-                                                      ),
-                                                    ),
-                                                    if (teamName != null) ...[
-                                                      const SizedBox(width: 8),
-                                                      Expanded(
-                                                        child: Text(
-                                                          teamName,
-                                                          style: TextStyle(
-                                                            fontSize: 13,
-                                                            color: colorScheme.onSurfaceVariant,
-                                                          ),
-                                                          maxLines: 1,
-                                                          overflow: TextOverflow.ellipsis,
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  ],
-                                                ),
-                                                if (school != null) ...[
-                                                  const SizedBox(height: 3),
-                                                  Row(
-                                                    children: [
-                                                      ExcludeSemantics(
-                                                        child: Icon(
-                                                          Icons.group_outlined,
-                                                          size: 14,
-                                                          color: colorScheme.onSurfaceVariant,
-                                                        ),
-                                                      ),
-                                                      const SizedBox(width: 4),
-                                                      Expanded(
-                                                        child: Text(
-                                                          school,
-                                                          style: TextStyle(
-                                                            fontSize: 13,
-                                                            color: colorScheme.onSurfaceVariant,
-                                                          ),
-                                                          maxLines: 1,
-                                                          overflow: TextOverflow.ellipsis,
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                ],
-                                                if (issueEntries.isEmpty) ...[
-                                                  const SizedBox(height: 4),
-                                                  Text(
-                                                    context.l10n.teamListNoteCount(0),
-                                                    style: TextStyle(
-                                                      fontSize: 13,
-                                                      color: colorScheme.onSurfaceVariant,
-                                                    ),
-                                                  ),
-                                                ] else ...[
-                                                  const SizedBox(height: 6),
-                                                  Wrap(
-                                                    spacing: 6,
-                                                    runSpacing: 4,
-                                                    children: issueEntries
-                                                        .map(
-                                                          (issueEntry) => _buildIssuePill(
-                                                            context: context,
-                                                            ruleset: ruleset,
-                                                            entry: issueEntry,
-                                                          ),
-                                                        )
-                                                        .toList(),
-                                                  ),
-                                                ],
-                                              ],
-                                            ),
-                                          ),
-                                          const SizedBox(width: 8),
-                                          ExcludeSemantics(
-                                            child: Icon(
-                                              Icons.chevron_right,
-                                              color: colorScheme.onSurfaceVariant,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                PositionedDirectional(
-                                  top: badgeTopOffset,
-                                  start: -4,
-                                  child: IgnorePointer(
-                                    ignoring: true,
-                                    child: _buildRankBadge(context, team, teamRank),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                      );
-                    },
-                  ),
-                ),
-              ),
-            ],
+          body: MasterDetailLayout(
+            isTwoPane: isTwoPane,
+            listPaneKey: _listPaneKey,
+            listPane: listPane,
+            detailPane: detailPane,
           ),
         );
       },

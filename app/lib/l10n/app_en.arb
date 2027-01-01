@@ -3341,5 +3341,47 @@
   "incidentsTeamNotInMatchSaveAnyway": "Save Anyway",
   "@incidentsTeamNotInMatchSaveAnyway": {
     "description": "Button label to save the note even though the team is not listed in the selected match"
+  },
+  "matchScheduleSelectMatchPrompt": "Select a match to view details",
+  "@matchScheduleSelectMatchPrompt": {
+    "description": "Empty-state heading in the match schedule detail pane when no match is selected"
+  },
+  "matchScheduleSelectMatchSubtitle": "Choose a match from the list to inspect teams, violations, and log notes.",
+  "@matchScheduleSelectMatchSubtitle": {
+    "description": "Empty-state subtitle in the match schedule detail pane when no match is selected"
+  },
+  "teamListSelectTeamPrompt": "Select a team to view details",
+  "@teamListSelectTeamPrompt": {
+    "description": "Empty-state heading in the team list detail pane when no team is selected"
+  },
+  "teamListSelectTeamSubtitle": "Choose a team from the list to view notes and match schedule.",
+  "@teamListSelectTeamSubtitle": {
+    "description": "Empty-state subtitle in the team list detail pane when no team is selected"
+  },
+  "rulesSelectRulePrompt": "Select a rule to view details",
+  "@rulesSelectRulePrompt": {
+    "description": "Empty-state heading in the rules detail pane when no rule is selected"
+  },
+  "rulesSelectRuleSubtitle": "Choose a rule from the list to view its full summary and manual links.",
+  "@rulesSelectRuleSubtitle": {
+    "description": "Empty-state subtitle in the rules detail pane when no rule is selected"
+  },
+  "masterDetailBackToMatch": "Back to {matchName}",
+  "@masterDetailBackToMatch": {
+    "description": "Back button label shown when drilling down from a match detail pane into a team detail pane",
+    "placeholders": {
+      "matchName": {
+        "type": "String"
+      }
+    }
+  },
+  "masterDetailBackToTeam": "Back to Team {teamNumber}",
+  "@masterDetailBackToTeam": {
+    "description": "Back button label shown when drilling down from a team detail pane into a match detail pane",
+    "placeholders": {
+      "teamNumber": {
+        "type": "String"
+      }
+    }
   }
 }

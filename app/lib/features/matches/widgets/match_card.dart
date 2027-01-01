@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/utils/match_utils.dart';
+import '../../../core/widgets/master_detail_layout.dart';
 import '../../../database/app_database.dart';
 
 /// Builds a concise screen-reader summary for a match card.
@@ -145,12 +146,14 @@ class MatchCard extends StatelessWidget {
   final Matche match;
   final VoidCallback onTap;
   final String? highlightedTeamNumber;
+  final bool isSelected;
 
   const MatchCard({
     super.key,
     required this.match,
     required this.onTap,
     this.highlightedTeamNumber,
+    this.isSelected = false,
   });
 
   @override
@@ -192,11 +195,14 @@ class MatchCard extends StatelessWidget {
         team.trim().toUpperCase() == highlightedUpper;
 
     return Card(
+      color: isSelected ? masterDetailSelectedCardColor(context) : null,
+      shape: isSelected ? masterDetailSelectedCardShape(context) : null,
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
         onTap: onTap,
         child: Semantics(
           button: true,
+          selected: isSelected ? true : null,
           label: matchSemanticsLabel,
           excludeSemantics: true,
           child: Padding(
@@ -330,7 +336,9 @@ class MatchCard extends StatelessWidget {
                         child: ExcludeSemantics(
                           child: Icon(
                             Icons.chevron_right,
-                            color: colorScheme.onSurfaceVariant,
+                            color: isSelected
+                                ? colorScheme.primary
+                                : colorScheme.onSurfaceVariant,
                           ),
                         ),
                       ),
