@@ -445,8 +445,15 @@ void main() {
           size.width,
           ResponsiveMaxWidths.form,
         );
+        final themeSegmented = find.byType(SegmentedButton<ThemeMode>);
+        await tester.scrollUntilVisible(
+          themeSegmented,
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
         expectCenteredWithin(
-          tester.getRect(find.byType(SegmentedButton<ThemeMode>)),
+          tester.getRect(themeSegmented),
           size.width,
           ResponsiveMaxWidths.form,
         );
@@ -494,7 +501,7 @@ void main() {
           size.width,
           ResponsiveMaxWidths.form,
         );
-        final syncDropdown = find.byType(DropdownButtonFormField<String>).first;
+        final syncDropdown = find.byType(DropdownButtonFormField<SyncServerPreset>);
         await tester.scrollUntilVisible(
           syncDropdown,
           300,
