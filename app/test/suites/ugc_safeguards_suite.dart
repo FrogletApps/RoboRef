@@ -242,18 +242,20 @@ void main() {
 
       // Production hides Debug Mode
       await pumpSettings(AppEnvironment.production);
-      expect(find.text('Debug Mode'), findsNothing);
+      expect(find.text('Debug Mode - Test/Local only'), findsNothing);
       expect(find.byKey(const ValueKey('debug_emulate_ios_checkbox')), findsNothing);
+      expect(find.byKey(const ValueKey('debug_emulate_live_checkbox')), findsNothing);
 
       // Test mode shows Debug Mode with Emulate iOS tickbox
       await pumpSettings(AppEnvironment.test);
       await tester.scrollUntilVisible(
-        find.text('Debug Mode'),
+        find.text('Debug Mode - Test/Local only'),
         300,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text('Debug Mode'), findsOneWidget);
+      expect(find.text('Debug Mode - Test/Local only'), findsOneWidget);
       expect(find.text('Emulate iOS'), findsOneWidget);
+      expect(find.text('Emulate Live'), findsOneWidget);
 
       // Initially Change Log is visible on non-iOS and Acceptable Use Agreement is visible;
       // toggling Emulate iOS hides Change Log and View Source while keeping Acceptable Use Agreement visible
@@ -264,6 +266,11 @@ void main() {
       expect(prefs.getBool('debug_emulate_ios'), isTrue);
       expect(find.text('Change Log'), findsNothing);
       expect(find.text('View Source'), findsNothing);
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('settings_acceptable_use_tile')),
+        -200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.byKey(const ValueKey('settings_acceptable_use_tile')), findsOneWidget);
     });
   });

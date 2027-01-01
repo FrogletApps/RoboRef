@@ -111,11 +111,15 @@ Future<bool> ensureAcceptableUseAgreed(
   final env = overrideEnvironment ??
       ref.read(syncSettingsEnvironmentProvider) ??
       getAppEnvironment();
+  final effectiveEnv = resolveEffectiveAppEnvironment(
+    environment: env,
+    emulateLive: settings.emulateLiveEnabled,
+  );
   final isIos = AppRouter.isEffectiveIosPlatform(
     isWeb: overrideIsWeb ?? kIsWeb,
     targetPlatform: overrideTargetPlatform,
     emulateIos: settings.emulateIosEnabled,
-    environment: env,
+    environment: effectiveEnv,
   );
   if (!isIos || settings.ugcTermsAccepted) {
     return true;

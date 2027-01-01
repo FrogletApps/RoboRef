@@ -110,6 +110,35 @@ void main() {
     });
   });
 
+  group('resolveEffectiveAppEnvironment', () {
+    test('returns production when emulateLive is true only in local/test modes', () {
+      expect(
+        resolveEffectiveAppEnvironment(environment: AppEnvironment.local, emulateLive: false),
+        AppEnvironment.local,
+      );
+      expect(
+        resolveEffectiveAppEnvironment(environment: AppEnvironment.local, emulateLive: true),
+        AppEnvironment.production,
+      );
+      expect(
+        resolveEffectiveAppEnvironment(environment: AppEnvironment.test, emulateLive: false),
+        AppEnvironment.test,
+      );
+      expect(
+        resolveEffectiveAppEnvironment(environment: AppEnvironment.test, emulateLive: true),
+        AppEnvironment.production,
+      );
+      expect(
+        resolveEffectiveAppEnvironment(environment: AppEnvironment.production, emulateLive: false),
+        AppEnvironment.production,
+      );
+      expect(
+        resolveEffectiveAppEnvironment(environment: AppEnvironment.production, emulateLive: true),
+        AppEnvironment.production,
+      );
+    });
+  });
+
   group('PWA Manifests', () {
     test('validates manifest.json (Live)', () {
       final file = File('web/manifest.json');
