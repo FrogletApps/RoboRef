@@ -2,8 +2,12 @@ import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:roboref/core/utils/sku_utils.dart';
 import 'package:roboref/core/widgets/qr_image_view.dart';
 import 'package:roboref/features/home/screens/share_screen.dart';
+import 'package:roboref/features/settings/state/sync_settings_controller.dart';
 
 void main() {
   testWidgets('ShareScreen renders actual QrImageView linking to https://roboref.app', (WidgetTester tester) async {
@@ -133,5 +137,46 @@ void main() {
     final recorder = ui.PictureRecorder();
     painter.paint(Canvas(recorder), const Size(160, 160));
     recorder.endRecording().dispose();
+  });
+
+  testWidgets('ShareScreen uses live URL when Emulate Live is enabled in test env', (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({'debug_emulate_live': true});
+    final prefs = await SharedPreferences.getInstance();
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          syncSettingsEnvironmentProvider.overrideWithValue(AppEnvironment.test),
+        ],
+        child: const MaterialApp(
+          home: ShareScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('https://roboref.app'), findsNWidgets(2));
+    expect(find.text('https://test.roboref.app'), findsNothing);
+    expect(tester.widget<QrImageView>(find.byType(QrImageView)).data, equals('https://roboref.app'));
+
+    // With Emulate Live off in test env, uses test URL
+    await prefs.setBool('debug_emulate_live', false);
+    await tester.pumpWidget(
+      ProviderScope(
+        key: const ValueKey('share_screen_emulate_live_off_scope'),
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          syncSettingsEnvironmentProvider.overrideWithValue(AppEnvironment.test),
+        ],
+        child: const MaterialApp(
+          home: ShareScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('https://test.roboref.app'), findsNWidgets(2));
+    expect(tester.widget<QrImageView>(find.byType(QrImageView)).data, equals('https://test.roboref.app'));
   });
 }

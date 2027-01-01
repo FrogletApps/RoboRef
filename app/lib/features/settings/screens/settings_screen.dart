@@ -180,9 +180,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         final vexEventsUrl = currentSku.isNotEmpty
             ? 'https://events.vex.com/$currentSku.html'
             : 'https://events.vex.com';
-        final env = ref.watch(syncSettingsEnvironmentProvider) ?? getAppEnvironment();
-        final isNonLiveEnv = env == AppEnvironment.local || env == AppEnvironment.test;
-        final showSyncServerConfig = isNonLiveEnv;
+        final actualEnv = ref.watch(syncSettingsEnvironmentProvider) ?? getAppEnvironment();
+        final isActualNonLiveEnv =
+            actualEnv == AppEnvironment.local || actualEnv == AppEnvironment.test;
+        final effectiveEnv = ref.watch(effectiveAppEnvironmentProvider);
+        final isEffectiveNonLiveEnv =
+            effectiveEnv == AppEnvironment.local || effectiveEnv == AppEnvironment.test;
+        final effectiveExperimentalEnabled =
+            ref.watch(effectiveExperimentalFeaturesEnabledProvider);
+        final showSyncServerConfig = isEffectiveNonLiveEnv;
         final canEditSyncServer = !_isEventManagePage || !isEventShared || isShareAdmin;
         final colorScheme = Theme.of(context).colorScheme;
         final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -1003,8 +1009,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   },
                 ),
               ),
-              if ((env == AppEnvironment.local || env == AppEnvironment.test) &&
-                  settings.experimentalFeaturesEnabled) ...[
+              if (effectiveExperimentalEnabled) ...[
                 const SizedBox(height: 16),
                 DropdownButtonFormField<String>(
                   key: ValueKey('language_dropdown_$selectedLocaleCode'),
@@ -1051,13 +1056,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 context,
                 Theme.of(context).brightness == Brightness.dark,
                 settings,
-                env,
+                effectiveEnv,
               ),
               const SizedBox(height: 10),
               if (AppRouter.isChangelogAvailable(
                 isWeb: widget.overrideIsWeb ?? kIsWeb,
                 emulateIos: settings.emulateIosEnabled,
-                environment: env,
+                environment: effectiveEnv,
               )) ...[
                 Card(
                   margin: EdgeInsets.zero,
@@ -1088,7 +1093,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               if (!AppRouter.isEffectiveIosPlatform(
                 isWeb: widget.overrideIsWeb ?? kIsWeb,
                 emulateIos: settings.emulateIosEnabled,
-                environment: env,
+                environment: effectiveEnv,
               )) ...[
                 Card(
                   margin: EdgeInsets.zero,
@@ -1182,7 +1187,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
               ),
               // Debug Mode & Experimental Features (only shown in local or test deployments)
-              if (env == AppEnvironment.local || env == AppEnvironment.test) ...[
+              if (isActualNonLiveEnv) ...[
                 const SizedBox(height: 24),
                 const Divider(),
                 const SizedBox(height: 24),
@@ -1202,123 +1207,139 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      if (isEffectiveNonLiveEnv) ...[
+                        CheckboxListTile(
+                          key: const ValueKey('debug_emulate_ios_checkbox'),
+                          title: Text(context.l10n.settingsDebugEmulateIosLabel),
+                          subtitle: Text(context.l10n.settingsDebugEmulateIosDescription),
+                          value: settings.emulateIosEnabled,
+                          onChanged: (val) {
+                            ref
+                                .read(syncSettingsProvider.notifier)
+                                .setEmulateIosEnabled(val ?? false);
+                          },
+                        ),
+                        if (settings.emulateIosEnabled && settings.ugcTermsAccepted) ...[
+                          const Divider(height: 1),
+                          ListTile(
+                            key: const ValueKey('debug_reset_terms_tile'),
+                            dense: true,
+                            leading: Icon(
+                              Icons.restart_alt,
+                              color: colorScheme.primary,
+                            ),
+                            title: Text(context.l10n.settingsDebugResetTermsButton),
+                            onTap: () {
+                              ref
+                                  .read(syncSettingsProvider.notifier)
+                                  .setUgcTermsAccepted(false);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(context.l10n.settingsDebugResetTermsSnackbar),
+                                  duration: const Duration(seconds: 2),
+                                ),
+                              );
+                            },
+                          ),
+                        ],
+                        const Divider(height: 1),
+                      ],
                       CheckboxListTile(
-                        key: const ValueKey('debug_emulate_ios_checkbox'),
-                        title: Text(context.l10n.settingsDebugEmulateIosLabel),
-                        subtitle: Text(context.l10n.settingsDebugEmulateIosDescription),
-                        value: settings.emulateIosEnabled,
+                        key: const ValueKey('debug_emulate_live_checkbox'),
+                        title: Text(context.l10n.settingsDebugEmulateLiveLabel),
+                        subtitle: Text(context.l10n.settingsDebugEmulateLiveDescription),
+                        value: settings.emulateLiveEnabled,
                         onChanged: (val) {
                           ref
                               .read(syncSettingsProvider.notifier)
-                              .setEmulateIosEnabled(val ?? false);
+                              .setEmulateLiveEnabled(val ?? false);
                         },
                       ),
-                      if (settings.emulateIosEnabled && settings.ugcTermsAccepted) ...[
-                        const Divider(height: 1),
-                        ListTile(
-                          key: const ValueKey('debug_reset_terms_tile'),
-                          dense: true,
-                          leading: Icon(
-                            Icons.restart_alt,
-                            color: colorScheme.primary,
-                          ),
-                          title: Text(context.l10n.settingsDebugResetTermsButton),
-                          onTap: () {
-                            ref
-                                .read(syncSettingsProvider.notifier)
-                                .setUgcTermsAccepted(false);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(context.l10n.settingsDebugResetTermsSnackbar),
-                                duration: const Duration(seconds: 2),
-                              ),
-                            );
-                          },
-                        ),
-                      ],
                     ],
                   ),
                 ),
-                const SizedBox(height: 24),
-                const Divider(),
-                const SizedBox(height: 24),
-                Text(
-                  context.l10n.settingsExperimentalSection,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 6),
-                Card(
-                  margin: EdgeInsets.zero,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    side: BorderSide(
-                      color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.35),
-                    ),
-                  ),
-                  child: CheckboxListTile(
-                    title: Text(
-                      context.l10n.settingsExperimentalCheckboxLabel,
-                    ),
-                    value: settings.experimentalFeaturesEnabled,
-                    onChanged: (val) async {
-                      if (val == true) {
-                        final confirmed = await showDialog<bool>(
-                          context: context,
-                          builder: (ctx) => AlertDialog(
-                            title: Text(ctx.l10n.settingsExperimentalWarningTitle),
-                            content: Text(
-                              ctx.l10n.settingsExperimentalWarningContent,
-                            ),
-                            actions: [
-                              TextButton(
-                                onPressed: () => Navigator.of(ctx).pop(false),
-                                child: Text(ctx.l10n.commonCancel),
-                              ),
-                              FilledButton(
-                                onPressed: () => Navigator.of(ctx).pop(true),
-                                child: Text(ctx.l10n.commonEnable),
-                              ),
-                            ],
-                          ),
-                        );
-                        if (confirmed == true) {
-                          ref.read(syncSettingsProvider.notifier).setExperimentalFeaturesEnabled(true);
-                        }
-                      } else {
-                        ref.read(syncSettingsProvider.notifier).setExperimentalFeaturesEnabled(false);
-                      }
-                    },
-                  ),
-                ),
-
-                if (settings.experimentalFeaturesEnabled) ...[
+                if (isEffectiveNonLiveEnv) ...[
                   const SizedBox(height: 24),
                   const Divider(),
                   const SizedBox(height: 24),
                   Text(
-                    context.l10n.settingsImportEventDataSection,
+                    context.l10n.settingsExperimentalSection,
                     style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 6),
-                  Text(
-                    context.l10n.settingsImportEventDataDescription,
-                    style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 13),
+                  Card(
+                    margin: EdgeInsets.zero,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      side: BorderSide(
+                        color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.35),
+                      ),
+                    ),
+                    child: CheckboxListTile(
+                      title: Text(
+                        context.l10n.settingsExperimentalCheckboxLabel,
+                      ),
+                      value: settings.experimentalFeaturesEnabled,
+                      onChanged: (val) async {
+                        if (val == true) {
+                          final confirmed = await showDialog<bool>(
+                            context: context,
+                            builder: (ctx) => AlertDialog(
+                              title: Text(ctx.l10n.settingsExperimentalWarningTitle),
+                              content: Text(
+                                ctx.l10n.settingsExperimentalWarningContent,
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.of(ctx).pop(false),
+                                  child: Text(ctx.l10n.commonCancel),
+                                ),
+                                FilledButton(
+                                  onPressed: () => Navigator.of(ctx).pop(true),
+                                  child: Text(ctx.l10n.commonEnable),
+                                ),
+                              ],
+                            ),
+                          );
+                          if (confirmed == true) {
+                            ref.read(syncSettingsProvider.notifier).setExperimentalFeaturesEnabled(true);
+                          }
+                        } else {
+                          ref.read(syncSettingsProvider.notifier).setExperimentalFeaturesEnabled(false);
+                        }
+                      },
+                    ),
                   ),
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    onPressed: () {
-                      showModalBottomSheet(
-                        context: context,
-                        isScrollControlled: true,
-                        shape: const RoundedRectangleBorder(
-                          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-                        ),
-                        builder: (ctx) => const EventImportSheet(),
-                      );
-                    },
-                    icon: const Icon(Icons.file_upload_outlined),
-                    label: Text(context.l10n.settingsImportEventDataButton),
-                  ),
+
+                  if (settings.experimentalFeaturesEnabled) ...[
+                    const SizedBox(height: 24),
+                    const Divider(),
+                    const SizedBox(height: 24),
+                    Text(
+                      context.l10n.settingsImportEventDataSection,
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      context.l10n.settingsImportEventDataDescription,
+                      style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 13),
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        showModalBottomSheet(
+                          context: context,
+                          isScrollControlled: true,
+                          shape: const RoundedRectangleBorder(
+                            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+                          ),
+                          builder: (ctx) => const EventImportSheet(),
+                        );
+                      },
+                      icon: const Icon(Icons.file_upload_outlined),
+                      label: Text(context.l10n.settingsImportEventDataButton),
+                    ),
+                  ],
                 ],
                 const SizedBox(height: 24),
               ],

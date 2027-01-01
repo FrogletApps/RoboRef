@@ -307,7 +307,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Experimental Features'), findsNothing);
+      expect(find.text('Experimental Features - Test/Local only'), findsNothing);
       expect(find.text('Enable extra features that may not work as intended'), findsNothing);
       expect(find.byType(CheckboxListTile), findsNothing);
       expect(find.text('Language'), findsNothing);
@@ -341,7 +341,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Experimental Features'), findsOneWidget);
+      expect(find.text('Experimental Features - Test/Local only'), findsOneWidget);
       expect(find.text('Enable extra features that may not work as intended'), findsOneWidget);
       expect(
         find.widgetWithText(
@@ -380,7 +380,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Experimental Features'), findsOneWidget);
+      expect(find.text('Experimental Features - Test/Local only'), findsOneWidget);
       expect(find.text('Enable extra features that may not work as intended'), findsOneWidget);
       expect(
         find.widgetWithText(
@@ -392,6 +392,77 @@ void main() {
 
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
+    });
+
+    testWidgets('hides experimental import buttons across screens when Emulate Live is enabled', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'current_sku': 'TEST-SKU',
+        'experimental_features_enabled': true,
+        'debug_emulate_live': true,
+      });
+      final prefs = await SharedPreferences.getInstance();
+
+      // MatchScheduleScreen
+      await tester.pumpWidget(
+        ProviderScope(
+          key: const ValueKey('emulate_live_match_scope'),
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            databaseProvider.overrideWithValue(testDb),
+            syncSettingsEnvironmentProvider.overrideWithValue(AppEnvironment.test),
+            activeTournamentMatchesProvider.overrideWith((ref) => Stream.value([])),
+          ],
+          child: const MaterialApp(
+            home: MatchScheduleScreen(showAppBar: true),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Load / Import Schedule'), findsNothing);
+      expect(find.widgetWithText(ElevatedButton, 'Fetch or Import Schedule'), findsNothing);
+
+      // TeamListScreen
+      await tester.pumpWidget(
+        ProviderScope(
+          key: const ValueKey('emulate_live_team_scope'),
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            databaseProvider.overrideWithValue(testDb),
+            syncSettingsEnvironmentProvider.overrideWithValue(AppEnvironment.test),
+            activeTournamentTeamsProvider.overrideWith((ref) => Stream.value([])),
+            activeTournamentNotesProvider.overrideWith((ref) => Stream.value([])),
+          ],
+          child: const MaterialApp(
+            home: TeamListScreen(showAppBar: true),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Load / Import Teams'), findsNothing);
+
+      // EventWorkspaceScreen
+      await tester.pumpWidget(
+        ProviderScope(
+          key: const ValueKey('emulate_live_workspace_scope'),
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            databaseProvider.overrideWithValue(testDb),
+            syncSettingsEnvironmentProvider.overrideWithValue(AppEnvironment.test),
+            activeTournamentMatchesProvider.overrideWith((ref) => Stream.value([])),
+            activeTournamentTeamsProvider.overrideWith((ref) => Stream.value([])),
+            activeTournamentNotesProvider.overrideWith((ref) => Stream.value([])),
+            activeEventProvider.overrideWith((ref) => Stream.value(null)),
+          ],
+          child: const MaterialApp(
+            home: EventWorkspaceScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Load / Import Schedule'), findsNothing);
+      await tester.tap(find.text('Teams'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Load / Import Teams'), findsNothing);
     });
   });
 }

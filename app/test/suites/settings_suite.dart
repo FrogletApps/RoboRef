@@ -848,7 +848,7 @@ void main() {
       expect(find.byKey(const ValueKey('settings_test_connection_button')), findsNothing);
       expect(find.text('Sync Now'), findsNothing);
       expect(find.byIcon(Icons.wifi_find), findsNothing);
-      expect(find.text('Experimental Features'), findsNothing);
+      expect(find.text('Experimental Features - Test/Local only'), findsNothing);
       expect(find.text('Enable extra features that may not work as intended'), findsNothing);
       expect(find.text('Language'), findsNothing);
 
@@ -2186,22 +2186,25 @@ void main() {
       expect(find.text('Sync Server Configuration - Test/Local only'), findsOneWidget);
       expect(find.text('Sync & Sharing'), findsNothing);
       expect(find.text('Event Information'), findsNothing);
-      expect(find.text('Debug Mode'), findsOneWidget);
-      expect(find.text('Experimental Features'), findsOneWidget);
+      expect(find.text('Debug Mode - Test/Local only'), findsOneWidget);
+      expect(find.text('Experimental Features - Test/Local only'), findsOneWidget);
 
       // On main settings page in test env:
       // Dividers between: Referee Setup & Escalate to DQ, Escalate to DQ & Sync Server Configuration,
       // Sync Server Configuration & Appearance, Appearance & About RoboRef,
-      // About RoboRef & Debug Mode, Debug Mode & Experimental Features
-      expect(find.byType(Divider), findsNWidgets(6));
+      // About RoboRef & Debug Mode, card-internal divider between Emulate iOS & Emulate Live,
+      // Debug Mode & Experimental Features
+      expect(find.byType(Divider), findsNWidgets(7));
       expect(find.text('Escalate to DQ'), findsOneWidget);
       final refereePos = tester.getTopLeft(find.text('Referee Setup')).dy;
       final escalatePos = tester.getTopLeft(find.text('Escalate to DQ')).dy;
       final syncServerPos = tester.getTopLeft(find.text('Sync Server Configuration - Test/Local only')).dy;
       final appearancePos = tester.getTopLeft(find.text('Appearance')).dy;
       final aboutPos = tester.getTopLeft(find.text('About RoboRef')).dy;
-      final debugPos = tester.getTopLeft(find.text('Debug Mode')).dy;
-      final experimentalPos = tester.getTopLeft(find.text('Experimental Features')).dy;
+      final debugPos = tester.getTopLeft(find.text('Debug Mode - Test/Local only')).dy;
+      final emulateIosPos = tester.getTopLeft(find.text('Emulate iOS')).dy;
+      final emulateLivePos = tester.getTopLeft(find.text('Emulate Live')).dy;
+      final experimentalPos = tester.getTopLeft(find.text('Experimental Features - Test/Local only')).dy;
 
       final divider0Pos = tester.getTopLeft(find.byType(Divider).at(0)).dy;
       final divider1Pos = tester.getTopLeft(find.byType(Divider).at(1)).dy;
@@ -2209,6 +2212,7 @@ void main() {
       final divider3Pos = tester.getTopLeft(find.byType(Divider).at(3)).dy;
       final divider4Pos = tester.getTopLeft(find.byType(Divider).at(4)).dy;
       final divider5Pos = tester.getTopLeft(find.byType(Divider).at(5)).dy;
+      final divider6Pos = tester.getTopLeft(find.byType(Divider).at(6)).dy;
 
       expect(refereePos, lessThan(divider0Pos));
       expect(divider0Pos, lessThan(escalatePos));
@@ -2220,8 +2224,11 @@ void main() {
       expect(divider3Pos, lessThan(aboutPos));
       expect(aboutPos, lessThan(divider4Pos));
       expect(divider4Pos, lessThan(debugPos));
-      expect(debugPos, lessThan(divider5Pos));
-      expect(divider5Pos, lessThan(experimentalPos));
+      expect(debugPos, lessThan(emulateIosPos));
+      expect(emulateIosPos, lessThan(divider5Pos));
+      expect(divider5Pos, lessThan(emulateLivePos));
+      expect(emulateLivePos, lessThan(divider6Pos));
+      expect(divider6Pos, lessThan(experimentalPos));
     });
 
     testWidgets('hides Sync Server Configuration and displays dividers between remaining sections on event manage page in production when shared', (tester) async {
@@ -2550,6 +2557,198 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('server_picker_continue_button')));
       await tester.pumpAndSettle();
       expect(pickedUrl, equals('http://192.168.1.42:8080'));
+    });
+  });
+
+  group('Debug Mode - Emulate Live Tests', () {
+    test('setEmulateLiveEnabled persists flag and updates effective providers without changing serverUrl', () async {
+      SharedPreferences.setMockInitialValues({
+        'debug_emulate_ios': true,
+        'experimental_features_enabled': true,
+        'server_url': kTestSyncServerUrl,
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final mockClient = MockClient((request) async => http.Response('{"status":"ok"}', 200));
+
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          syncSettingsHttpClientProvider.overrideWithValue(mockClient),
+          syncSettingsEnvironmentProvider.overrideWithValue(AppEnvironment.test),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      expect(container.read(syncSettingsProvider).emulateLiveEnabled, isFalse);
+      expect(container.read(effectiveAppEnvironmentProvider), AppEnvironment.test);
+      expect(container.read(effectiveExperimentalFeaturesEnabledProvider), isTrue);
+
+      container.read(syncSettingsProvider.notifier).setEmulateLiveEnabled(true);
+      expect(prefs.getBool('debug_emulate_live'), isTrue);
+      expect(container.read(syncSettingsProvider).emulateLiveEnabled, isTrue);
+      expect(container.read(effectiveAppEnvironmentProvider), AppEnvironment.production);
+      expect(container.read(effectiveExperimentalFeaturesEnabledProvider), isFalse);
+      expect(container.read(syncSettingsProvider).serverUrl, kTestSyncServerUrl);
+      expect(prefs.getBool('debug_emulate_ios'), isTrue);
+      expect(prefs.getBool('experimental_features_enabled'), isTrue);
+
+      container.read(syncSettingsProvider.notifier).setEmulateLiveEnabled(false);
+      expect(prefs.getBool('debug_emulate_live'), isFalse);
+      expect(container.read(effectiveAppEnvironmentProvider), AppEnvironment.test);
+      expect(container.read(effectiveExperimentalFeaturesEnabledProvider), isTrue);
+      expect(container.read(syncSettingsProvider).serverUrl, kTestSyncServerUrl);
+    });
+
+    testWidgets('SettingsScreen toggles Emulate Live cleanly in test env and hides Debug Mode in production', (tester) async {
+      tester.view.physicalSize = const Size(800, 2600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      SharedPreferences.setMockInitialValues({
+        'debug_emulate_ios': true,
+        'experimental_features_enabled': true,
+        'ugc_terms_accepted': true,
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final mockClient = MockClient((request) async => http.Response('{"status":"ok"}', 200));
+
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          syncSettingsHttpClientProvider.overrideWithValue(mockClient),
+          syncSettingsEnvironmentProvider.overrideWithValue(AppEnvironment.test),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            home: SettingsScreen(overrideIsWeb: false),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Initially in test env with Emulate iOS + Experimental enabled
+      expect(find.text('Sync Server Configuration - Test/Local only'), findsOneWidget);
+      expect(find.text('Language'), findsOneWidget);
+      expect(find.text('Debug Mode - Test/Local only'), findsOneWidget);
+      expect(find.text('Emulate iOS'), findsOneWidget);
+      expect(find.byKey(const ValueKey('debug_reset_terms_tile')), findsOneWidget);
+      expect(find.byKey(const ValueKey('debug_emulate_live_checkbox')), findsOneWidget);
+      expect(
+        find.text('Show the UI as a live build. This toggle remains visible for debugging and will not appear on live builds.'),
+        findsOneWidget,
+      );
+      expect(find.text('Experimental Features - Test/Local only'), findsOneWidget);
+      expect(find.text('Import Event Data'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.byKey(const ValueKey('debug_emulate_ios_checkbox'))).dy,
+        lessThan(tester.getTopLeft(find.byKey(const ValueKey('debug_emulate_live_checkbox'))).dy),
+      );
+      // Emulate iOS hides Change Log and View Source
+      expect(find.text('Change Log'), findsNothing);
+      expect(find.text('View Source'), findsNothing);
+
+      // Enable Emulate Live
+      await tester.tap(find.byKey(const ValueKey('debug_emulate_live_checkbox')));
+      await tester.pumpAndSettle();
+
+      expect(prefs.getBool('debug_emulate_live'), isTrue);
+      expect(find.text('Sync Server Configuration - Test/Local only'), findsNothing);
+      expect(find.text('Language'), findsNothing);
+      expect(find.text('Experimental Features - Test/Local only'), findsNothing);
+      expect(find.text('Import Event Data'), findsNothing);
+      expect(find.byKey(const ValueKey('debug_emulate_ios_checkbox')), findsNothing);
+      expect(find.byKey(const ValueKey('debug_reset_terms_tile')), findsNothing);
+      // Debug Mode - Test/Local only and Emulate Live remain visible
+      expect(find.text('Debug Mode - Test/Local only'), findsOneWidget);
+      expect(find.byKey(const ValueKey('debug_emulate_live_checkbox')), findsOneWidget);
+      // Emulate iOS effect is suppressed while Emulate Live is ON
+      expect(find.text('Change Log'), findsOneWidget);
+      expect(find.text('View Source'), findsOneWidget);
+
+      // Disable Emulate Live restores everything
+      await tester.tap(find.byKey(const ValueKey('debug_emulate_live_checkbox')));
+      await tester.pumpAndSettle();
+
+      expect(prefs.getBool('debug_emulate_live'), isFalse);
+      expect(find.text('Sync Server Configuration - Test/Local only'), findsOneWidget);
+      expect(find.text('Language'), findsOneWidget);
+      expect(find.text('Experimental Features - Test/Local only'), findsOneWidget);
+      expect(find.text('Import Event Data'), findsOneWidget);
+      expect(find.byKey(const ValueKey('debug_emulate_ios_checkbox')), findsOneWidget);
+      expect(find.byKey(const ValueKey('debug_reset_terms_tile')), findsOneWidget);
+      expect(find.text('Change Log'), findsNothing);
+      expect(find.text('View Source'), findsNothing);
+
+      // Production hides entire Debug Mode section even when debug_emulate_live is persisted true
+      await prefs.setBool('debug_emulate_live', true);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            syncSettingsHttpClientProvider.overrideWithValue(mockClient),
+            syncSettingsEnvironmentProvider.overrideWithValue(AppEnvironment.production),
+          ],
+          child: const MaterialApp(
+            home: SettingsScreen(overrideIsWeb: false),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Debug Mode - Test/Local only'), findsNothing);
+      expect(find.byKey(const ValueKey('debug_emulate_live_checkbox')), findsNothing);
+    });
+
+    testWidgets('HomeScreen hides LOCAL/TEST badge and RoboRefApp skips launch picker when Emulate Live is on', (tester) async {
+      HomeScreen.resetDeepLinkCheckForTesting();
+      SharedPreferences.setMockInitialValues({
+        'debug_emulate_live': true,
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final mockClient = MockClient((request) async => http.Response('{"status":"ok"}', 200));
+
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          syncSettingsHttpClientProvider.overrideWithValue(mockClient),
+          syncSettingsEnvironmentProvider.overrideWithValue(AppEnvironment.local),
+          localServerPickerOnLaunchProvider.overrideWithValue(true),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const RoboRefApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Skips LocalServerPickerScreen and uses live title
+      expect(find.byType(LocalServerPickerScreen), findsNothing);
+      expect(find.byType(HomeScreen), findsOneWidget);
+      final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+      expect(app.title, 'RoboRef');
+      expect(find.text('LOCAL'), findsNothing);
+      expect(find.text('TEST'), findsNothing);
+
+      // Toggling Emulate Live OFF mid-session restores LOCAL badge without hijacking with LocalServerPickerScreen
+      container.read(syncSettingsProvider.notifier).setEmulateLiveEnabled(false);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LocalServerPickerScreen), findsNothing);
+      expect(find.byType(HomeScreen), findsOneWidget);
+      expect(find.text('LOCAL'), findsOneWidget);
+      final updatedApp = tester.widget<MaterialApp>(find.byType(MaterialApp));
+      expect(updatedApp.title, 'RoboRef Local');
     });
   });
 }
