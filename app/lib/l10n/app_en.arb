@@ -1929,22 +1929,6 @@
   "@settingsCurrentVersionDescription": {
     "description": "Helper text on the version card in Settings"
   },
-  "settingsExperimentalSection": "Experimental Features - Test/Local only",
-  "@settingsExperimentalSection": {
-    "description": "Section header for experimental features"
-  },
-  "settingsExperimentalCheckboxLabel": "Enable extra features that may not work as intended",
-  "@settingsExperimentalCheckboxLabel": {
-    "description": "Checkbox title for enabling experimental features"
-  },
-  "settingsExperimentalWarningTitle": "Warning!  Experimental Features!",
-  "@settingsExperimentalWarningTitle": {
-    "description": "Title of the confirmation dialog when enabling experimental features"
-  },
-  "settingsExperimentalWarningContent": "Ticking this will enable extra features that may not work as intended",
-  "@settingsExperimentalWarningContent": {
-    "description": "Content of the confirmation dialog when enabling experimental features"
-  },
   "settingsImportEventDataSection": "Import Event Data",
   "@settingsImportEventDataSection": {
     "description": "Section header for importing event CSV data"
@@ -2883,6 +2867,22 @@
   "settingsDebugEmulateIosDescription": "Test iOS-only features without an iOS device",
   "@settingsDebugEmulateIosDescription": {
     "description": "Subtitle under the Emulate iOS checkbox in Debug Mode"
+  },
+  "settingsDebugEventDataImportLabel": "Enable Event Data Import (Experimental)",
+  "@settingsDebugEventDataImportLabel": {
+    "description": "Checkbox label in Debug Mode to enable local CSV event data import buttons"
+  },
+  "settingsDebugEventDataImportDescription": "Show local CSV import buttons for teams and match schedules",
+  "@settingsDebugEventDataImportDescription": {
+    "description": "Subtitle under the Enable Event Data Import checkbox in Debug Mode"
+  },
+  "settingsDebugShowLanguageToggleLabel": "Show Language Toggle (Experimental)",
+  "@settingsDebugShowLanguageToggleLabel": {
+    "description": "Checkbox label in Debug Mode to show the language dropdown under Appearance"
+  },
+  "settingsDebugShowLanguageToggleDescription": "Show the language dropdown under Appearance",
+  "@settingsDebugShowLanguageToggleDescription": {
+    "description": "Subtitle under the Show Language Toggle checkbox in Debug Mode"
   },
   "settingsDebugEmulateLiveLabel": "Emulate Live",
   "@settingsDebugEmulateLiveLabel": {

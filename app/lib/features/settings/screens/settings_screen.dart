@@ -188,6 +188,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             effectiveEnv == AppEnvironment.local || effectiveEnv == AppEnvironment.test;
         final effectiveExperimentalEnabled =
             ref.watch(effectiveExperimentalFeaturesEnabledProvider);
+        final effectiveShowLanguageToggle =
+            ref.watch(effectiveShowLanguageToggleEnabledProvider);
         final showSyncServerConfig = isEffectiveNonLiveEnv;
         final canEditSyncServer = !_isEventManagePage || !isEventShared || isShareAdmin;
         final colorScheme = Theme.of(context).colorScheme;
@@ -1009,7 +1011,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   },
                 ),
               ),
-              if (effectiveExperimentalEnabled) ...[
+              if (effectiveShowLanguageToggle) ...[
                 const SizedBox(height: 16),
                 DropdownButtonFormField<String>(
                   key: ValueKey('language_dropdown_$selectedLocaleCode'),
@@ -1186,7 +1188,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   onTap: () => _showContactUsDialog(context),
                 ),
               ),
-              // Debug Mode & Experimental Features (only shown in local or test deployments)
+              // Debug Mode (only shown in local or test deployments)
               if (isActualNonLiveEnv) ...[
                 const SizedBox(height: 24),
                 const Divider(),
@@ -1243,6 +1245,30 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           ),
                         ],
                         const Divider(height: 1),
+                        CheckboxListTile(
+                          key: const ValueKey('debug_event_data_import_checkbox'),
+                          title: Text(context.l10n.settingsDebugEventDataImportLabel),
+                          subtitle: Text(context.l10n.settingsDebugEventDataImportDescription),
+                          value: settings.experimentalFeaturesEnabled,
+                          onChanged: (val) {
+                            ref
+                                .read(syncSettingsProvider.notifier)
+                                .setExperimentalFeaturesEnabled(val ?? false);
+                          },
+                        ),
+                        const Divider(height: 1),
+                        CheckboxListTile(
+                          key: const ValueKey('debug_show_language_toggle_checkbox'),
+                          title: Text(context.l10n.settingsDebugShowLanguageToggleLabel),
+                          subtitle: Text(context.l10n.settingsDebugShowLanguageToggleDescription),
+                          value: settings.showLanguageToggleEnabled,
+                          onChanged: (val) {
+                            ref
+                                .read(syncSettingsProvider.notifier)
+                                .setShowLanguageToggleEnabled(val ?? false);
+                          },
+                        ),
+                        const Divider(height: 1),
                       ],
                       CheckboxListTile(
                         key: const ValueKey('debug_emulate_live_checkbox'),
@@ -1258,88 +1284,34 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ],
                   ),
                 ),
-                if (isEffectiveNonLiveEnv) ...[
+                if (effectiveExperimentalEnabled) ...[
                   const SizedBox(height: 24),
                   const Divider(),
                   const SizedBox(height: 24),
                   Text(
-                    context.l10n.settingsExperimentalSection,
+                    context.l10n.settingsImportEventDataSection,
                     style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 6),
-                  Card(
-                    margin: EdgeInsets.zero,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      side: BorderSide(
-                        color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.35),
-                      ),
-                    ),
-                    child: CheckboxListTile(
-                      title: Text(
-                        context.l10n.settingsExperimentalCheckboxLabel,
-                      ),
-                      value: settings.experimentalFeaturesEnabled,
-                      onChanged: (val) async {
-                        if (val == true) {
-                          final confirmed = await showDialog<bool>(
-                            context: context,
-                            builder: (ctx) => AlertDialog(
-                              title: Text(ctx.l10n.settingsExperimentalWarningTitle),
-                              content: Text(
-                                ctx.l10n.settingsExperimentalWarningContent,
-                              ),
-                              actions: [
-                                TextButton(
-                                  onPressed: () => Navigator.of(ctx).pop(false),
-                                  child: Text(ctx.l10n.commonCancel),
-                                ),
-                                FilledButton(
-                                  onPressed: () => Navigator.of(ctx).pop(true),
-                                  child: Text(ctx.l10n.commonEnable),
-                                ),
-                              ],
-                            ),
-                          );
-                          if (confirmed == true) {
-                            ref.read(syncSettingsProvider.notifier).setExperimentalFeaturesEnabled(true);
-                          }
-                        } else {
-                          ref.read(syncSettingsProvider.notifier).setExperimentalFeaturesEnabled(false);
-                        }
-                      },
-                    ),
+                  Text(
+                    context.l10n.settingsImportEventDataDescription,
+                    style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 13),
                   ),
-
-                  if (settings.experimentalFeaturesEnabled) ...[
-                    const SizedBox(height: 24),
-                    const Divider(),
-                    const SizedBox(height: 24),
-                    Text(
-                      context.l10n.settingsImportEventDataSection,
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      context.l10n.settingsImportEventDataDescription,
-                      style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 13),
-                    ),
-                    const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      onPressed: () {
-                        showModalBottomSheet(
-                          context: context,
-                          isScrollControlled: true,
-                          shape: const RoundedRectangleBorder(
-                            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-                          ),
-                          builder: (ctx) => const EventImportSheet(),
-                        );
-                      },
-                      icon: const Icon(Icons.file_upload_outlined),
-                      label: Text(context.l10n.settingsImportEventDataButton),
-                    ),
-                  ],
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      showModalBottomSheet(
+                        context: context,
+                        isScrollControlled: true,
+                        shape: const RoundedRectangleBorder(
+                          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+                        ),
+                        builder: (ctx) => const EventImportSheet(),
+                      );
+                    },
+                    icon: const Icon(Icons.file_upload_outlined),
+                    label: Text(context.l10n.settingsImportEventDataButton),
+                  ),
                 ],
                 const SizedBox(height: 24),
               ],

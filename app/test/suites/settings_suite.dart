@@ -848,8 +848,9 @@ void main() {
       expect(find.byKey(const ValueKey('settings_test_connection_button')), findsNothing);
       expect(find.text('Sync Now'), findsNothing);
       expect(find.byIcon(Icons.wifi_find), findsNothing);
-      expect(find.text('Experimental Features - Test/Local only'), findsNothing);
-      expect(find.text('Enable extra features that may not work as intended'), findsNothing);
+      expect(find.text('Debug Mode - Test/Local only'), findsNothing);
+      expect(find.text('Enable Event Data Import (Experimental)'), findsNothing);
+      expect(find.text('Show Language Toggle (Experimental)'), findsNothing);
       expect(find.text('Language'), findsNothing);
 
       // 2. Main Settings view
@@ -996,7 +997,7 @@ void main() {
       );
     });
 
-    testWidgets('toggling Experimental Features prompts confirmation warning and gates Import Event Data', (tester) async {
+    testWidgets('toggling Debug Mode experimental checkboxes updates Import Event Data and Language independently without dialogs', (tester) async {
       tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -1008,6 +1009,7 @@ void main() {
         'current_sku': 'RE-V5RC-24-1234',
         'referee_name': 'Test Referee',
         'experimental_features_enabled': false,
+        'debug_show_language_toggle': false,
       });
       final freshPrefs = await SharedPreferences.getInstance();
 
@@ -1027,68 +1029,59 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Checkbox is present and unchecked
-      final checkboxFinder = find.widgetWithText(
-        CheckboxListTile,
-        'Enable extra features that may not work as intended',
-      );
-      expect(checkboxFinder, findsOneWidget);
-      final checkboxWidget = tester.widget<CheckboxListTile>(checkboxFinder);
-      expect(checkboxWidget.value, isFalse);
+      // Both checkboxes are present under Debug Mode and unchecked
+      final importCheckboxFinder = find.byKey(const ValueKey('debug_event_data_import_checkbox'));
+      final languageCheckboxFinder = find.byKey(const ValueKey('debug_show_language_toggle_checkbox'));
+      expect(importCheckboxFinder, findsOneWidget);
+      expect(languageCheckboxFinder, findsOneWidget);
+      expect(tester.widget<CheckboxListTile>(importCheckboxFinder).value, isFalse);
+      expect(tester.widget<CheckboxListTile>(languageCheckboxFinder).value, isFalse);
 
       // Import Event Data button and Language dropdown are not present
       expect(find.text('Import Event Data'), findsNothing);
       expect(find.widgetWithText(OutlinedButton, 'Import Event Data (TM CSV)'), findsNothing);
       expect(find.text('Language'), findsNothing);
 
-      // Tap the checkbox to enable
-      await tester.tap(checkboxFinder);
+      // Tap Event Data Import checkbox — enables immediately with no warning dialog
+      await tester.tap(importCheckboxFinder);
       await tester.pumpAndSettle();
 
-      // Confirmation dialog should be displayed with required warning text
-      expect(find.text('Warning!  Experimental Features!'), findsOneWidget);
-      expect(find.text('Ticking this will enable extra features that may not work as intended'), findsOneWidget);
-      expect(find.widgetWithText(TextButton, 'Cancel'), findsOneWidget);
-      expect(find.widgetWithText(FilledButton, 'Enable'), findsOneWidget);
-
-      // Tap Cancel
-      await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
-      await tester.pumpAndSettle();
-
-      // Dialog dismissed, still unchecked, Import Event Data and Language dropdown still hidden
-      expect(find.text('Warning!  Experimental Features!'), findsNothing);
-      expect(tester.widget<CheckboxListTile>(checkboxFinder).value, isFalse);
-      expect(find.text('Import Event Data'), findsNothing);
-      expect(find.text('Language'), findsNothing);
-      expect(container.read(syncSettingsProvider).experimentalFeaturesEnabled, isFalse);
-
-      // Tap checkbox again, this time tap Enable
-      await tester.tap(checkboxFinder);
-      await tester.pumpAndSettle();
-
-      expect(find.text('Warning!  Experimental Features!'), findsOneWidget);
-      await tester.tap(find.widgetWithText(FilledButton, 'Enable'));
-      await tester.pumpAndSettle();
-
-      // Now experimentalFeaturesEnabled is true
+      expect(find.byType(AlertDialog), findsNothing);
       expect(container.read(syncSettingsProvider).experimentalFeaturesEnabled, isTrue);
       expect(freshPrefs.getBool('experimental_features_enabled'), isTrue);
-      expect(tester.widget<CheckboxListTile>(checkboxFinder).value, isTrue);
-
-      // Import Event Data section, button, and Language dropdown are now revealed
+      expect(tester.widget<CheckboxListTile>(importCheckboxFinder).value, isTrue);
       expect(find.text('Import Event Data'), findsOneWidget);
       expect(find.widgetWithText(OutlinedButton, 'Import Event Data (TM CSV)'), findsOneWidget);
-      expect(find.text('Language'), findsOneWidget);
+      expect(find.text('Language'), findsNothing);
 
-      // Tap checkbox again to uncheck (should disable immediately without dialog)
-      await tester.tap(checkboxFinder);
+      // Tap Event Data Import checkbox again to uncheck
+      await tester.tap(importCheckboxFinder);
       await tester.pumpAndSettle();
 
-      expect(find.text('Warning!  Experimental Features!'), findsNothing);
       expect(container.read(syncSettingsProvider).experimentalFeaturesEnabled, isFalse);
       expect(freshPrefs.getBool('experimental_features_enabled'), isFalse);
       expect(find.text('Import Event Data'), findsNothing);
       expect(find.text('Language'), findsNothing);
+
+      // Tap Show Language Toggle checkbox — enables immediately with no warning dialog
+      await tester.tap(languageCheckboxFinder);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(container.read(syncSettingsProvider).showLanguageToggleEnabled, isTrue);
+      expect(freshPrefs.getBool('debug_show_language_toggle'), isTrue);
+      expect(tester.widget<CheckboxListTile>(languageCheckboxFinder).value, isTrue);
+      expect(find.text('Language'), findsOneWidget);
+      expect(find.text('Import Event Data'), findsNothing);
+
+      // Tap Show Language Toggle checkbox again to uncheck
+      await tester.tap(languageCheckboxFinder);
+      await tester.pumpAndSettle();
+
+      expect(container.read(syncSettingsProvider).showLanguageToggleEnabled, isFalse);
+      expect(freshPrefs.getBool('debug_show_language_toggle'), isFalse);
+      expect(find.text('Language'), findsNothing);
+      expect(find.text('Import Event Data'), findsNothing);
     });
   });
 
@@ -1105,6 +1098,7 @@ void main() {
 
       final notifier = container.read(syncSettingsProvider.notifier);
       expect(container.read(syncSettingsProvider).experimentalFeaturesEnabled, isFalse);
+      expect(container.read(syncSettingsProvider).showLanguageToggleEnabled, isFalse);
 
       notifier.setExperimentalFeaturesEnabled(true);
       expect(container.read(syncSettingsProvider).experimentalFeaturesEnabled, isTrue);
@@ -1113,6 +1107,14 @@ void main() {
       notifier.setExperimentalFeaturesEnabled(false);
       expect(container.read(syncSettingsProvider).experimentalFeaturesEnabled, isFalse);
       expect(prefs.getBool('experimental_features_enabled'), isFalse);
+
+      notifier.setShowLanguageToggleEnabled(true);
+      expect(container.read(syncSettingsProvider).showLanguageToggleEnabled, isTrue);
+      expect(prefs.getBool('debug_show_language_toggle'), isTrue);
+
+      notifier.setShowLanguageToggleEnabled(false);
+      expect(container.read(syncSettingsProvider).showLanguageToggleEnabled, isFalse);
+      expect(prefs.getBool('debug_show_language_toggle'), isFalse);
     });
   });
 
@@ -2187,14 +2189,14 @@ void main() {
       expect(find.text('Sync & Sharing'), findsNothing);
       expect(find.text('Event Information'), findsNothing);
       expect(find.text('Debug Mode - Test/Local only'), findsOneWidget);
-      expect(find.text('Experimental Features - Test/Local only'), findsOneWidget);
+      expect(find.text('Experimental Features - Test/Local only'), findsNothing);
 
       // On main settings page in test env:
       // Dividers between: Referee Setup & Escalate to DQ, Escalate to DQ & Sync Server Configuration,
       // Sync Server Configuration & Appearance, Appearance & About RoboRef,
-      // About RoboRef & Debug Mode, card-internal divider between Emulate iOS & Emulate Live,
-      // Debug Mode & Experimental Features
-      expect(find.byType(Divider), findsNWidgets(7));
+      // About RoboRef & Debug Mode, and 3 card-internal dividers inside Debug Mode
+      // (Emulate iOS | Event Data Import | Show Language Toggle | Emulate Live)
+      expect(find.byType(Divider), findsNWidgets(8));
       expect(find.text('Escalate to DQ'), findsOneWidget);
       final refereePos = tester.getTopLeft(find.text('Referee Setup')).dy;
       final escalatePos = tester.getTopLeft(find.text('Escalate to DQ')).dy;
@@ -2203,8 +2205,9 @@ void main() {
       final aboutPos = tester.getTopLeft(find.text('About RoboRef')).dy;
       final debugPos = tester.getTopLeft(find.text('Debug Mode - Test/Local only')).dy;
       final emulateIosPos = tester.getTopLeft(find.text('Emulate iOS')).dy;
+      final eventDataImportPos = tester.getTopLeft(find.text('Enable Event Data Import (Experimental)')).dy;
+      final showLanguagePos = tester.getTopLeft(find.text('Show Language Toggle (Experimental)')).dy;
       final emulateLivePos = tester.getTopLeft(find.text('Emulate Live')).dy;
-      final experimentalPos = tester.getTopLeft(find.text('Experimental Features - Test/Local only')).dy;
 
       final divider0Pos = tester.getTopLeft(find.byType(Divider).at(0)).dy;
       final divider1Pos = tester.getTopLeft(find.byType(Divider).at(1)).dy;
@@ -2213,6 +2216,7 @@ void main() {
       final divider4Pos = tester.getTopLeft(find.byType(Divider).at(4)).dy;
       final divider5Pos = tester.getTopLeft(find.byType(Divider).at(5)).dy;
       final divider6Pos = tester.getTopLeft(find.byType(Divider).at(6)).dy;
+      final divider7Pos = tester.getTopLeft(find.byType(Divider).at(7)).dy;
 
       expect(refereePos, lessThan(divider0Pos));
       expect(divider0Pos, lessThan(escalatePos));
@@ -2226,9 +2230,11 @@ void main() {
       expect(divider4Pos, lessThan(debugPos));
       expect(debugPos, lessThan(emulateIosPos));
       expect(emulateIosPos, lessThan(divider5Pos));
-      expect(divider5Pos, lessThan(emulateLivePos));
-      expect(emulateLivePos, lessThan(divider6Pos));
-      expect(divider6Pos, lessThan(experimentalPos));
+      expect(divider5Pos, lessThan(eventDataImportPos));
+      expect(eventDataImportPos, lessThan(divider6Pos));
+      expect(divider6Pos, lessThan(showLanguagePos));
+      expect(showLanguagePos, lessThan(divider7Pos));
+      expect(divider7Pos, lessThan(emulateLivePos));
     });
 
     testWidgets('hides Sync Server Configuration and displays dividers between remaining sections on event manage page in production when shared', (tester) async {
@@ -2565,6 +2571,7 @@ void main() {
       SharedPreferences.setMockInitialValues({
         'debug_emulate_ios': true,
         'experimental_features_enabled': true,
+        'debug_show_language_toggle': true,
         'server_url': kTestSyncServerUrl,
       });
       final prefs = await SharedPreferences.getInstance();
@@ -2582,20 +2589,24 @@ void main() {
       expect(container.read(syncSettingsProvider).emulateLiveEnabled, isFalse);
       expect(container.read(effectiveAppEnvironmentProvider), AppEnvironment.test);
       expect(container.read(effectiveExperimentalFeaturesEnabledProvider), isTrue);
+      expect(container.read(effectiveShowLanguageToggleEnabledProvider), isTrue);
 
       container.read(syncSettingsProvider.notifier).setEmulateLiveEnabled(true);
       expect(prefs.getBool('debug_emulate_live'), isTrue);
       expect(container.read(syncSettingsProvider).emulateLiveEnabled, isTrue);
       expect(container.read(effectiveAppEnvironmentProvider), AppEnvironment.production);
       expect(container.read(effectiveExperimentalFeaturesEnabledProvider), isFalse);
+      expect(container.read(effectiveShowLanguageToggleEnabledProvider), isFalse);
       expect(container.read(syncSettingsProvider).serverUrl, kTestSyncServerUrl);
       expect(prefs.getBool('debug_emulate_ios'), isTrue);
       expect(prefs.getBool('experimental_features_enabled'), isTrue);
+      expect(prefs.getBool('debug_show_language_toggle'), isTrue);
 
       container.read(syncSettingsProvider.notifier).setEmulateLiveEnabled(false);
       expect(prefs.getBool('debug_emulate_live'), isFalse);
       expect(container.read(effectiveAppEnvironmentProvider), AppEnvironment.test);
       expect(container.read(effectiveExperimentalFeaturesEnabledProvider), isTrue);
+      expect(container.read(effectiveShowLanguageToggleEnabledProvider), isTrue);
       expect(container.read(syncSettingsProvider).serverUrl, kTestSyncServerUrl);
     });
 
@@ -2610,6 +2621,7 @@ void main() {
       SharedPreferences.setMockInitialValues({
         'debug_emulate_ios': true,
         'experimental_features_enabled': true,
+        'debug_show_language_toggle': true,
         'ugc_terms_accepted': true,
       });
       final prefs = await SharedPreferences.getInstance();
@@ -2634,21 +2646,31 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Initially in test env with Emulate iOS + Experimental enabled
+      // Initially in test env with Emulate iOS + Event Data Import + Language Toggle enabled
       expect(find.text('Sync Server Configuration - Test/Local only'), findsOneWidget);
       expect(find.text('Language'), findsOneWidget);
       expect(find.text('Debug Mode - Test/Local only'), findsOneWidget);
+      expect(find.text('Experimental Features - Test/Local only'), findsNothing);
       expect(find.text('Emulate iOS'), findsOneWidget);
       expect(find.byKey(const ValueKey('debug_reset_terms_tile')), findsOneWidget);
+      expect(find.byKey(const ValueKey('debug_event_data_import_checkbox')), findsOneWidget);
+      expect(find.byKey(const ValueKey('debug_show_language_toggle_checkbox')), findsOneWidget);
       expect(find.byKey(const ValueKey('debug_emulate_live_checkbox')), findsOneWidget);
       expect(
         find.text('Show the UI as a live build. This toggle remains visible for debugging and will not appear on live builds.'),
         findsOneWidget,
       );
-      expect(find.text('Experimental Features - Test/Local only'), findsOneWidget);
       expect(find.text('Import Event Data'), findsOneWidget);
       expect(
         tester.getTopLeft(find.byKey(const ValueKey('debug_emulate_ios_checkbox'))).dy,
+        lessThan(tester.getTopLeft(find.byKey(const ValueKey('debug_event_data_import_checkbox'))).dy),
+      );
+      expect(
+        tester.getTopLeft(find.byKey(const ValueKey('debug_event_data_import_checkbox'))).dy,
+        lessThan(tester.getTopLeft(find.byKey(const ValueKey('debug_show_language_toggle_checkbox'))).dy),
+      );
+      expect(
+        tester.getTopLeft(find.byKey(const ValueKey('debug_show_language_toggle_checkbox'))).dy,
         lessThan(tester.getTopLeft(find.byKey(const ValueKey('debug_emulate_live_checkbox'))).dy),
       );
       // Emulate iOS hides Change Log and View Source
@@ -2662,10 +2684,11 @@ void main() {
       expect(prefs.getBool('debug_emulate_live'), isTrue);
       expect(find.text('Sync Server Configuration - Test/Local only'), findsNothing);
       expect(find.text('Language'), findsNothing);
-      expect(find.text('Experimental Features - Test/Local only'), findsNothing);
       expect(find.text('Import Event Data'), findsNothing);
       expect(find.byKey(const ValueKey('debug_emulate_ios_checkbox')), findsNothing);
       expect(find.byKey(const ValueKey('debug_reset_terms_tile')), findsNothing);
+      expect(find.byKey(const ValueKey('debug_event_data_import_checkbox')), findsNothing);
+      expect(find.byKey(const ValueKey('debug_show_language_toggle_checkbox')), findsNothing);
       // Debug Mode - Test/Local only and Emulate Live remain visible
       expect(find.text('Debug Mode - Test/Local only'), findsOneWidget);
       expect(find.byKey(const ValueKey('debug_emulate_live_checkbox')), findsOneWidget);
@@ -2680,10 +2703,11 @@ void main() {
       expect(prefs.getBool('debug_emulate_live'), isFalse);
       expect(find.text('Sync Server Configuration - Test/Local only'), findsOneWidget);
       expect(find.text('Language'), findsOneWidget);
-      expect(find.text('Experimental Features - Test/Local only'), findsOneWidget);
       expect(find.text('Import Event Data'), findsOneWidget);
       expect(find.byKey(const ValueKey('debug_emulate_ios_checkbox')), findsOneWidget);
       expect(find.byKey(const ValueKey('debug_reset_terms_tile')), findsOneWidget);
+      expect(find.byKey(const ValueKey('debug_event_data_import_checkbox')), findsOneWidget);
+      expect(find.byKey(const ValueKey('debug_show_language_toggle_checkbox')), findsOneWidget);
       expect(find.text('Change Log'), findsNothing);
       expect(find.text('View Source'), findsNothing);
 

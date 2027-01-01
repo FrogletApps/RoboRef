@@ -168,6 +168,7 @@ class SyncSettingsState {
   final String? lastConnectionMessage;
   final bool? lastConnectionSuccess;
   final bool experimentalFeaturesEnabled;
+  final bool showLanguageToggleEnabled;
   final bool emulateIosEnabled;
   final bool emulateLiveEnabled;
   final bool ugcTermsAccepted;
@@ -188,6 +189,7 @@ class SyncSettingsState {
     this.lastConnectionMessage,
     this.lastConnectionSuccess,
     this.experimentalFeaturesEnabled = false,
+    this.showLanguageToggleEnabled = false,
     this.emulateIosEnabled = false,
     this.emulateLiveEnabled = false,
     this.ugcTermsAccepted = false,
@@ -209,6 +211,7 @@ class SyncSettingsState {
     String? lastConnectionMessage,
     bool? lastConnectionSuccess,
     bool? experimentalFeaturesEnabled,
+    bool? showLanguageToggleEnabled,
     bool? emulateIosEnabled,
     bool? emulateLiveEnabled,
     bool? ugcTermsAccepted,
@@ -230,6 +233,8 @@ class SyncSettingsState {
       lastConnectionSuccess: lastConnectionSuccess ?? this.lastConnectionSuccess,
       experimentalFeaturesEnabled:
           experimentalFeaturesEnabled ?? this.experimentalFeaturesEnabled,
+      showLanguageToggleEnabled:
+          showLanguageToggleEnabled ?? this.showLanguageToggleEnabled,
       emulateIosEnabled: emulateIosEnabled ?? this.emulateIosEnabled,
       emulateLiveEnabled: emulateLiveEnabled ?? this.emulateLiveEnabled,
       ugcTermsAccepted: ugcTermsAccepted ?? this.ugcTermsAccepted,
@@ -283,6 +288,7 @@ class SyncSettingsNotifier extends Notifier<SyncSettingsState> {
       deviceId: prefs?.getString('device_id') ?? const Uuid().v4(),
       serverUrl: resolveDefaultServerUrl(prefs: prefs, environment: env, sku: currentSku),
       experimentalFeaturesEnabled: prefs?.getBool('experimental_features_enabled') ?? false,
+      showLanguageToggleEnabled: prefs?.getBool('debug_show_language_toggle') ?? false,
       emulateIosEnabled: prefs?.getBool('debug_emulate_ios') ?? false,
       emulateLiveEnabled: prefs?.getBool('debug_emulate_live') ?? false,
       ugcTermsAccepted: prefs?.getBool('ugc_terms_accepted') ?? false,
@@ -304,6 +310,11 @@ class SyncSettingsNotifier extends Notifier<SyncSettingsState> {
   void setExperimentalFeaturesEnabled(bool enabled) {
     _prefs?.setBool('experimental_features_enabled', enabled);
     state = state.copyWith(experimentalFeaturesEnabled: enabled);
+  }
+
+  void setShowLanguageToggleEnabled(bool enabled) {
+    _prefs?.setBool('debug_show_language_toggle', enabled);
+    state = state.copyWith(showLanguageToggleEnabled: enabled);
   }
 
   void setEmulateIosEnabled(bool enabled) {
@@ -655,5 +666,15 @@ final effectiveExperimentalFeaturesEnabledProvider = Provider<bool>((ref) {
   }
   return ref.watch(
     syncSettingsProvider.select((s) => s.experimentalFeaturesEnabled),
+  );
+});
+
+final effectiveShowLanguageToggleEnabledProvider = Provider<bool>((ref) {
+  final effectiveEnv = ref.watch(effectiveAppEnvironmentProvider);
+  if (effectiveEnv == AppEnvironment.production) {
+    return false;
+  }
+  return ref.watch(
+    syncSettingsProvider.select((s) => s.showLanguageToggleEnabled),
   );
 });
