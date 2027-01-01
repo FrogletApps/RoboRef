@@ -1245,6 +1245,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           ),
                         ],
                         const Divider(height: 1),
+                      ],
+                      CheckboxListTile(
+                        key: const ValueKey('debug_emulate_live_checkbox'),
+                        title: Text(context.l10n.settingsDebugEmulateLiveLabel),
+                        subtitle: Text(context.l10n.settingsDebugEmulateLiveDescription),
+                        value: settings.emulateLiveEnabled,
+                        onChanged: (val) {
+                          ref
+                              .read(syncSettingsProvider.notifier)
+                              .setEmulateLiveEnabled(val ?? false);
+                        },
+                      ),
+                      if (isEffectiveNonLiveEnv) ...[
+                        const Divider(height: 1),
                         CheckboxListTile(
                           key: const ValueKey('debug_event_data_import_checkbox'),
                           title: Text(context.l10n.settingsDebugEventDataImportLabel),
@@ -1268,19 +1282,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 .setShowLanguageToggleEnabled(val ?? false);
                           },
                         ),
-                        const Divider(height: 1),
                       ],
-                      CheckboxListTile(
-                        key: const ValueKey('debug_emulate_live_checkbox'),
-                        title: Text(context.l10n.settingsDebugEmulateLiveLabel),
-                        subtitle: Text(context.l10n.settingsDebugEmulateLiveDescription),
-                        value: settings.emulateLiveEnabled,
-                        onChanged: (val) {
-                          ref
-                              .read(syncSettingsProvider.notifier)
-                              .setEmulateLiveEnabled(val ?? false);
-                        },
-                      ),
                     ],
                   ),
                 ),

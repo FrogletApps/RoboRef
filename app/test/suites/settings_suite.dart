@@ -2195,7 +2195,7 @@ void main() {
       // Dividers between: Referee Setup & Escalate to DQ, Escalate to DQ & Sync Server Configuration,
       // Sync Server Configuration & Appearance, Appearance & About RoboRef,
       // About RoboRef & Debug Mode, and 3 card-internal dividers inside Debug Mode
-      // (Emulate iOS | Event Data Import | Show Language Toggle | Emulate Live)
+      // (Emulate iOS | Emulate Live | Event Data Import | Show Language Toggle)
       expect(find.byType(Divider), findsNWidgets(8));
       expect(find.text('Escalate to DQ'), findsOneWidget);
       final refereePos = tester.getTopLeft(find.text('Referee Setup')).dy;
@@ -2205,9 +2205,9 @@ void main() {
       final aboutPos = tester.getTopLeft(find.text('About RoboRef')).dy;
       final debugPos = tester.getTopLeft(find.text('Debug Mode - Test/Local only')).dy;
       final emulateIosPos = tester.getTopLeft(find.text('Emulate iOS')).dy;
+      final emulateLivePos = tester.getTopLeft(find.text('Emulate Live')).dy;
       final eventDataImportPos = tester.getTopLeft(find.text('Enable Event Data Import (Experimental)')).dy;
       final showLanguagePos = tester.getTopLeft(find.text('Show Language Toggle (Experimental)')).dy;
-      final emulateLivePos = tester.getTopLeft(find.text('Emulate Live')).dy;
 
       final divider0Pos = tester.getTopLeft(find.byType(Divider).at(0)).dy;
       final divider1Pos = tester.getTopLeft(find.byType(Divider).at(1)).dy;
@@ -2230,11 +2230,11 @@ void main() {
       expect(divider4Pos, lessThan(debugPos));
       expect(debugPos, lessThan(emulateIosPos));
       expect(emulateIosPos, lessThan(divider5Pos));
-      expect(divider5Pos, lessThan(eventDataImportPos));
-      expect(eventDataImportPos, lessThan(divider6Pos));
-      expect(divider6Pos, lessThan(showLanguagePos));
-      expect(showLanguagePos, lessThan(divider7Pos));
-      expect(divider7Pos, lessThan(emulateLivePos));
+      expect(divider5Pos, lessThan(emulateLivePos));
+      expect(emulateLivePos, lessThan(divider6Pos));
+      expect(divider6Pos, lessThan(eventDataImportPos));
+      expect(eventDataImportPos, lessThan(divider7Pos));
+      expect(divider7Pos, lessThan(showLanguagePos));
     });
 
     testWidgets('hides Sync Server Configuration and displays dividers between remaining sections on event manage page in production when shared', (tester) async {
@@ -2663,15 +2663,15 @@ void main() {
       expect(find.text('Import Event Data'), findsOneWidget);
       expect(
         tester.getTopLeft(find.byKey(const ValueKey('debug_emulate_ios_checkbox'))).dy,
+        lessThan(tester.getTopLeft(find.byKey(const ValueKey('debug_emulate_live_checkbox'))).dy),
+      );
+      expect(
+        tester.getTopLeft(find.byKey(const ValueKey('debug_emulate_live_checkbox'))).dy,
         lessThan(tester.getTopLeft(find.byKey(const ValueKey('debug_event_data_import_checkbox'))).dy),
       );
       expect(
         tester.getTopLeft(find.byKey(const ValueKey('debug_event_data_import_checkbox'))).dy,
         lessThan(tester.getTopLeft(find.byKey(const ValueKey('debug_show_language_toggle_checkbox'))).dy),
-      );
-      expect(
-        tester.getTopLeft(find.byKey(const ValueKey('debug_show_language_toggle_checkbox'))).dy,
-        lessThan(tester.getTopLeft(find.byKey(const ValueKey('debug_emulate_live_checkbox'))).dy),
       );
       // Emulate iOS hides Change Log and View Source
       expect(find.text('Change Log'), findsNothing);
